@@ -1,0 +1,22 @@
+{
+  "$comment": "Example client profile (fictional brand used by the tote demo). Only overrides are stored; every other field falls back to alds/config/brand.json.",
+  "name": "Tessel Goods",
+  "overrides": {
+    "name": "Tessel Goods",
+    "tagline": "Made to be carried for years.",
+    "cta": "Shop the tote",
+    "url": "tesselgoods.example",
+    "handle": "@tesselgoods",
+    "logo": "alds/clients/tessel-mark.svg",
+    "background": "#F2EDE4",
+    "surface": "#E7DFD2",
+    "text": "#1B1714",
+    "muted": "#6E655C",
+    "accent": "#B5532F",
+    "accentText": "#FFF8F0",
+    "displayFont": "Playfair Display",
+    "bodyFont": "Inter",
+    "radius": 18,
+    "grain": 0.05
+  }
+}

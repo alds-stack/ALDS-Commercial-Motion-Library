@@ -427,3 +427,104 @@ body {
 .palette-actions { display:flex; gap:4px; margin-top:7px; }
 .palette-actions .btn { flex:1; min-width:0; padding:5px 2px; font-size:10px; }
 .palette-name:focus-visible,.saved-palette button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* —— ALDS commercial workspace (alds/, src/alds/) —— */
+.alds-tag {
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #2BAEB0; border: 1px solid rgba(43, 174, 176, 0.45); border-radius: 999px; padding: 2px 8px;
+}
+.alds-panel { padding-bottom: 8px; }
+.alds-sub { display: flex; gap: 4px; margin: 2px 0 10px; }
+.alds-subtab {
+  flex: 1; background: transparent; border: 1px solid var(--line); border-radius: 7px;
+  color: var(--text-dim); font: inherit; font-size: 11.5px; padding: 5px 0; cursor: pointer;
+}
+.alds-subtab.on { color: #fff; border-color: rgba(43, 174, 176, 0.7); background: rgba(43, 174, 176, 0.16); }
+.alds-search {
+  width: 100%; margin: 0 0 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line-strong);
+  background: var(--inset); color: var(--text); font: inherit; font-size: 12px;
+}
+.alds-search:focus { outline: none; border-color: #2BAEB0; }
+.alds-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.alds-chip {
+  background: rgba(255, 255, 255, 0.06); border: 0; border-radius: 999px; color: var(--text-dim);
+  font: inherit; font-size: 11px; padding: 3px 9px; cursor: pointer;
+}
+.alds-chip.on { background: #2BAEB0; color: #041416; font-weight: 600; }
+.alds-status-filter { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-bottom: 4px; }
+.alds-status-filter select, .alds-brand select, .alds-img select {
+  flex: 1; min-width: 0; background: var(--inset); color: var(--text); border: 1px solid var(--line-strong);
+  border-radius: 6px; font: inherit; font-size: 11.5px; padding: 4px 6px;
+}
+.alds-note { font-size: 11px; line-height: 1.5; margin: 4px 0 8px; white-space: normal; }
+.alds-cell.portrait .lib-thumb { aspect-ratio: 9 / 16; }
+.alds-badges { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 2px 0; }
+.alds-badge {
+  font-size: 9.5px; font-weight: 600; letter-spacing: 0.02em; border-radius: 4px; padding: 1px 5px;
+  background: rgba(255, 255, 255, 0.08); color: var(--text-dim);
+}
+.alds-badge.s-editable { background: rgba(10, 132, 255, 0.18); color: #7cc0ff; }
+.alds-badge.s-render-verified { background: rgba(43, 174, 176, 0.22); color: #6fe3e5; }
+.alds-badge.s-recipe { background: rgba(255, 159, 10, 0.16); color: #ffc26b; }
+.alds-commercial {
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px;
+  display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.45;
+}
+.alds-commercial-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.alds-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.alds-code {
+  font-size: 10px; color: var(--text-dim); background: var(--inset); border-radius: 5px; padding: 3px 6px;
+  user-select: all; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.alds-brand .prop-label { width: 96px; }
+.alds-brand input[type="text"] {
+  flex: 1; min-width: 0; background: var(--inset); color: var(--text); border: 1px solid var(--line-strong);
+  border-radius: 6px; font: inherit; font-size: 12px; padding: 4px 6px;
+}
+.alds-img { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.alds-img-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.alds-img-thumb {
+  width: 34px; height: 34px; flex: none; border-radius: 6px; overflow: hidden; display: flex; align-items: center;
+  justify-content: center; background: repeating-conic-gradient(#2a2a2e 0 25%, #1f1f22 0 50%) 0 / 10px 10px;
+  outline: 1px solid var(--line-strong);
+}
+.alds-img-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.alds-warn { color: #ffb340; font-size: 11px; line-height: 1.4; }
+.alds-swatch { width: 18px; height: 18px; flex: none; border-radius: 5px; outline: 1px solid var(--line-strong); }
+.sub-title {
+  margin: 12px 0 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-dim);
+}
+.prop-row.focus { outline: 2px solid #2BAEB0; outline-offset: 3px; border-radius: 4px; animation: alds-flash 1.2s ease-out; }
+@keyframes alds-flash { from { background: rgba(43, 174, 176, 0.25); } to { background: transparent; } }
+.alds-export-note { font-size: 11px; color: var(--text-dim); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+
+/* canvas editing overlay */
+.preview-stage { position: relative; }
+.preview-stage > .alds-canvas { position: absolute; inset: 0; max-width: none; max-height: none; pointer-events: none; z-index: 5; }
+.alds-canvas.on { pointer-events: auto; cursor: default; }
+.alds-box { position: absolute; pointer-events: none; border-radius: 3px; }
+.alds-box span {
+  position: absolute; left: -1px; top: -20px; font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  padding: 2px 6px; border-radius: 4px 4px 0 0; color: #041416; background: #2BAEB0;
+}
+.alds-box.hover { outline: 1px dashed rgba(43, 174, 176, 0.9); }
+.alds-box.hover span { background: rgba(43, 174, 176, 0.75); }
+.alds-box.sel { outline: 2px solid #2BAEB0; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.08); }
+.alds-inline {
+  position: absolute; z-index: 6; pointer-events: auto; resize: none; padding: 2px 4px;
+  color: #fff; background: rgba(10, 10, 12, 0.92); border: 2px solid #2BAEB0; border-radius: 4px;
+  font-family: inherit; line-height: 1.15;
+}
+.alds-safe { position: absolute; pointer-events: none; }
+.alds-safe-rect {
+  position: absolute; border: 1px dashed rgba(255, 196, 0, 0.85);
+  box-shadow: 0 0 0 9999px rgba(255, 196, 0, 0.07);
+}
+.alds-safe-rect span {
+  position: absolute; left: 4px; bottom: 4px; font-size: 10px; color: rgba(255, 210, 80, 0.95);
+  background: rgba(0, 0, 0, 0.55); padding: 1px 5px; border-radius: 3px;
+}
+.loop-toggle { white-space: nowrap; }
+.lib-tab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }

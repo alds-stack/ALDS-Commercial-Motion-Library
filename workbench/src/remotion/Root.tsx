@@ -10,7 +10,10 @@ import type { ProjectData } from "../types";
 import { MANIFEST, ORIGINAL } from "../cards/projectCards";
 import { buildProjectFromManifest } from "../projectImport";
 
-type MainProps = { project: ProjectData; renderExact?: boolean };
+// ALDS: demo commercials as compositions (`ALDS-<id>`), rendered through the same Main composition
+import { ALDS_COMMERCIALS, commercialEnd } from "@alds/src/index";
+
+type MainProps = { project: ProjectData; renderExact?: boolean; transparent?: boolean };
 const Main = MainComposition as React.ComponentType<MainProps>;
 
 /** Remotion Studio / CLI 入口：
@@ -62,6 +65,21 @@ export const RemotionRoot: React.FC = () => {
           height={MANIFEST.height}
         />
       )}
+      {ALDS_COMMERCIALS.map((c) => {
+        const project = c.build() as ProjectData;
+        return (
+          <Composition
+            key={`ALDS-${c.id}`}
+            id={`ALDS-${c.id}`}
+            component={Main}
+            durationInFrames={Math.max(2, commercialEnd(project))}
+            fps={project.fps}
+            width={project.width}
+            height={project.height}
+            defaultProps={{ project, renderExact: true }}
+          />
+        );
+      })}
       {CARD_LIST.filter((c) => c.kind !== "audio").map((card) => {
         const { width, height } = cardSize(card);
         return (

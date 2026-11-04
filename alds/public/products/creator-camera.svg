@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" width="1000" height="800">
+<defs>
+<linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#2b2e33"/><stop offset="1" stop-color="#141619"/>
+</linearGradient>
+<radialGradient id="glass" cx="0.4" cy="0.38" r="0.65">
+  <stop offset="0" stop-color="#5fd6d8"/><stop offset="0.25" stop-color="#1f5f66"/><stop offset="0.6" stop-color="#0a1416"/><stop offset="1" stop-color="#020404"/>
+</radialGradient>
+<linearGradient id="barrel" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#1a1c20"/><stop offset="0.5" stop-color="#3b3f45"/><stop offset="1" stop-color="#16181b"/>
+</linearGradient>
+</defs>
+<!-- top handle -->
+<rect x="250" y="120" width="420" height="44" rx="22" fill="#24272c"/>
+<rect x="290" y="164" width="34" height="80" fill="#24272c"/><rect x="596" y="164" width="34" height="80" fill="#24272c"/>
+<!-- body -->
+<rect x="140" y="230" width="720" height="440" rx="48" fill="url(#body)"/>
+<rect x="141.5" y="231.5" width="717" height="437" rx="46.5" fill="none" stroke="#4a4f57" stroke-width="3"/>
+<!-- grip texture -->
+<g opacity="0.5">
+  <rect x="170" y="270" width="110" height="360" rx="30" fill="#1b1d21"/>
+  <path d="M190 300 h70 M190 330 h70 M190 360 h70 M190 390 h70 M190 420 h70 M190 450 h70 M190 480 h70 M190 510 h70 M190 540 h70 M190 570 h70" stroke="#2f3238" stroke-width="8" stroke-linecap="round"/>
+</g>
+<!-- record dot + dial -->
+<circle cx="770" cy="290" r="16" fill="#e5484d"/>
+<circle cx="760" cy="590" r="44" fill="#1d2024" stroke="#3a3e45" stroke-width="6"/>
+<!-- lens -->
+<circle cx="530" cy="450" r="215" fill="url(#barrel)"/>
+<circle cx="530" cy="450" r="196" fill="#0c0d0f" stroke="#454a52" stroke-width="5"/>
+<circle cx="530" cy="450" r="160" fill="none" stroke="#2a2d32" stroke-width="18" stroke-dasharray="6 10"/>
+<circle cx="530" cy="450" r="128" fill="url(#glass)"/>
+<ellipse cx="482" cy="398" rx="44" ry="26" fill="#fff" opacity="0.28" transform="rotate(-30 482 398)"/>
+<circle cx="590" cy="510" r="10" fill="#fff" opacity="0.18"/>
+</svg>

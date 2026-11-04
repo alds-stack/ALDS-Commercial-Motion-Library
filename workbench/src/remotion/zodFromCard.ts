@@ -7,6 +7,8 @@ const fieldToZod = (f: PropField): z.ZodTypeAny => {
   switch (f.type) {
     case "text":
     case "textarea":
+    case "image": // ALDS: local public/ path
+    case "brandColor": // ALDS: brand token or #rrggbb
       return z.string().describe(f.label);
     case "number":
     case "slider": {

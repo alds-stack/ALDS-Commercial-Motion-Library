@@ -1,0 +1,148 @@
+// ALDS commercial workspace: integrity checks on the real registry, brand resolver and demo
+// commercials (evaluated with the project's TypeScript compiler, same loader as test-legacy).
+// Run: npm --prefix workbench run test:alds
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import ts from "typescript";
+
+const wb = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repo = path.join(wb, "..");
+const cache = new Map();
+const stubs = {
+  window: { location: { search: "" }, addEventListener() {}, history: { replaceState() {} } },
+  document: { addEventListener() {} },
+  localStorage: { getItem: () => null, setItem() {} },
+};
+const load = (filename) => {
+  if (cache.has(filename)) return cache.get(filename).exports;
+  const mod = { exports: {} };
+  cache.set(filename, mod);
+  if (filename.endsWith(".json")) return (mod.exports = JSON.parse(fs.readFileSync(filename, "utf8")));
+  const require = createRequire(filename);
+  const resolve = (spec) => {
+    if (spec.startsWith("@demos/")) return path.join(wb, "demosrc", spec.slice(7));
+    if (spec.startsWith("@proj/")) return path.join(wb, "proj-stub", spec.slice(6));
+    if (spec.startsWith("@alds/")) return path.join(wb, "alds-lib", spec.slice(6));
+    if (spec.startsWith(".")) return path.resolve(path.dirname(filename), spec);
+    return null;
+  };
+  const localRequire = (spec) => {
+    const base = resolve(spec);
+    if (!base) return require(spec);
+    const file = [base, base + ".ts", base + ".tsx", base + ".json"].find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+    if (!file) throw new Error(`Cannot resolve ${spec} from ${filename}`);
+    return load(file);
+  };
+  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX, resolveJsonModule: true },
+  }).outputText;
+  new Function("require", "module", "exports", "window", "document", "localStorage", code)(localRequire, mod, mod.exports, stubs.window, stubs.document, stubs.localStorage);
+  return mod.exports;
+};
+
+const { CARDS } = load(path.join(wb, "src/cards/registry.ts"));
+const alds = load(path.join(wb, "alds-lib/src/index.ts"));
+const aldsCards = Object.values(CARDS).filter((c) => c.alds);
+
+test("curated preset set covers the brief and every preset is schema-editable", () => {
+  assert.ok(aldsCards.length >= 8, `expected ≥ 8 ALDS presets, got ${aldsCards.length}`);
+  const by = (cat) => aldsCards.filter((c) => c.alds.category === cat).map((c) => c.id);
+  assert.ok(by("typography").length >= 2, "two typography presets");
+  assert.ok(by("typography").includes("alds-type-behind-subject"), "behind-subject typography");
+  assert.ok(by("reveal").length >= 2, "two product presentations");
+  assert.ok(by("callout").length >= 2, "two feature callouts");
+  assert.ok(by("cta").length >= 1, "one CTA / offer");
+  assert.ok(by("endcard").length >= 1, "one end card");
+  for (const c of aldsCards) {
+    assert.match(c.id, /^alds-[a-z0-9-]+$/);
+    assert.equal(c.width, 1080);
+    assert.equal(c.height, 1920);
+    assert.ok(c.schema.length > 0, `${c.id} has editable fields`);
+    const keys = new Set();
+    for (const f of c.schema) {
+      assert.ok(!keys.has(f.key), `${c.id}: duplicate field ${f.key}`);
+      keys.add(f.key);
+      const want = { text: "string", textarea: "string", image: "string", brandColor: "string", color: "string", select: "string", number: "number", slider: "number", boolean: "boolean" }[f.type];
+      assert.equal(typeof f.default, want, `${c.id}.${f.key} default type`);
+      if (f.type === "select") assert.ok(f.options.some((o) => o.value === f.default), `${c.id}.${f.key} default is an option`);
+      if (f.type === "image" && f.default) assert.ok(fs.existsSync(path.join(repo, "alds/public", f.default.replace(/^alds\//, ""))), `${c.id}.${f.key}: ${f.default} exists`);
+    }
+    if (!c.alds.overlay && c.alds.category !== "background") {
+      assert.ok(keys.has("exit") && keys.has("exitDur"), `${c.id} exposes exit timing`);
+      assert.ok(keys.has("inDur") || keys.has("lockAt"), `${c.id} exposes entrance timing`);
+    }
+  }
+});
+
+test("brand profile: defaults, validation, overrides and colour tokens", () => {
+  const def = JSON.parse(fs.readFileSync(path.join(repo, "alds/config/brand.json"), "utf8"));
+  assert.equal(alds.DEFAULT_BRAND.accent, "#2BAEB0");
+  assert.equal(alds.DEFAULT_BRAND.background, def.background);
+  const b = alds.resolveBrand({ accent: "#123456", text: "red", logo: "https://evil.example/x.png", displayFont: "Comic Sans", grain: 5 });
+  assert.equal(b.accent, "#123456");
+  assert.equal(b.text, def.text, "invalid colour ignored");
+  assert.equal(b.logo, def.logo, "remote logo refused");
+  assert.equal(b.displayFont, def.displayFont, "unknown font refused");
+  assert.equal(b.grain, 0.2, "grain clamped");
+  assert.deepEqual(alds.brandOverrides(b), { accent: "#123456", grain: 0.2 });
+  assert.equal(alds.resolveColor("accent", b), "#123456");
+  assert.equal(alds.resolveColor("#abcdef", b), "#abcdef");
+  assert.equal(alds.isLocalAsset("uploads/a.png"), true);
+  for (const bad of ["http://x/a.png", "//x/a.png", "data:image/png;base64,AA", "../etc/passwd", "a/../../b.png"]) assert.equal(alds.isLocalAsset(bad), false, bad);
+  for (const f of fs.readdirSync(path.join(repo, "alds/config/clients"))) {
+    const client = JSON.parse(fs.readFileSync(path.join(repo, "alds/config/clients", f), "utf8"));
+    const resolved = alds.resolveBrand(client.overrides);
+    for (const [k, v] of Object.entries(client.overrides)) assert.equal(resolved[k], v, `${f}: ${k} survives validation`);
+  }
+});
+
+test("demo commercials are complete 9:16 projects built from existing cards, fields and assets", () => {
+  assert.equal(alds.ALDS_COMMERCIALS.length, 3);
+  for (const c of alds.ALDS_COMMERCIALS) {
+    const p = c.build();
+    assert.equal(p.width, 1080);
+    assert.equal(p.height, 1920);
+    assert.equal(p.fps, 30);
+    const ids = new Set();
+    for (const t of p.tracks)
+      for (const clip of t.clips) {
+        assert.ok(!ids.has(clip.id), `${c.id}: duplicate clip id ${clip.id}`);
+        ids.add(clip.id);
+        const card = CARDS[clip.cardId];
+        assert.ok(card, `${c.id}: unknown card ${clip.cardId}`);
+        assert.ok(clip.start >= 0 && clip.duration > 0);
+        const keys = new Set(card.schema.map((f) => f.key));
+        for (const [k, v] of Object.entries(clip.props)) {
+          assert.ok(keys.has(k), `${c.id}/${clip.id}: ${k} is not a field of ${card.id}`);
+          const f = card.schema.find((x) => x.key === k);
+          if (f.type === "image" && v) assert.ok(fs.existsSync(path.join(repo, "alds/public", String(v).replace(/^alds\//, ""))), `${c.id}: ${v} exists`);
+        }
+      }
+    const shots = p.tracks.find((t) => t.name === "Shots").clips.sort((a, b) => a.start - b.start);
+    for (let i = 1; i < shots.length; i++) assert.equal(shots[i].start, shots[i - 1].start + shots[i - 1].duration, `${c.id}: shots are contiguous`);
+    assert.equal(shots[0].start, 0);
+    assert.equal(shots.at(-1).cardId, "alds-end-lockup", `${c.id} ends on the end card`);
+    const end = alds.commercialEnd(p);
+    for (const tr of p.tracks.find((t) => t.name === "Transitions").clips) assert.ok(tr.start + tr.duration <= end, `${c.id}: transition inside the film`);
+  }
+});
+
+test("catalog files reference real upstream demos and only verified presets", () => {
+  const upstream = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/upstream-curated.json"), "utf8"));
+  for (const u of upstream.items) {
+    assert.ok(CARDS[u.cardId], `upstream demo ${u.cardId} is registered`);
+    assert.ok(fs.existsSync(path.join(repo, "references/shots", `${u.recipe}.md`)), `recipe ${u.recipe} exists`);
+  }
+  const verification = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/verification.json"), "utf8"));
+  for (const [id, v] of Object.entries(verification.presets)) {
+    assert.ok(CARDS[id]?.alds, `verified id ${id} is an ALDS preset`);
+    assert.equal(v.status, "render-verified");
+    assert.equal(v.width, 1080);
+    assert.equal(v.height, 1920);
+    assert.equal(v.codec, "h264");
+  }
+});

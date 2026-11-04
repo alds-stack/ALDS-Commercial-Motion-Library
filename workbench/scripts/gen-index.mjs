@@ -41,6 +41,8 @@ try {
   if (lstatSync(oldSfx).isSymbolicLink() && readlinkSync(oldSfx) === "../../assets/audio/sfx") unlinkSync(oldSfx);
 } catch (error) { if (error.code !== "ENOENT") throw error; }
 ensureLink(join(publicDir, "bgmlib"), "../../assets/audio/bgm");
+// ALDS: preset fonts / placeholder product art / brand marks → public/alds
+ensureLink(join(publicDir, "alds"), "../../alds/public");
 // 独立命名空间，绝不往用户链接的 public/textures 写入旧截图。
 ensureLink(join(publicDir, "legacy-textures"), "../../demos/_legacy/_textures");
 // demo 纹理兜底：成片工程自己带 public/textures 时以工程为准（不往工程目录里塞东西）

@@ -1,0 +1,37 @@
+# ALDS Commercial Motion Library: notices and attribution
+
+## Base project
+
+This repository is built on **video-shotcraft** by Wei Yihao
+(https://github.com/Vincentwei1021/video-shotcraft), licensed under Apache-2.0 (see the root `LICENSE`).
+Its shot recipes, demos, gallery, Motion Workbench, template and asset credits are kept unchanged except
+for the integration points marked `ALDS:` in `workbench/`. The ALDS additions (`alds/`, `workbench/src/alds/`,
+`workbench/scripts/test-alds.mjs`, `docs/`) are contributed under the same Apache-2.0 license.
+
+## Projects studied as references (no code, assets, fonts or music copied)
+
+| Project | License | What was studied | What this repo contains |
+|---|---|---|---|
+| [alchaincyf/huashu-motion](https://github.com/alchaincyf/huashu-motion) | MIT (with a non-MIT cartoon character and third-party GSAP/font licenses) | Point-to-edit studio: click an element on the frame, double-click bound text to edit it in place, selection linked to its editable fields, scene strip | An independent implementation for the Remotion Player in `workbench/src/alds/CanvasEditor.tsx`. huashu-motion's GSAP/HTML renderer, runtime, templates, fonts, scores and character are **not** included or required. |
+| [whaleyxbt/claude-motion](https://github.com/whaleyxbt/claude-motion) | MIT | `motion-design` and `review-loop` skills: named easing curves, spring feels, stagger / hold / exit timing numbers, safe area, one-accent rule, contact-sheet review | The numbers are re-applied as tokens in `alds/src/motion.ts` (written from scratch) and the review idea became `alds/scripts/verify-presets.mjs`. claude-motion's code, sound engine, sims pipeline and fonts are **not** included. |
+
+## Bundled fonts
+
+`alds/public/fonts/`: Inter, Space Grotesk, Playfair Display, Anton, JetBrains Mono and Montserrat, all under the
+SIL Open Font License 1.1, taken unmodified from the Fontsource npm packages. Per-font copyright lines are in
+`alds/public/fonts/LICENSES.md`; the license text is `alds/public/fonts/OFL.txt`.
+
+## Artwork, brands and audio in the demos
+
+- Product art, logos and marks in `alds/public/{products,brand,clients}` are original placeholder vectors drawn
+  for this repository by `alds/scripts/build-placeholder-art.py`.
+- "Tessel Goods", "Kilo Labs" and their products are fictional demo brands. The "ALDS Studio" mark is a
+  placeholder; replace it with the real ALDS logo through the Brand panel.
+- The demo commercials ship **without music or sound effects**. Upstream BGM in `assets/audio/bgm` keeps its own
+  terms (`assets/audio/ATTRIBUTION.md`); review them before using any track in a client export.
+
+## Remotion
+
+Rendering uses [Remotion](https://www.remotion.dev/), which has its own license: free for individuals and small
+teams, while companies above Remotion's threshold need a company license. Check
+https://github.com/remotion-dev/remotion/blob/main/LICENSE.md before producing client work commercially.

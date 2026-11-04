@@ -7,9 +7,10 @@ import type { PreviewItem } from "../store";
 import { fmtFrames } from "../time";
 import { CARDS } from "../cards/registry";
 import { cardFps, cardSize } from "../cards/types";
-import { MANIFEST } from '../cards/projectCards';
-import { themedProps } from '../theme';
 import { cardName, t, useLocale, useT } from "../i18n";
+// ALDS: brand-aware previews + on-canvas editing / safe-zone overlay
+import { cardProps } from "../alds/bridge";
+import { CanvasEditor } from "../alds/CanvasEditor";
 
 /** 素材库点击预览：占据画面区，循环播放；主工程 Player 保持挂载（display:none） */
 const ItemPreview: React.FC<{ item: NonNullable<PreviewItem>; onClose: () => void }> = ({
@@ -18,6 +19,7 @@ const ItemPreview: React.FC<{ item: NonNullable<PreviewItem>; onClose: () => voi
 }) => {
   const themeId = useStore(s => s.project.themeId);
   const themeColors = useStore(s => s.project.themeColors);
+  const brand = useStore(s => s.project.brand);
   const t = useT();
   let body: React.ReactNode = null;
   let title = "";
@@ -29,7 +31,7 @@ const ItemPreview: React.FC<{ item: NonNullable<PreviewItem>; onClose: () => voi
       body = (
         <Player
           component={card.component}
-          inputProps={themedProps(MANIFEST, card, themeId, {}, themeColors)}
+          inputProps={cardProps(card, { themeId, themeColors, brand })}
           durationInFrames={Math.max(2, card.durationInFrames)}
           compositionWidth={width}
           compositionHeight={height}
@@ -83,7 +85,11 @@ const Transport: React.FC<{
   loop: boolean;
   setLoop: (b: boolean) => void;
   sizeLabel: string;
-}> = ({ duration, fps, loop, setLoop, sizeLabel }) => {
+  canvasEdit: boolean;
+  setCanvasEdit: (b: boolean) => void;
+  safeZones: boolean;
+  setSafeZones: (b: boolean) => void;
+}> = ({ duration, fps, loop, setLoop, sizeLabel, canvasEdit, setCanvasEdit, safeZones, setSafeZones }) => {
   const playhead = useStore((s) => s.playhead);
   const playing = useStore((s) => s.playing);
   const setPlayhead = useStore((s) => s.setPlayhead);
@@ -120,6 +126,14 @@ const Transport: React.FC<{
         <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
         {t("prev.loop")}
       </label>
+      <label className="loop-toggle" title={t("alds.canvasEdit.title")}>
+        <input type="checkbox" checked={canvasEdit} onChange={(e) => setCanvasEdit(e.target.checked)} />
+        {t("alds.canvasEdit")}
+      </label>
+      <label className="loop-toggle" title={t("alds.safe.toggleTitle")}>
+        <input type="checkbox" checked={safeZones} onChange={(e) => setSafeZones(e.target.checked)} />
+        {t("alds.safe.toggle")}
+      </label>
       <span className="dim" style={{ marginLeft: "auto" }}>
         {sizeLabel}
       </span>
@@ -133,6 +147,8 @@ export const PreviewPanel: React.FC = () => {
   const previewItem = useStore((s) => s.previewItem);
   const setPreview = useStore((s) => s.setPreview);
   const [loop, setLoop] = useState(true);
+  const [canvasEdit, setCanvasEdit] = useState(true);
+  const [safeZones, setSafeZones] = useState(() => project.height > project.width);
 
   const duration = projectDuration(project);
   const inputProps = useMemo(() => ({ project }), [project]);
@@ -156,9 +172,14 @@ export const PreviewPanel: React.FC = () => {
           style={{ width: "100%", height: "100%" }}
           acknowledgeRemotionLicense
         />
+        {!previewItem && <CanvasEditor enabled={canvasEdit} safeZones={safeZones} />}
       </div>
       {!previewItem && (
         <Transport
+          canvasEdit={canvasEdit}
+          setCanvasEdit={setCanvasEdit}
+          safeZones={safeZones}
+          setSafeZones={setSafeZones}
           duration={duration}
           fps={project.fps}
           loop={loop}

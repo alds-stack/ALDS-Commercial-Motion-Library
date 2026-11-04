@@ -1,0 +1,170 @@
+{
+  "$comment": "Written by alds/scripts/verify-presets.mjs. A preset is listed only after a real 1080x1920 H.264 render passed codec/size/fps probes and non-blank frame checks. Do not edit by hand.",
+  "presets": {
+    "alds-bg-stage": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:19:14.114Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 300,
+      "durationSec": 10.05,
+      "codec": "h264",
+      "sampledFrames": [
+        90,
+        195,
+        291
+      ]
+    },
+    "alds-callout-leaders": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:21:24.717Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 165,
+      "durationSec": 5.55,
+      "codec": "h264",
+      "sampledFrames": [
+        50,
+        107,
+        160
+      ]
+    },
+    "alds-callout-loupe": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:19:14.114Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 135,
+      "durationSec": 4.54,
+      "codec": "h264",
+      "sampledFrames": [
+        41,
+        88,
+        131
+      ]
+    },
+    "alds-cta-offer": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:34:14.775Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 150,
+      "durationSec": 5.06,
+      "codec": "h264",
+      "sampledFrames": [
+        45,
+        98,
+        146
+      ]
+    },
+    "alds-end-lockup": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:19:14.114Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 150,
+      "durationSec": 5.06,
+      "codec": "h264",
+      "sampledFrames": [
+        45,
+        98,
+        146
+      ]
+    },
+    "alds-reveal-crane": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:19:14.114Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 150,
+      "durationSec": 5.06,
+      "codec": "h264",
+      "sampledFrames": [
+        45,
+        98,
+        146
+      ]
+    },
+    "alds-reveal-spotlight": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:19:14.114Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 165,
+      "durationSec": 5.55,
+      "codec": "h264",
+      "sampledFrames": [
+        50,
+        107,
+        160
+      ]
+    },
+    "alds-tr-band-wipe": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:21:55.572Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 24,
+      "durationSec": 0.85,
+      "codec": "h264",
+      "sampledFrames": [
+        4,
+        15,
+        19
+      ]
+    },
+    "alds-tr-iris": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:21:55.572Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 21,
+      "durationSec": 0.75,
+      "codec": "h264",
+      "sampledFrames": [
+        3,
+        13,
+        17
+      ]
+    },
+    "alds-type-behind-subject": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:19:14.114Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 120,
+      "durationSec": 4.05,
+      "codec": "h264",
+      "sampledFrames": [
+        36,
+        78,
+        116
+      ]
+    },
+    "alds-type-headline": {
+      "status": "render-verified",
+      "checkedAt": "2026-11-04T14:19:14.114Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 105,
+      "durationSec": 3.56,
+      "codec": "h264",
+      "sampledFrames": [
+        32,
+        68,
+        102
+      ]
+    }
+  }
+}

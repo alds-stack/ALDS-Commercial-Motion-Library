@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+// Render-verify ALDS presets through the real Workbench Remotion entry.
+//
+//   node alds/scripts/verify-presets.mjs                 # every preset
+//   node alds/scripts/verify-presets.mjs --only alds-reveal-spotlight,alds-end-lockup
+//   node alds/scripts/verify-presets.mjs --no-write      # check without updating verification.json
+//
+// For each preset: renders its default composition (1080×1920, 30 fps, H.264) with the Remotion
+// CLI, probes the file with ffprobe, samples three frames and rejects flat (blank) ones, and
+// writes a contact sheet to alds/out/verify/<id>.jpg. Only presets that pass every check are
+// recorded as "render-verified" in alds/catalog/verification.json, which the Workbench reads
+// for its status badges. A render error (for example a missing image) fails that preset.
+//
+// Needs: workbench dependencies installed (cd workbench && npm install), ffmpeg/ffprobe.
+// Offline / sandboxed machines: set REMOTION_BROWSER_EXECUTABLE to a chrome-headless-shell.
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const wb = join(repo, "workbench");
+const outDir = join(repo, "alds", "out", "verify");
+const verificationFile = join(repo, "alds", "catalog", "verification.json");
+const args = process.argv.slice(2);
+const only = (() => {
+  const i = args.indexOf("--only");
+  return i >= 0 ? new Set(args[i + 1].split(",")) : null;
+})();
+const write = !args.includes("--no-write");
+
+const run = (cmd, argv, opts = {}) => spawnSync(cmd, argv, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...opts });
+const fail = (msg) => {
+  console.error(`verify-presets: ${msg}`);
+  process.exit(1);
+};
+
+if (!existsSync(join(wb, "node_modules", "@remotion", "cli"))) fail("run `npm install` in workbench/ first");
+if (run("ffprobe", ["-version"]).status !== 0) fail("ffprobe not found (install ffmpeg)");
+
+// Preset ids straight from the source registry (no hand-kept list to drift).
+const indexSrc = readFileSync(join(repo, "alds", "src", "index.ts"), "utf8");
+const cardFiles = [...indexSrc.matchAll(/from "\.\/presets\/([\w-]+)"/g)].map((m) => m[1]);
+const ids = [];
+const overlay = new Set();
+for (const f of cardFiles) {
+  const src = readFileSync(join(repo, "alds", "src", "presets", `${f}.tsx`), "utf8");
+  for (const m of src.matchAll(/^\s*id: "(alds-[\w-]+)"/gm)) {
+    ids.push(m[1]);
+    // transitions are empty at both ends and one flat colour at full cover (mid-clip) by design:
+    // sample them while their edges are moving instead
+    if (/overlay: true/.test(src)) overlay.add(m[1]);
+  }
+}
+const targets = ids.filter((id) => !only || only.has(id));
+if (!targets.length) fail("no matching presets");
+
+// Same public/ preparation as the Workbench export: links resolved into real files.
+run(process.execPath, [join(wb, "scripts", "gen-index.mjs")], { cwd: wb });
+const renderPublic = join(wb, ".render-public");
+rmSync(renderPublic, { recursive: true, force: true });
+cpSync(join(wb, "public"), renderPublic, { recursive: true, dereference: true, filter: (s) => !s.endsWith("cardpreviews") });
+mkdirSync(outDir, { recursive: true });
+
+const cli = join(wb, "node_modules", "@remotion", "cli", "remotion-cli.js");
+const results = {};
+for (const id of targets) {
+  const mp4 = join(outDir, `${id}.mp4`);
+  process.stdout.write(`• ${id} … `);
+  const r = run(process.execPath, [cli, "render", "src/remotion/index.ts", id, mp4, `--public-dir=${renderPublic}`, "--codec=h264", "--log=error"], { cwd: wb });
+  if (r.status !== 0) {
+    console.log("FAILED (render)");
+    console.log((r.stderr || r.stdout).split("\n").filter((l) => /error/i.test(l)).slice(0, 6).join("\n"));
+    results[id] = { ok: false, reason: "render failed" };
+    continue;
+  }
+  const probe = JSON.parse(
+    run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,r_frame_rate,nb_frames:format=duration", "-of", "json", mp4]).stdout,
+  );
+  const st = probe.streams[0];
+  const [fn, fd] = st.r_frame_rate.split("/").map(Number);
+  const fps = fn / fd;
+  const frames = Number(st.nb_frames);
+  const checks = [];
+  if (st.codec_name !== "h264") checks.push(`codec ${st.codec_name}`);
+  if (st.width !== 1080 || st.height !== 1920) checks.push(`size ${st.width}x${st.height}`);
+  if (Math.abs(fps - 30) > 0.01) checks.push(`fps ${fps}`);
+  // Sample three moments and reject flat frames (min≈max luma = blank or missing content).
+  const picks = (overlay.has(id) ? [0.15, 0.62, 0.8] : [0.3, 0.65, 0.97]).map((f) => Math.min(frames - 1, Math.round(frames * f)));
+  const flat = [];
+  for (const n of picks) {
+    const s = run("ffmpeg", ["-v", "error", "-i", mp4, "-vf", `select=eq(n\\,${n}),signalstats,metadata=print:file=-`, "-frames:v", "1", "-f", "null", "-"]).stdout;
+    const ymin = Number(/YMIN=(\d+)/.exec(s)?.[1] ?? 0);
+    const ymax = Number(/YMAX=(\d+)/.exec(s)?.[1] ?? 0);
+    if (ymax - ymin < 24) flat.push(n);
+  }
+  if (flat.length) checks.push(`flat frames ${flat.join(",")}`);
+  run("ffmpeg", ["-v", "error", "-y", "-i", mp4, "-vf", `select=${picks.map((n) => `eq(n\\,${n})`).join("+")},scale=360:-1,tile=3x1`, "-frames:v", "1", "-q:v", "4", join(outDir, `${id}.jpg`)]);
+  const ok = checks.length === 0;
+  console.log(ok ? `ok (${st.width}x${st.height} @${fps}fps, ${frames} frames)` : `FAILED (${checks.join("; ")})`);
+  results[id] = ok
+    ? { ok, width: st.width, height: st.height, fps, frames, durationSec: Number(Number(probe.format.duration).toFixed(2)), codec: st.codec_name, sampledFrames: picks }
+    : { ok, reason: checks.join("; ") };
+}
+rmSync(renderPublic, { recursive: true, force: true });
+
+if (write) {
+  const prev = existsSync(verificationFile) ? JSON.parse(readFileSync(verificationFile, "utf8")) : { presets: {} };
+  const presets = { ...prev.presets };
+  const now = new Date().toISOString();
+  for (const [id, r] of Object.entries(results)) {
+    if (r.ok) presets[id] = { status: "render-verified", checkedAt: now, ...r, ok: undefined };
+    else delete presets[id];
+  }
+  for (const id of Object.keys(presets)) if (!ids.includes(id)) delete presets[id];
+  mkdirSync(dirname(verificationFile), { recursive: true });
+  writeFileSync(
+    verificationFile,
+    JSON.stringify(
+      {
+        $comment: "Written by alds/scripts/verify-presets.mjs. A preset is listed only after a real 1080x1920 H.264 render passed codec/size/fps probes and non-blank frame checks. Do not edit by hand.",
+        presets: Object.fromEntries(Object.entries(presets).sort(([a], [b]) => a.localeCompare(b))),
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+  console.log(`updated ${relative(repo, verificationFile)}`);
+}
+const failed = Object.entries(results).filter(([, r]) => !r.ok);
+console.log(`${targets.length - failed.length}/${targets.length} presets render-verified · contact sheets in ${relative(repo, outDir)}/`);
+process.exit(failed.length ? 1 : 0);

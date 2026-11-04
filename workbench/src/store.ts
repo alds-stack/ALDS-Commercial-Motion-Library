@@ -8,6 +8,8 @@ import { MANIFEST } from "./cards/projectCards";
 import { manifestKey } from "./cards/manifest";
 import { buildProjectFromManifest } from "./projectImport";
 import { upgradeLegacyTheme } from './theme';
+// ALDS: `?alds=<commercial id>` opens a demo commercial (previous work stays one Undo away)
+import { ALDS_COMMERCIALS } from "@alds/src/index";
 import { t } from "./i18n";
 
 export { projectDuration } from "./types";
@@ -36,6 +38,11 @@ const loadInitial = (): { project: ProjectData; past: ProjectData[]; imported: b
   const raw = loadSaved();
   const saved = raw ? upgradeLegacyTheme(raw, MANIFEST, CARDS) : null;
   const params = new URLSearchParams(window.location.search);
+  const alds = ALDS_COMMERCIALS.find((c) => c.id === params.get("alds"));
+  if (alds) {
+    window.history.replaceState(null, "", window.location.pathname);
+    return { project: alds.build() as ProjectData, past: saved ? [saved] : [], imported: true };
+  }
   if (params.get("import") === "project" && MANIFEST) {
     window.history.replaceState(null, "", window.location.pathname);
     if (saved?.source !== manifestKey(MANIFEST))
@@ -83,6 +90,13 @@ interface WorkbenchState {
   /** Live palette edit; the caller commits once at the start of a gesture. */
   setThemeColors: (colors: ProjectData["themeColors"]) => void;
   select: (id: string | null) => void;
+  /** ALDS: live brand edit (caller commits once per gesture); undefined = ALDS default profile */
+  setBrand: (brand: ProjectData["brand"], profile?: string) => void;
+  /** ALDS: change the frame (e.g. 1080×1920); undoable */
+  setFormat: (width: number, height: number) => void;
+  /** ALDS: field picked on the canvas; the inspector scrolls to and highlights it */
+  focusField: { clipId: string; key: string; at: number } | null;
+  setFocusField: (f: { clipId: string; key: string } | null) => void;
   setPlayhead: (f: number) => void;
   setPlaying: (b: boolean) => void;
   setZoom: (pxPerFrame: number) => void;
@@ -161,6 +175,18 @@ export const useStore = create<WorkbenchState>((set, get) => ({
   setThemeColors: (themeColors) =>
     set((s) => ({ project: { ...s.project, themeColors }, previewItem: null })),
   select: (id) => set({ selectedClipId: id }),
+  setBrand: (brand, profile) =>
+    set((s) => ({
+      project: { ...s.project, brand: brand && Object.keys(brand).length ? brand : undefined, brandProfile: profile },
+    })),
+  setFormat: (width, height) => {
+    const p = get().project;
+    if (p.width === width && p.height === height) return;
+    get().commit();
+    set((s) => ({ project: { ...s.project, width, height } }));
+  },
+  focusField: null,
+  setFocusField: (f) => set({ focusField: f ? { ...f, at: Date.now() } : null }),
   setPlayhead: (f) => set({ playhead: Math.max(0, Math.round(f)) }),
   setPlaying: (b) => set({ playing: b }),
   setZoom: (pxPerFrame) =>

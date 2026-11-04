@@ -19,6 +19,8 @@ Config.overrideWebpackConfig((c) => ({
       ...(c.resolve?.alias ?? {}),
       "@proj": proj,
       "@demos": path.resolve(process.cwd(), "demosrc"),
+      // ALDS: commercial preset library
+      "@alds": path.resolve(process.cwd(), "alds-lib"),
     },
   },
 }));
@@ -28,3 +30,9 @@ Config.setVideoImageFormat("jpeg");
 Config.setOverwriteOutput(true);
 Config.setChromiumOpenGlRenderer("angle");
 Config.setConcurrency(4);
+
+// ALDS: machines without Remotion's downloadable headless shell (offline / sandboxed CI) can point
+// the CLI, Studio and Workbench export at a local chrome-headless-shell.
+if (process.env.REMOTION_BROWSER_EXECUTABLE) {
+  Config.setBrowserExecutable(process.env.REMOTION_BROWSER_EXECUTABLE);
+}

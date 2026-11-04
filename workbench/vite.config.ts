@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, cpSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, cpSync, createReadStream, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -22,6 +23,50 @@ type ExportJob = {
   output: string; // 相对 workbench 的输出路径
   lastLine: string;
   logTail: string[];
+  /** ALDS: export format and, for alpha formats, the post-render alpha inspection result */
+  format?: string;
+  alpha?: string;
+};
+
+/** ALDS: export formats. A request without `format` keeps the original behaviour (H.264 MP4). */
+const exportPlan = (format: unknown, base: string, opts: { frame?: unknown; scale?: unknown }) => {
+  const scale = Number(opts.scale);
+  const scaleArg = Number.isFinite(scale) && scale > 0 && scale < 1 ? [`--scale=${scale}`] : [];
+  switch (format) {
+    case "still":
+      return { cmd: "still", output: `${base}.png`, args: [`--frame=${Math.max(0, Math.round(Number(opts.frame) || 0))}`, "--image-format=png", ...scaleArg], transparent: false };
+    case "png-seq":
+      return { cmd: "render", output: `${base}-alpha-png`, args: ["--sequence", "--image-format=png", ...scaleArg], transparent: true };
+    case "prores":
+      return { cmd: "render", output: `${base}-alpha.mov`, args: ["--codec=prores", "--prores-profile=4444", "--pixel-format=yuva444p10le", "--image-format=png", ...scaleArg], transparent: true };
+    default:
+      return { cmd: "render", output: `${base}.mp4`, args: ["--codec=h264", ...scaleArg], transparent: false };
+  }
+};
+
+/** ALDS: inspect the alpha channel of a finished transparent export with ffmpeg (if installed). */
+const inspectAlpha = (abs: string, isDir: boolean): string => {
+  try {
+    let target = abs;
+    if (isDir) {
+      const pngs = readdirSync(abs).filter((f) => f.endsWith(".png")).sort();
+      if (!pngs.length) return "no PNG frames found";
+      target = path.join(abs, pngs[Math.floor(pngs.length / 2)]);
+    }
+    const probe = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt:format=duration", "-of", "default=nw=1", target], { encoding: "utf8" });
+    if (probe.status !== 0) return "ffprobe not available: alpha not inspected";
+    const pix = /pix_fmt=(\S+)/.exec(probe.stdout)?.[1] ?? "?";
+    // sample the middle of a video file (PNG: the middle frame chosen above); convert to RGBA first so
+    // alphaextract sees 8-bit alpha whatever the source depth (ProRes 4444 decodes as 12-bit)
+    const mid = isDir ? 0 : Number(/duration=([\d.]+)/.exec(probe.stdout)?.[1] ?? 0) / 2;
+    const stats = spawnSync("ffmpeg", ["-v", "error", ...(mid > 0 ? ["-ss", mid.toFixed(2)] : []), "-i", target, "-frames:v", "1", "-vf", "format=rgba,alphaextract,signalstats,metadata=print:file=-", "-f", "null", "-"], { encoding: "utf8" });
+    const min = /YMIN=(\d+)/.exec(stats.stdout)?.[1];
+    const max = /YMAX=(\d+)/.exec(stats.stdout)?.[1];
+    if (min === undefined) return `${pix}: no alpha channel`;
+    return Number(min) < Number(max) ? `${pix}: alpha ${min}–${max} (transparent pixels present)` : `${pix}: alpha constant ${min} (no transparency in sampled frame)`;
+  } catch (e) {
+    return `alpha not inspected: ${e instanceof Error ? e.message : String(e)}`;
+  }
 };
 
 const renderExportPlugin = (): Plugin => {
@@ -56,8 +101,10 @@ const renderExportPlugin = (): Plugin => {
           req.on("data", (c) => (raw += c));
           req.on("end", () => {
             let project: { name?: string };
+            let body: { format?: unknown; frame?: unknown; scale?: unknown } = {};
             try {
-              project = JSON.parse(raw).project;
+              body = JSON.parse(raw);
+              project = (body as { project?: { name?: string } }).project!;
               if (!project) throw new Error("no project");
             } catch {
               send(400, { error: "缺少工程 JSON" });
@@ -69,15 +116,17 @@ const renderExportPlugin = (): Plugin => {
             const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
             const safeName =
               (project.name ?? "工程").replace(/[^\w一-龥·-]+/g, "_").slice(0, 40) || "工程";
-            const output = `exports/${safeName}-${stamp}.mp4`;
+            const plan = exportPlan(body.format, `exports/${safeName}-${stamp}`, body);
+            const output = plan.output;
             const propsFile = path.join(outDir, `.props-${id}.json`);
-            writeFileSync(propsFile, JSON.stringify({ project, renderExact: true }));
+            writeFileSync(propsFile, JSON.stringify({ project, renderExact: true, transparent: plan.transparent }));
             const dropProps = () => rmSync(propsFile, { force: true });
 
             const job: ExportJob = {
               status: "running",
               progress: 0,
               output,
+              format: typeof body.format === "string" ? body.format : "mp4",
               lastLine: "同步素材…",
               logTail: [],
             };
@@ -128,12 +177,13 @@ const renderExportPlugin = (): Plugin => {
                 process.execPath,
                 [
                   cliEntry,
-                  "render",
+                  plan.cmd,
                   "src/remotion/index.ts",
                   "Main",
                   output,
                   `--props=${propsFile}`,
                   `--public-dir=${renderPublic}`,
+                  ...plan.args,
                 ],
                 { cwd: root },
               );
@@ -148,6 +198,7 @@ const renderExportPlugin = (): Plugin => {
                 dropProps(); // Remotion CLI 启动时已读完 props，成功失败都不再需要
                 job.status = code === 0 ? "done" : "error";
                 if (code === 0) job.progress = 1;
+                if (code === 0 && plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");
                 else {
                   // 把最有信息量的错误行顶到 UI（否则 lastLine 常是堆栈尾行）
                   const err = job.logTail.find((l) => l.includes("Error"));
@@ -161,14 +212,27 @@ const renderExportPlugin = (): Plugin => {
         }
 
         // GET /api/export/:id —— 查进度
-        const m = sub.match(/^\/([a-z0-9]+)(\/reveal)?$/);
+        const m = sub.match(/^\/([a-z0-9]+)(\/reveal|\/file)?$/);
         const job = m ? jobs.get(m[1]) : undefined;
         if (!job) {
           send(404, { error: "任务不存在" });
           return;
         }
+        // ALDS: GET /api/export/:id/file —— download a finished single-file export (any OS / remote browser)
+        if (req.method === "GET" && m![2] === "/file") {
+          const abs = path.join(root, job.output);
+          if (job.status !== "done" || !existsSync(abs) || !statSync(abs).isFile()) {
+            send(404, { error: "file not available" });
+            return;
+          }
+          res.statusCode = 200;
+          res.setHeader("Content-Type", job.output.endsWith(".png") ? "image/png" : job.output.endsWith(".mov") ? "video/quicktime" : "video/mp4");
+          res.setHeader("Content-Disposition", `attachment; filename="${path.basename(job.output).replace(/[^\w.-]/g, "_")}"`);
+          createReadStream(abs).pipe(res);
+          return;
+        }
         // POST /api/export/:id/reveal —— Finder 里显示成片
-        if (req.method === "POST" && m![2]) {
+        if (req.method === "POST" && m![2] === "/reveal") {
           if (process.platform === "darwin") spawn("open", ["-R", path.join(root, job.output)]);
           send(200, { ok: true });
           return;
@@ -179,13 +243,66 @@ const renderExportPlugin = (): Plugin => {
   };
 };
 
+/** ALDS: local image uploads for product shots / logos / cutouts. Files are written to
+ *  workbench/public/uploads/ on this machine only (never sent anywhere else) and picked up by
+ *  exports, which copy public/. A custom header blocks cross-site form posts. */
+const aldsLocalAssetsPlugin = (): Plugin => ({
+  name: "alds-local-assets",
+  configureServer(server) {
+    const dir = path.join(root, "public", "uploads");
+    const IMAGE = /\.(png|jpe?g|webp|svg|gif)$/i;
+    const MAX = 25 * 1024 * 1024;
+    const json = (res: import("node:http").ServerResponse, code: number, body: unknown) => {
+      res.statusCode = code;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(body));
+    };
+    server.middlewares.use("/api/alds/uploads", (_req, res) => {
+      const files = existsSync(dir) ? readdirSync(dir).filter((f) => IMAGE.test(f)).sort() : [];
+      json(res, 200, { files: files.map((f) => `uploads/${f}`) });
+    });
+    server.middlewares.use("/api/alds/upload", (req, res) => {
+      if (req.method !== "POST" || req.headers["x-alds-upload"] !== "1") return json(res, 400, { error: "POST with X-ALDS-Upload: 1" });
+      const name = new URL(req.url ?? "/", "http://x").searchParams.get("name") ?? "";
+      const ext = (/\.(png|jpe?g|webp|svg|gif)$/i.exec(name)?.[0] ?? "").toLowerCase();
+      if (!ext) return json(res, 415, { error: "images only: png, jpg, webp, svg, gif" });
+      const chunks: Buffer[] = [];
+      let size = 0;
+      let aborted = false;
+      req.on("data", (c: Buffer) => {
+        size += c.length;
+        if (size > MAX && !aborted) {
+          aborted = true;
+          json(res, 413, { error: "file larger than 25 MB" });
+          req.destroy();
+        } else if (!aborted) chunks.push(c);
+      });
+      req.on("end", () => {
+        if (aborted) return;
+        const data = Buffer.concat(chunks);
+        if (!data.length) return json(res, 400, { error: "empty file" });
+        const stem = name.replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "image";
+        const file = `${stem}-${createHash("sha1").update(data).digest("hex").slice(0, 8)}${ext}`;
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(path.join(dir, file), data);
+        json(res, 200, { path: `uploads/${file}` });
+      });
+    });
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), renderExportPlugin()],
+  plugins: [react(), renderExportPlugin(), aldsLocalAssetsPlugin()],
   // 5198：与 video-talkcraft 的工作台（5199）错开，两边可同时开
   server: { port: 5198, strictPort: true },
   resolve: {
     preserveSymlinks: true,
-    alias: { "@proj": path.join(root, proj), "@demos": path.join(root, "demosrc") },
+    alias: {
+      "@proj": path.join(root, proj),
+      "@demos": path.join(root, "demosrc"),
+      // ALDS: commercial preset library (alds-lib -> ../alds, committed relative symlink like demosrc)
+      "@alds": path.join(root, "alds-lib"),
+    },
   },
   // 外部工程 / demo 源码经符号链接进来，依赖预构建要认得它们的裸导入
   optimizeDeps: { include: ["react", "react-dom", "remotion", "@remotion/motion-blur"] },

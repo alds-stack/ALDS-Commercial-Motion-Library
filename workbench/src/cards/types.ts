@@ -1,7 +1,8 @@
 import type React from "react";
+import type { AldsMeta } from "@alds/src/types";
 
 /** 属性面板控件描述——卡片用它声明自己有哪些可调属性 */
-export type PropField =
+export type PropField = (
   | { type: "text"; key: string; label: string; default: string }
   | { type: "textarea"; key: string; label: string; default: string }
   | {
@@ -33,7 +34,14 @@ export type PropField =
       default: string;
       options: { value: string; label: string }[];
     }
-  | { type: "boolean"; key: string; label: string; default: boolean };
+  | { type: "boolean"; key: string; label: string; default: boolean }
+  // ALDS: local image picker (path relative to public/; remote URLs are refused) and brand-token colour
+  | { type: "image"; key: string; label: string; default: string }
+  | { type: "brandColor"; key: string; label: string; default: string }
+) & {
+  /** ALDS: optional inspector sub-heading; consecutive fields with the same group share one heading */
+  group?: string;
+};
 
 export interface CardDef {
   themeKey?: string;
@@ -73,6 +81,9 @@ export interface CardDef {
   summary?: string;
   /** 英文一句话（demo 卡来自画廊 translations.js 的 stylesEn / cardsEn） */
   summaryEn?: string;
+  /** ALDS: commercial-library metadata (category, tags, upstream recipe, formats). Present only on ALDS presets;
+   *  such cards receive the project brand profile as a `brand` prop and lay themselves out for the project frame. */
+  alds?: AldsMeta;
 }
 
 /** 卡片库（demo / 原生卡）统一按 30fps 编排：durationInFrames 与内部时序都以它为准。

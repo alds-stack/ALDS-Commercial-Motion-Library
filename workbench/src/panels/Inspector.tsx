@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import type { PropField } from "../cards/types";
 import { cardFps, inOffsetFps, sourceLength } from "../cards/types";
 import { CARDS } from "../cards/registry";
@@ -6,6 +6,10 @@ import { findClip, useStore } from "../store";
 import { MANIFEST } from '../cards/projectCards';
 import { themedProps } from '../theme';
 import { cardName, tx, useT, useTx } from "../i18n";
+// ALDS: local image + brand colour controls, brand resolution, fit for fixed-size cards
+import { BrandColorPicker, ImagePicker } from "../alds/controls";
+import { needsFit, projectBrand } from "../alds/bridge";
+import type { BrandKit } from "@alds/src/index";
 
 /** 单个属性控件：按 schema 字段类型渲染 */
 const PropControl: React.FC<{
@@ -13,8 +17,13 @@ const PropControl: React.FC<{
   value: unknown;
   onChange: (v: unknown) => void;
   onBegin: () => void;
-}> = ({ field, value, onChange, onBegin }) => {
+  brand: BrandKit;
+}> = ({ field, value, onChange, onBegin, brand }) => {
   switch (field.type) {
+    case "image":
+      return <ImagePicker value={String(value ?? "")} onChange={onChange} onBegin={onBegin} />;
+    case "brandColor":
+      return <BrandColorPicker value={String(value ?? field.default)} brand={brand} onChange={onChange} onBegin={onBegin} />;
     case "text":
       return (
         <input
@@ -112,8 +121,8 @@ const PropControl: React.FC<{
   }
 };
 
-const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <label className="prop-row">
+const Row: React.FC<{ label: string; children: React.ReactNode; focus?: boolean; fieldKey?: string }> = ({ label, children, focus, fieldKey }) => (
+  <label className={`prop-row${focus ? " focus" : ""}`} data-field-row={fieldKey}>
     <span className="prop-label">{label}</span>
     <span className="prop-ctl">{children}</span>
   </label>
@@ -128,8 +137,17 @@ export const Inspector: React.FC = () => {
   const updateClipProps = useStore((s) => s.updateClipProps);
   const removeClip = useStore((s) => s.removeClip);
   const commit = useStore((s) => s.commit);
+  const focusField = useStore((s) => s.focusField);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const hit = selectedClipId ? findClip(project, selectedClipId) : null;
+  // ALDS: a field picked on the canvas scrolls into view and flashes
+  useEffect(() => {
+    if (!focusField || focusField.clipId !== selectedClipId) return;
+    const el = scrollRef.current?.querySelector(`[data-field-row="${CSS.escape(focusField.key)}"]`);
+    // scroll + highlight only: taking focus here would blur an inline canvas editor
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focusField, selectedClipId]);
   // 连续编辑合并为一步撤销：间隔 >800ms 才压新快照
   const lastBeginRef = useRef(0);
 
@@ -155,6 +173,7 @@ export const Inspector: React.FC = () => {
 
   const { track, clip } = hit;
   const card = CARDS[clip.cardId];
+  const brand = projectBrand(project);
   const fps = project.fps;
   // 卡片编排帧率 ≠ 工程帧率（只有逐帧编排的卡需要提示；媒体卡按墙钟走无此问题）
   const srcFps = card ? cardFps(card) : fps;
@@ -177,19 +196,33 @@ export const Inspector: React.FC = () => {
         </span>
       </div>
 
-      <div className="inspector-scroll">
+      <div className="inspector-scroll" ref={scrollRef}>
+        {card?.alds && (
+          <div className="dim alds-note" style={{ padding: "8px 0 0" }}>
+            {t("insp.aldsHint")}
+            {card.alds.basedOn?.length ? ` ${t("alds.basedOn")}: ${card.alds.basedOn.join(", ")}.` : ""}
+          </div>
+        )}
         {card && card.schema.length > 0 && (
           <section>
             <div className="sec-title">{t("insp.contentStyle")}</div>
-            {card.schema.map((field) => (
-              <Row key={field.key} label={tx(field.label)}>
-                <PropControl
-                  field={field}
-                  value={themedProps(MANIFEST, card, project.themeId, clip.props, project.themeColors)[field.key] ?? field.default}
-                  onChange={(v) => updateClipProps(clip.id, { [field.key]: v })}
-                  onBegin={begin}
-                />
-              </Row>
+            {card.schema.map((field, i) => (
+              <React.Fragment key={field.key}>
+                {field.group && field.group !== card.schema[i - 1]?.group && <div className="sub-title">{tx(field.group)}</div>}
+                <Row
+                  label={tx(field.label)}
+                  fieldKey={field.key}
+                  focus={!!focusField && focusField.clipId === clip.id && focusField.key === field.key}
+                >
+                  <PropControl
+                    field={field}
+                    brand={brand}
+                    value={themedProps(MANIFEST, card, project.themeId, clip.props, project.themeColors)[field.key] ?? field.default}
+                    onChange={(v) => updateClipProps(clip.id, { [field.key]: v })}
+                    onBegin={begin}
+                  />
+                </Row>
+              </React.Fragment>
             ))}
           </section>
         )}
@@ -303,6 +336,20 @@ export const Inspector: React.FC = () => {
 
         <section>
           <div className="sec-title">{t("insp.layer")}</div>
+          {card && needsFit(card, project) && (
+            <Row label={t("insp.fit")}>
+              <select
+                value={clip.fit ?? "contain"}
+                onFocus={begin}
+                onChange={(e) => updateClip(clip.id, { fit: e.target.value as "contain" | "cover" | "stretch" })}
+                title={t("insp.fit.title")}
+              >
+                <option value="contain">{t("insp.fit.contain")}</option>
+                <option value="cover">{t("insp.fit.cover")}</option>
+                <option value="stretch">{t("insp.fit.stretch")}</option>
+              </select>
+            </Row>
+          )}
           <Row label={t("insp.opacity")}>
             <span className="ctl-row">
               <input

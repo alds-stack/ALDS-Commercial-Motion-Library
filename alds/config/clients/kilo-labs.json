@@ -1,0 +1,21 @@
+{
+  "$comment": "Example client profile (fictional brand used by the tech-accessory demo). Only overrides are stored; every other field falls back to alds/config/brand.json.",
+  "name": "Kilo Labs",
+  "overrides": {
+    "name": "Kilo Labs",
+    "tagline": "Power that snaps on.",
+    "cta": "Pre-order now",
+    "url": "kilolabs.example",
+    "handle": "@kilolabs",
+    "logo": "alds/clients/kilo-mark.svg",
+    "background": "#0E1012",
+    "surface": "#1A1D21",
+    "text": "#F4F6F8",
+    "muted": "#9AA1A9",
+    "accent": "#C6F432",
+    "accentText": "#0E1012",
+    "displayFont": "Montserrat",
+    "bodyFont": "Inter",
+    "radius": 22
+  }
+}
