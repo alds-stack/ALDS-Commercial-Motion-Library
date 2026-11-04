@@ -133,3 +133,102 @@ async function runParity(t, platform, available) {
   }
   return result;
 }
+
+// —— Render concurrency (template/render-concurrency.ts, used by template/ and workbench/ remotion.config.ts) ——
+// Each case simulates one machine: Node's CPU count, what `nproc` prints (null = command missing) and
+// the OS. The helper and both real config files are evaluated against it, and every chosen value is
+// checked with Remotion's own validator (the code that rejected the former fixed setConcurrency(4)).
+const repoRoot = path.join(wb, "..");
+const loadTs = (file, modules, scope) => {
+  const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const mod = { exports: {} };
+  const names = Object.keys(scope);
+  new Function("require", "module", "exports", ...names, code)(
+    id => { if (Object.hasOwn(modules, id)) return modules[id]; throw new Error(`unexpected require ${id}`); },
+    mod, mod.exports, ...names.map(n => scope[n]),
+  );
+  return mod.exports;
+};
+const machine = ({ node, nproc, platform = "linux", env = {} }) => {
+  const m = { nprocCalls: 0, warnings: [] };
+  m.os = { availableParallelism: () => node, cpus: () => Array.from({ length: node }, () => ({})) };
+  m.child = { execSync: cmd => {
+    m.nprocCalls++;
+    assert.equal(cmd, "nproc");
+    if (nproc === null) throw new Error("nproc: command not found");
+    return Buffer.from(`${nproc}\n`);
+  } };
+  m.scope = { process: { platform, env, cwd: () => wb }, console: { warn: (...a) => m.warnings.push(a.join(" ")) } };
+  m.helper = () => loadTs(path.join(repoRoot, "template/render-concurrency.ts"), { "node:os": m.os, "node:child_process": m.child }, m.scope);
+  return m;
+};
+const configConcurrency = (file, m) => {
+  const calls = [];
+  const Config = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) });
+  const helper = m.helper();
+  loadTs(file, {
+    "@remotion/cli/config": { Config },
+    "./render-concurrency": helper,
+    "../template/render-concurrency": helper,
+    "node:fs": { existsSync: () => false },
+    "node:path": path,
+  }, m.scope);
+  const set = calls.filter(([name]) => name === "setConcurrency");
+  assert.equal(set.length, 1, `${path.basename(path.dirname(file))} calls setConcurrency once`);
+  return set[0][1];
+};
+// Remotion's real validator with the machine's CPU count injected.
+const remotionResolve = cpus => {
+  const file = path.join(wb, "node_modules/@remotion/renderer/dist/get-concurrency.js");
+  const mod = { exports: {} };
+  new Function("require", "module", "exports", fs.readFileSync(file, "utf8"))(
+    id => (id === "./get-cpu-count" ? { getCpuCount: () => cpus } : require(id)), mod, mod.exports,
+  );
+  return mod.exports.resolveConcurrency;
+};
+const CONFIGS = [path.join(repoRoot, "template/remotion.config.ts"), path.join(wb, "remotion.config.ts")];
+
+for (const c of [
+  { name: "2-core Linux", node: 2, nproc: 2, cpus: 2, want: 2 },
+  { name: "4-core Linux", node: 4, nproc: 4, cpus: 4, want: 4 },
+  { name: "2-CPU container on a 16-core host (nproc sees the cpuset)", node: 16, nproc: 2, cpus: 2, want: 2 },
+  { name: "2-core Windows (no nproc)", node: 2, nproc: null, platform: "win32", cpus: 2, want: 2 },
+  { name: "4-core macOS without nproc", node: 4, nproc: null, platform: "darwin", cpus: 4, want: 4 },
+  { name: "1-core machine", node: 1, nproc: 1, cpus: 1, want: 1 },
+  { name: "16-core machine keeps the former cap of 4", node: 16, nproc: 16, cpus: 16, want: 4 },
+]) {
+  test(`render concurrency on a ${c.name}: both configs pick ${c.want} and Remotion accepts it`, () => {
+    const resolve = remotionResolve(c.cpus);
+    for (const file of CONFIGS) {
+      const m = machine(c);
+      const chosen = configConcurrency(file, m);
+      assert.equal(chosen, c.want, path.relative(repoRoot, file));
+      assert.equal(resolve(chosen), c.want, "Remotion's validator accepts the default");
+      assert.deepEqual(m.warnings, []);
+      if (c.platform === "win32") assert.equal(m.nprocCalls, 0, "nproc is not attempted on Windows");
+    }
+    if (c.cpus < 4) assert.throws(() => resolve(4), new RegExp(`Maximum for --concurrency is ${c.cpus}`), "the former fixed 4 is rejected here");
+  });
+}
+
+test("REMOTION_CONCURRENCY overrides the default, clamped to the CPUs Remotion allows", () => {
+  const pick = (env, node) => {
+    const m = machine({ node, nproc: node, env });
+    return { value: configConcurrency(CONFIGS[1], m), warnings: m.warnings };
+  };
+  assert.deepEqual(pick({ REMOTION_CONCURRENCY: "1" }, 4), { value: 1, warnings: [] });
+  assert.deepEqual(pick({ REMOTION_CONCURRENCY: " 3 " }, 4), { value: 3, warnings: [] });
+  assert.deepEqual(pick({ REMOTION_CONCURRENCY: "8" }, 16), { value: 8, warnings: [] }, "explicit values may exceed the default cap");
+  const tooHigh = pick({ REMOTION_CONCURRENCY: "6" }, 2);
+  assert.equal(tooHigh.value, 2);
+  assert.match(tooHigh.warnings[0], /REMOTION_CONCURRENCY=6 exceeds the 2 available CPU\(s\); using 2/);
+  for (const bad of ["abc", "0", "-2", "1.5", "50%"]) {
+    const r = pick({ REMOTION_CONCURRENCY: bad }, 4);
+    assert.equal(r.value, 4, `invalid "${bad}" falls back to the default`);
+    assert.match(r.warnings[0], /ignoring REMOTION_CONCURRENCY/);
+  }
+  assert.deepEqual(pick({ REMOTION_CONCURRENCY: "" }, 4), { value: 4, warnings: [] });
+  assert.equal(remotionResolve(2)(pick({ REMOTION_CONCURRENCY: "6" }, 2).value), 2);
+});

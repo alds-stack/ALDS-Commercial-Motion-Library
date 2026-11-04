@@ -194,14 +194,15 @@ Remotion は初回レンダリング時にヘッドレス Chrome を自動でダ
 
 ディスプレイのない Linux サーバー（検証環境：2 コア、Node 22）でレンダリングすると、3 つの壁にぶつかります：
 
-1. **並列数の上限**：低コアのマシンでは `remotion still/render` が "Maximum for --concurrency is 2" で失敗します。
-   `--concurrency=1` を指定してください。
+1. **並列数の上限**：利用可能な CPU 数を超える並列数は Remotion が "Maximum for --concurrency is 2" で拒否します。
+   そのためテンプレートとワークベンチの設定は、利用可能な CPU 数（上限 4、`template/render-concurrency.ts`）を並列数に
+   使います。値を固定するには `REMOTION_CONCURRENCY=<n>` または `--concurrency=<n>` を指定してください。
 2. **旧ヘッドレスモードの廃止**：最近の Chrome/Chromium は旧ヘッドレスモードを削除したため、システムの Chromium を
    指定すると起動に失敗します。フル版 Chrome ではなく chrome-headless-shell を使ってください。
 3. **CDN に届かない**：remotion.media にアクセスできない環境では、headless-shell の自動ダウンロードが失敗します。
    `--browser-executable=<ローカルの chrome-headless-shell のパス>` を指定してください。
 
-この 3 つを指定すれば、同梱テンプレートのレンダリングは動きます。
+この 3 点に対処すれば、同梱テンプレートのレンダリングは動きます。
 
 </details>
 

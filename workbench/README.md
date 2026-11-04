@@ -103,7 +103,7 @@ scripts/
 proj-stub/                未链接成片工程时的降级实现
 demosrc -> ../demos       demo 源码（相对符号链接，进库）
 public/                   全部由脚本按本机链接生成（不进库）
-remotion.config.ts        CLI 打包配置（@proj/@demos 别名 + jpeg/angle/并发 4，与 template 同口径）
+remotion.config.ts        CLI 打包配置（@proj/@demos 别名 + jpeg/angle/并发=可用 CPU 数且≤4，与 template 同口径）
 vite.config.ts            Vite + 导出渲染 API（POST /api/export → Remotion CLI）
 ```
 
