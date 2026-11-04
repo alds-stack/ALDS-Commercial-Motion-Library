@@ -70,6 +70,9 @@ jobs:
       - name: Every library.json preview exists on the gallery-media release
         env:
           GH_TOKEN: ${{ github.token }}
+          # Where the previews are published. Empty = upstream Vincentwei1021/video-shotcraft
+          # (assemble-media.py default); set the repository variable to use your own release.
+          GALLERY_MEDIA_REPO: ${{ vars.GALLERY_MEDIA_REPO }}
         run: |
           # 与 deploy-pages 同一套组装（整包 zip + 晚于它的单个 mp4），查的是部署时真正拿到的文件
           python3 gallery/assemble-media.py /tmp/gallery-media
@@ -99,7 +102,7 @@ jobs:
               print(*malformed, sep='\n  ')
               sys.exit(1)
           if missing:
-              print('::error::previews missing from the gallery-media release:')
+              print(f"::error::previews missing from the gallery-media release of {os.environ.get('GALLERY_MEDIA_REPO') or 'Vincentwei1021/video-shotcraft'}:")
               print(*missing, sep='\n  ')
               sys.exit(1)
           print(f"all previews present on release "

@@ -11,6 +11,12 @@ release 上没有 zip 时退化为下载全部单个 mp4（旧行为）。单个
 
 用法：python3 gallery/assemble-media.py <目标目录> [--repo owner/name]
 deploy-pages.yml、pr-checks.yml、fetch-media.sh 共用；需要已登录的 gh（CI 里用 GH_TOKEN）。
+
+Media source (which repository's `gallery-media` release to read): --repo, else the
+GALLERY_MEDIA_REPO environment variable (Actions repository variable of the same name), else the
+upstream publisher Vincentwei1021/video-shotcraft. It is deliberately *not* the repository running
+the workflow: an imported or forked copy has no release of its own, and its library.json points at
+the upstream-published previews. See docs/GALLERY_MEDIA.md.
 """
 import argparse
 import json
@@ -21,6 +27,7 @@ import tempfile
 import zipfile
 
 ZIP = 'gallery-media.zip'
+DEFAULT_REPO = 'Vincentwei1021/video-shotcraft'
 LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'api', 'library.json')
 
 
@@ -43,8 +50,9 @@ def gh(*args, **kw):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('dest')
-    ap.add_argument('--repo', default=os.environ.get('GITHUB_REPOSITORY', 'Vincentwei1021/video-shotcraft'))
+    ap.add_argument('--repo', default=os.environ.get('GALLERY_MEDIA_REPO') or DEFAULT_REPO)
     a = ap.parse_args()
+    print(f'gallery media source: {a.repo} (release gallery-media)')
     os.makedirs(a.dest, exist_ok=True)
     assets = json.loads(gh('release', 'view', 'gallery-media', '--repo', a.repo, '--json', 'assets'))['assets']
     zipped = next((x for x in assets if x['name'] == ZIP), None)
