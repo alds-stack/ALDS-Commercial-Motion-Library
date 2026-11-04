@@ -113,9 +113,12 @@ def failure_summary(output, limit=40):
 def render_one(stem, out_dir, verbose=False):
     """渲染单个 demo 首帧, 返回 (ok, 错误摘要 或 None)。"""
     out = out_dir / f'{stem}.png'
+    # --concurrency=1: a still is one frame, but the CLI still validates template/remotion.config.ts's
+    # setConcurrency(4) against the core count and aborts on 2-core CI runners
+    # ("Maximum for --concurrency is 2"). The flag overrides the config for this check only.
     r = subprocess.run(
         ['npx', 'remotion', 'still', 'src/smoke-root.tsx', stem,
-         '--frame=0', str(out), f'--log={"verbose" if verbose else "error"}'],
+         '--frame=0', str(out), '--concurrency=1', f'--log={"verbose" if verbose else "error"}'],
         cwd=TEMPLATE,
         capture_output=True,
         text=True,
