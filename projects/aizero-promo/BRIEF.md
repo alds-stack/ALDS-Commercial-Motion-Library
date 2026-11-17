@@ -100,16 +100,27 @@ and the workbench play identical audio. Level: `BGM.volume` in `src/aifl/Main.ts
 The timeline was not re-cut to the music (the toolkit's rule for music chosen after the
 picture is locked).
 
+**Alternative track:** "Tonight" by Michael Ramir C. (Mixkit), hip hop, 105 BPM, rendered
+with `--props=props-tonight.json`. Excerpt from 18.63 s: a strong kick lands on the wordmark
+impact, a drum hit on the cut into the deal shot, the music dips under the outro assembly
+and lifts 9 dB on the impact. Cut alignment is looser than Cat Walk's (syncopated drums).
+The track is dense and loud from the start, so ducks are baked in under the hero-card
+rise, the "See the steps" click and the impact; the beam sparkle, step pops and rule
+sparkle sit under the beat (subtle by design: the drums carry the rhythm).
+
 ## Deliverables and mastering
 
 | File | Audio |
 |---|---|
 | `out/aizero-promo.mp4` | music + effects, mastered to −14 LUFS / −1.1 dBTP (social platforms) |
+| `out/aizero-promo-tonight.mp4` | Tonight + effects, mastered to −14 LUFS / −1.3 dBTP |
 | `out/aizero-promo-nobgm.mp4` | effects only, unmastered (−21.2 LUFS, −4.5 dBTP): headroom for your own music |
 
 ```bash
 npx remotion render src/index.ts AiflPromo out/aizero-promo-mix.mp4
 node scripts/master.cjs out/aizero-promo-mix.mp4 out/aizero-promo.mp4
+npx remotion render src/index.ts AiflPromo out/aizero-promo-tonight-mix.mp4 --props=props-tonight.json
+node scripts/master.cjs out/aizero-promo-tonight-mix.mp4 out/aizero-promo-tonight.mp4
 npx remotion render src/index.ts AiflPromo out/aizero-promo-nobgm.mp4 --props=props-nobgm.json
 ```
 

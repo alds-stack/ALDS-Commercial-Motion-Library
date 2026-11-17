@@ -8,7 +8,7 @@ export const Root: React.FC = () => {
     <Composition
       id="AiflPromo"
       component={ThemedFilm}
-      defaultProps={{theme: 'ink-press', bgm: true}}
+      defaultProps={{theme: 'ink-press', bgm: true, music: 'cat-walk' as const}}
       durationInFrames={AIFL_TOTAL}
       fps={30}
       width={1920}

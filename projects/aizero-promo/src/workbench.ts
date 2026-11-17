@@ -200,7 +200,7 @@ const PAPER_WORKBENCH = {
     src: `audio/${s.src}`,
     volume: s.volume,
   })),
-  bgm: [{ from: 0, duration: AIFL_TOTAL, src: BGM.src, volume: BGM.volume, label: 'Cat Walk · Arulo (Mixkit)' }],
+  bgm: [{ from: 0, duration: AIFL_TOTAL, src: BGM.src, volume: BGM.volume, label: BGM.label }],
   // z-order of the overlay layers, top → bottom (flash cuts sit above the captions in Main.tsx)
   order: ['transitions', 'captions', 'overlays'] as const,
   // the untouched film, registered in the workbench Studio as `ProjOriginal` for frame-by-frame comparison

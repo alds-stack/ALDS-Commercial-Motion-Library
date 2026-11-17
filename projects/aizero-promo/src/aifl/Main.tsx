@@ -79,7 +79,20 @@ export const CAPTIONS = [
 // measured 1.28f output offset (cut at 6.3711 s). Result: cuts 220/275/565/
 // 620/775/885/940 within 1.5f of a beat, outro start on a bar downbeat, the
 // wordmark impact (982) 0.8f from beat 83. 0.3 s fade-in, 1.6 s fade-out baked in.
-export const BGM = { src: 'audio/bgm/cat-walk-aizero.wav', volume: 0.45 };
+//
+// Alternative: "Tonight" by Michael Ramir C. (Mixkit), hip hop, 104.99 BPM, grid
+// residual 9 ms RMS; dense and loud from 2 s in (excerpt alone -6.5 LUFS). Source
+// start 18.628 s (+1.28f offset -> cut at 18.6707 s) puts a strong kick on the
+// wordmark impact (0.04f) and a drum hit on the cut into the deal shot; the music
+// dips under the outro assembly and lifts 9 dB on the impact. Ducks baked in under
+// the hero rise (-5 dB), the "See the steps" click and the impact (-6 dB) so those
+// actions read over the beat. Volume matches Cat Walk's bed (~-19.4 LUFS).
+export const BGM_TRACKS = {
+  'cat-walk': { src: 'audio/bgm/cat-walk-aizero.wav', volume: 0.45, label: 'Cat Walk · Arulo (Mixkit)' },
+  tonight: { src: 'audio/bgm/tonight-aizero.wav', volume: 0.226, label: 'Tonight · Michael Ramir C. (Mixkit)' },
+} as const;
+export type MusicId = keyof typeof BGM_TRACKS;
+export const BGM = BGM_TRACKS['cat-walk']; // default (workbench manifest uses this one)
 
 // Sound design pinned to animation beats (absolute frames). Template audio
 // (see public/audio/ATTRIBUTION.md): whooshes on camera moves, impacts on
@@ -114,9 +127,11 @@ export const SFX: { from: number; src: string; volume: number }[] = [
   { from: 962, src: 'sparkle.mp3', volume: 0.8 }, // onset 998: rule draws
 ];
 
-/** `bgm` (inputProp, default true): false renders the effects-only version from
- * the same timeline (`--props=props-nobgm.json`). */
-export const AiflMain: React.FC<{ bgm?: boolean }> = ({ bgm = true }) => {
+/** inputProps: `bgm` (default true) — false renders the effects-only version from
+ * the same timeline (`--props=props-nobgm.json`); `music` picks the track
+ * (default 'cat-walk'; `--props=props-tonight.json` for Tonight). */
+export const AiflMain: React.FC<{ bgm?: boolean; music?: MusicId }> = ({ bgm = true, music = 'cat-walk' }) => {
+  const track = BGM_TRACKS[music] ?? BGM;
   const theme = useVisualTheme();
   const paint = (css: string) => themePaint(theme, css);
   const asset = (src: string) => themeAsset(theme, src);
@@ -126,7 +141,7 @@ export const AiflMain: React.FC<{ bgm?: boolean }> = ({ bgm = true }) => {
       {/* beat-pinned promo sound effects (no music bed — SFX only) */}
       {bgm ? (
         <Sequence from={0} durationInFrames={AIFL_TOTAL}>
-          <Audio src={asset(BGM.src)} volume={BGM.volume} />
+          <Audio src={asset(track.src)} volume={track.volume} />
         </Sequence>
       ) : null}
       {SFX.map((s, i) => (
