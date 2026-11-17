@@ -19,11 +19,11 @@ const CAM_KEYS: CamKey[] = [
 // 9:16: write in on the left column (legible at 1.85), then pan to the steps column
 // as they drop (first step cue 50)
 const V_CAM_KEYS: CamKey[] = [
-  { frame: 0, cx: 640, cy: 250, zoom: 1.95 },
-  { frame: 22, cx: 650, cy: 262, zoom: 1.9 },
-  { frame: 40, cx: 640, cy: 275, zoom: 1.85 },
-  { frame: 56, cx: 1280, cy: 378, zoom: 1.85 },
-  { frame: 102, cx: 1280, cy: 378, zoom: 1.83 },
+  { frame: 0, cx: 654, cy: 250, zoom: 1.8 },
+  { frame: 22, cx: 654, cy: 262, zoom: 1.72 },
+  { frame: 46, cx: 654, cy: 275, zoom: 1.65 },
+  { frame: 58, cx: 1300, cy: 378, zoom: 1.7 },
+  { frame: 102, cx: 1300, cy: 378, zoom: 1.68 },
 ];
 
 const REVEAL_EASE = Easing.bezier(0.4, 0, 0.6, 1);

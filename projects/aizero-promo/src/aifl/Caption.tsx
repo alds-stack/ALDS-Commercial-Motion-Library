@@ -57,15 +57,15 @@ export const Caption: React.FC<{
         fontSize,
         lineHeight: 1,
         letterSpacing: '-0.01em',
-        ...(V ? { whiteSpace: 'normal', maxWidth: 940, width: 'max-content', textAlign: 'center' as const, lineHeight: 1.15, textWrap: 'balance' as const } : { whiteSpace: 'nowrap' }),
+        ...(V ? { whiteSpace: 'pre-line', maxWidth: 840, width: 'max-content', textAlign: 'center' as const, lineHeight: 1.15, textWrap: 'balance' as const, display: 'block' } : { whiteSpace: 'nowrap' }),
         color,
         opacity: inT * outT,
         transform: `translate(-50%, ${(1 - inT) * 8}px)`,
         pointerEvents: 'none',
       }}
     >
-      <span style={{ width: 13, height: 13, borderRadius: 2, background: accent, display: 'inline-block', flexShrink: 0 }} />
-      <span>{text}</span>
+      <span style={{ width: 13, height: 13, borderRadius: 2, background: accent, display: 'inline-block', flexShrink: 0, ...(V ? { marginRight: 18, verticalAlign: '0.12em' } : {}) }} />
+      {V ? text : <span>{text}</span>}
     </div>
   );
 };

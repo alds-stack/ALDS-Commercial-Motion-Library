@@ -23,8 +23,8 @@ const V_DETAIL_CAM: CamKey[] = [
   { frame: 0, cx: 560, cy: 712, zoom: 1.45 },
   { frame: 26, cx: 600, cy: 712, zoom: 1.45 },
   { frame: 60, cx: 1330, cy: 712, zoom: 1.45 },
-  { frame: 86, cx: 960, cy: 696, zoom: 0.9 },
-  { frame: 100, cx: 960, cy: 696, zoom: 0.9 },
+  { frame: 86, cx: 760, cy: 700, zoom: 1.25 }, // settle on step 01 (active) and its panel
+  { frame: 100, cx: 760, cy: 700, zoom: 1.25 },
 ];
 // workflow grid rows sit at 186 + 64k in this region (the section starts 186px down)
 const WORKFLOW_PLANE = gridBg(AZ.bg, AZ.darkGrid, 58);

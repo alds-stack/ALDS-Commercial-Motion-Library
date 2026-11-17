@@ -76,15 +76,18 @@ const CAM_KEYS: CamKey[] = [
 // centred above TikTok's bottom UI; the select beat frames the route tabs and the
 // workflow + resources cards (card bottoms clear the caption strip).
 const V_CAM_KEYS: CamKey[] = [
-  CAM_KEYS[0],
-  CAM_KEYS[1],
+  { ...CAM_KEYS[0], zoom: 1.6, rotX: 40 },
+  { ...CAM_KEYS[1], zoom: 1.5, rotX: 37 },
   { frame: 62, cx: 960, cy: 600, zoom: 0.86, rotX: 26, rotY: 0, rotZ: 2, persp: 1300 },
   { frame: 82, cx: 960, cy: 590, zoom: 0.88, rotX: 10, rotY: 0, rotZ: 0, persp: 1300 },
   { frame: 98, cx: 960, cy: 580, zoom: 0.88, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
   { frame: 113, cx: 960, cy: 580, zoom: 0.88, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
-  { frame: 124, cx: 1162, cy: 560, zoom: 1.3, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
-  { frame: 174, cx: 1162, cy: 560, zoom: 1.3, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
-  CAM_KEYS[CAM_KEYS.length - 1],
+  // route tabs close-up for the hover; the resources card's title stays above the caption
+  { frame: 124, cx: 1420, cy: 455, zoom: 1.6, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
+  { frame: 150, cx: 1420, cy: 455, zoom: 1.6, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
+  { frame: 164, cx: 960, cy: 560, zoom: 1.3, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 }, // workflow card centred, neighbours dim
+  { frame: 174, cx: 960, cy: 560, zoom: 1.3, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
+  { frame: 190, cx: 960, cy: 560, zoom: 1.9, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 }, // push into the whole card
 ];
 
 export const SceneFlyIn: React.FC<SceneFlyInProps> = (props) => {
@@ -116,7 +119,7 @@ export const SceneFlyIn: React.FC<SceneFlyInProps> = (props) => {
       keys={V ? V_CAM_KEYS : CAM_KEYS}
       ease={Easing.bezier(0.33, 0, 0.15, 1)}
       dof={dofStrength > 0.1 ? { focusY: 260, strength: dofStrength } : undefined}
-      bg={`color-mix(in srgb, ${AZ.bg} ${Math.round(stage * 100)}%, ${AZ.lightBg})`}
+      bg={`color-mix(in srgb, ${V ? '#262626' : AZ.bg} ${Math.round(stage * 100)}%, ${AZ.lightBg})`}
       plane={LIGHT_GRID}
     >
       {/* ---- stage light over the pile close-up: the page falls to near-black

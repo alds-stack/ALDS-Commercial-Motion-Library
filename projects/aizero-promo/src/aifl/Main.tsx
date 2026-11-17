@@ -9,6 +9,7 @@ import { PaperTitleCard } from './PaperTitleCard';
 import { SceneOutroLive } from './live/SceneOutroLive';
 import { FlashCut } from './FlashCut';
 import { Caption } from './Caption';
+import { useFormat } from './brand';
 
 // ~36.2s @ 30fps — AIZERO promo on the Ink Press structure (10 shots). Both
 // wordmark moments (brand open, outro sign-off) hold a full second once fully on.
@@ -32,7 +33,7 @@ export const AIFL_TOTAL = 1085;
 // line 1 white, line 2 teal). Single source for the render and the workbench manifest.
 export const TITLE_CARDS = {
   card1: { text: 'Plan your next / *product* *video.*' },
-  card2: { text: 'Plan an angle, then / *prepare* *a* *faceless* *video.*', sub: 'free tools in one download', subDigits: '2' },
+  card2: { text: 'Plan an angle, then / *prepare* *a* *faceless* *video.*', vText: 'Plan an angle, then / *prepare* *a* / *faceless* *video.*', sub: 'free tools in one download', subDigits: '2' },
   cardWbr: { text: 'Ikaw ang pipili ng / *scenes* *at* *language.*' },
   card3: { text: 'Start with / *the* *free* *bundle.*' },
 } as const;
@@ -60,15 +61,17 @@ export const sfxDuration = (s: { from: number; src: string }) =>
 export const sfxFade = (s: { src: string }) => (s.src === 'riser-cine.mp3' ? 8 : 0);
 
 // bottom-strip narration over the live shots (absolute frames; outro stays clean)
-export const CAPTIONS = [
+// `v`: optional 9:16 text with a hand-placed line break (`\n`), used where the
+// automatic wrap would start a line with a separator
+export const CAPTIONS: { from: number; duration: number; text: string; v?: string }[] = [
   { from: 90, duration: 40, text: 'Free bundle · ₱999 · ₱1,499' },
   // (the hero-card annotation lives inside SceneOpen as a 3D floating note)
-  { from: 318, duration: 44, text: 'Free tools · Workflow · Resources' },
+  { from: 318, duration: 44, text: 'Free tools · Workflow · Resources', v: 'Free tools · Workflow\nResources' },
   { from: 395, duration: 55, text: 'For TikTok Shop and Shopee affiliate posts' },
   { from: 477, duration: 68, text: 'From product research to posting' },
   { from: 662, duration: 48, text: 'Angle Zero + Faceless Video Kit' },
   { from: 833, duration: 47, text: 'English, Tagalog or Taglish dialogue' }, // as step 2 lands
-] as const;
+];
 
 // ---- music bed -------------------------------------------------------------
 // "Cat Walk" by Arulo (Mixkit Stock Music Free License), 130.0 BPM, beat grid
@@ -132,6 +135,8 @@ export const SFX: { from: number; src: string; volume: number }[] = [
  * (default 'cat-walk'; `--props=props-tonight.json` for Tonight). */
 export const AiflMain: React.FC<{ bgm?: boolean; music?: MusicId }> = ({ bgm = true, music = 'cat-walk' }) => {
   const track = BGM_TRACKS[music] ?? BGM;
+  const { V } = useFormat();
+  const tt = (c: { text: string; vText?: string }) => parseWords(V && c.vText ? c.vText : c.text);
   const theme = useVisualTheme();
   const paint = (css: string) => themePaint(theme, css);
   const asset = (src: string) => themeAsset(theme, src);
@@ -162,7 +167,7 @@ export const AiflMain: React.FC<{ bgm?: boolean; music?: MusicId }> = ({ bgm = t
       <Sequence from={AIFL_SHOTS.card1.from} durationInFrames={AIFL_SHOTS.card1.duration}>
         <PaperTitleCard
           duration={AIFL_SHOTS.card1.duration}
-          words={parseWords(TITLE_CARDS.card1.text)}
+          words={tt(TITLE_CARDS.card1)}
         />
       </Sequence>
       <Sequence from={AIFL_SHOTS.table.from} durationInFrames={AIFL_SHOTS.table.duration}>
@@ -174,7 +179,7 @@ export const AiflMain: React.FC<{ bgm?: boolean; music?: MusicId }> = ({ bgm = t
       <Sequence from={AIFL_SHOTS.card2.from} durationInFrames={AIFL_SHOTS.card2.duration}>
         <PaperTitleCard
           duration={AIFL_SHOTS.card2.duration}
-          words={parseWords(TITLE_CARDS.card2.text)}
+          words={tt(TITLE_CARDS.card2)}
           sub={TITLE_CARDS.card2.sub}
           subDigits={TITLE_CARDS.card2.subDigits}
         />
@@ -185,7 +190,7 @@ export const AiflMain: React.FC<{ bgm?: boolean; music?: MusicId }> = ({ bgm = t
       <Sequence from={AIFL_SHOTS.cardWbr.from} durationInFrames={AIFL_SHOTS.cardWbr.duration}>
         <PaperTitleCard
           duration={AIFL_SHOTS.cardWbr.duration}
-          words={parseWords(TITLE_CARDS.cardWbr.text)}
+          words={tt(TITLE_CARDS.cardWbr)}
         />
       </Sequence>
       <Sequence from={AIFL_SHOTS.wbr.from} durationInFrames={AIFL_SHOTS.wbr.duration}>
@@ -194,7 +199,7 @@ export const AiflMain: React.FC<{ bgm?: boolean; music?: MusicId }> = ({ bgm = t
       <Sequence from={AIFL_SHOTS.card3.from} durationInFrames={AIFL_SHOTS.card3.duration}>
         <PaperTitleCard
           duration={AIFL_SHOTS.card3.duration}
-          words={parseWords(TITLE_CARDS.card3.text)}
+          words={tt(TITLE_CARDS.card3)}
         />
       </Sequence>
       <Sequence from={AIFL_SHOTS.outro.from} durationInFrames={AIFL_SHOTS.outro.duration}>
@@ -203,7 +208,7 @@ export const AiflMain: React.FC<{ bgm?: boolean; music?: MusicId }> = ({ bgm = t
       {/* narration captions over the live shots (under the flash cuts) */}
       {CAPTIONS.map((c) => (
         <Sequence key={c.from} from={c.from} durationInFrames={c.duration}>
-          <Caption text={c.text} duration={c.duration} />
+          <Caption text={V && c.v ? c.v : c.text} duration={c.duration} />
         </Sequence>
       ))}
       {/* flash cuts straddling scene changes */}

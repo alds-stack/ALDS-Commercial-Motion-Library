@@ -39,10 +39,12 @@ const CAM_KEYS: CamKey[] = [
 const V_CAM_KEYS: CamKey[] = [
   { frame: 0, cx: 1290, cy: 300, zoom: 1.6 },
   { frame: 30, cx: 1290, cy: 330, zoom: 1.5 },
-  { frame: 36, cx: 1260, cy: 380, zoom: 1.4 },
-  { frame: 74, cx: 980, cy: 600, zoom: 1.0 },
-  { frame: 100, cx: 960, cy: 640, zoom: 0.96 },
+  { frame: 36, cx: 1275, cy: 370, zoom: 1.42 },
+  { frame: 66, cx: 1275, cy: 380, zoom: 1.42 }, // third option seats at 64
+  { frame: 100, cx: 1275, cy: 520, zoom: 1.36 }, // reveal the fields + download button above the caption
 ];
+// panel interior colour (rgb 11,13,13): hides the left column the form framing would crop
+const PANEL_FILL = 'rgb(11,13,13)';
 
 /** Free bundle: the three download options stack into the form one by one (the
  * list-stack motif), each landing pressing the settled stack down and bouncing
@@ -82,6 +84,7 @@ export const ScenePapers: React.FC<ScenePapersProps> = (props) => {
   return (
     <>
       <PageCam src="textures/live/getstarted-empty.png" pageH={PAGE_H} keys={V ? V_CAM_KEYS : CAM_KEYS} ease={Easing.bezier(0.33, 0, 0.15, 1)} bg={AZ.bg} plane={DARK_GRID}>
+        {V ? <div style={{ position: 'absolute', left: 440, top: 380, width: 625, height: 320, background: PANEL_FILL }} /> : null}
         {cards.map((c, i) => {
           const cue = CUES[i];
           const t = interpolate(frame, [cue, cue + DUR], [0, 1], {

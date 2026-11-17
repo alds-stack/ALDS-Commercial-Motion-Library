@@ -52,11 +52,11 @@ const ELS_V: FlyEl[] = [
   { ...ELS[0], cx: 540, cy: 262, scale: 1.35, dx: 0, dy: -200 },
   { ...ELS[1], cx: 250, cy: 560, scale: 0.6, dx: -500, dy: 0 },
   { ...ELS[2], cx: 830, cy: 548, scale: 0.6, dx: 500, dy: 0 },
-  { ...ELS[3], cx: 540, cy: 1262, scale: 0.78, rot: -2, dx: 0, dy: 500 },
-  { ...ELS[4], cx: 228, cy: 1440, scale: 0.42, dx: -400, dy: 300 },
-  { ...ELS[5], cx: 735, cy: 1420, scale: 1.0, dx: 400, dy: 300 },
+  { ...ELS[3], cx: 540, cy: 1240, scale: 0.78, rot: -2, dx: 0, dy: 500 },
+  { ...ELS[4], cx: 228, cy: 1375, scale: 0.38, dx: -400, dy: 300 },
+  { ...ELS[5], cx: 735, cy: 1380, scale: 1.0, dx: 400, dy: 300 },
   { ...ELS[6], cx: 540, cy: 420, scale: 1.0, dx: 0, dy: -260 },
-  { ...ELS[7], cx: 735, cy: 1505, scale: 0.95, dx: 380, dy: 0 },
+  { ...ELS[7], cx: 735, cy: 1452, scale: 0.95, dx: 380, dy: 0 },
   { ...ELS[8], cx: 540, cy: 698, scale: 1.0, dx: 0, dy: -300 },
 ];
 
