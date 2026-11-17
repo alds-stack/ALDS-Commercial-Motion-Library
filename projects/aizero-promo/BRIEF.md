@@ -129,6 +129,35 @@ sample peak), two passes; video is stream-copied. On this mix the limiter acts o
 1085 frames, mostly under 2 dB (max ~4 dB on the impact, riser tail and two pops).
 Workbench exports are unmastered: run `master.cjs` on them too.
 
+## 9:16 vertical (TikTok / Reels / Shorts)
+
+Composition `AiflPromoVertical` (1080×1920): same timeline, scenes, captions, music and
+SFX as the 16:9 master. Scenes branch on `useFormat()` (`src/aifl/brand.ts`) for camera
+keys and overlay positions; the 16:9 output is unchanged.
+
+Layout rules: TikTok's UI covers roughly the top 150 px, the bottom ~420 px and a
+right-hand icon column, so key content sits in y ≈ 200–1340 and captions wrap (max 940 px,
+balanced) with their bottom edge at y = 1450.
+
+| Shot | Vertical treatment |
+|---|---|
+| 1 | Section fits the width (0.86); the portrait Affi Zero card fills the frame at 1.45 with a gentler swing; note sits above the card with a vertical leader |
+| 3 | Same pile close-up and deal; select beat frames the route tabs + workflow and resources cards |
+| 4 | Camera follows the step tabs as they land (left → right), then pulls back to the whole section |
+| 6 | Form-first move ending on the whole panel at full width; counter top-right inside the safe area |
+| 8 | Writes in on the left column, then pans to the steps column as they drop |
+| 10 | Group photo re-arranged above and below the centred wordmark; hero backdrop scaled to the frame height |
+| Titles | 116 px max, 960 px measure |
+
+```bash
+npx remotion render src/index.ts AiflPromoVertical out/aizero-promo-vertical-mix.mp4
+node scripts/master.cjs out/aizero-promo-vertical-mix.mp4 out/aizero-promo-vertical.mp4
+npx remotion render src/index.ts AiflPromoVertical out/aizero-promo-vertical-tonight-mix.mp4 --props=props-tonight.json
+node scripts/master.cjs out/aizero-promo-vertical-tonight-mix.mp4 out/aizero-promo-vertical-tonight.mp4
+```
+
+The workbench manifest describes the 16:9 film only.
+
 ## Data
 
 All screen content is the public marketing site of the user's own product. No

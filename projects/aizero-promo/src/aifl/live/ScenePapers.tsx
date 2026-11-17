@@ -2,7 +2,7 @@ import { useVisualTheme, sceneDefaults } from '../../themes/visual-theme';
 import { Img, interpolate, staticFile, useCurrentFrame, Easing } from 'remotion';
 import { PageCam, CamKey } from './PageCam';
 import layout from '../live-layout.json';
-import { AZ, DARK_GRID, FONT, useSiteFonts } from '../brand';
+import { AZ, DARK_GRID, FONT, useFormat, useSiteFonts } from '../brand';
 
 const L = layout.getstarted;
 const cards = L.options;
@@ -35,6 +35,15 @@ const CAM_KEYS: CamKey[] = [
   { frame: 100, cx: 960, cy: 540, zoom: 1.0 }, // settle ≤105
 ];
 
+// 9:16: same form-first move, ending on the whole panel at full width
+const V_CAM_KEYS: CamKey[] = [
+  { frame: 0, cx: 1290, cy: 300, zoom: 1.6 },
+  { frame: 30, cx: 1290, cy: 330, zoom: 1.5 },
+  { frame: 36, cx: 1260, cy: 380, zoom: 1.4 },
+  { frame: 74, cx: 980, cy: 600, zoom: 1.0 },
+  { frame: 100, cx: 960, cy: 640, zoom: 0.96 },
+];
+
 /** Free bundle: the three download options stack into the form one by one (the
  * list-stack motif), each landing pressing the settled stack down and bouncing
  * back, a teal edge flashing on each landing, and a screen-space counter. */
@@ -43,6 +52,7 @@ export const ScenePapers: React.FC<ScenePapersProps> = (props) => {
   const theme = useVisualTheme();
   const { title, subtitle, counterSize, amber: AMBER, muted } = { ...sceneDefaults(theme, 'chart', SCENE_PAPERS_DEFAULTS), ...props };
   const frame = useCurrentFrame();
+  const { V } = useFormat();
 
   // continuous odometer: each landing advances the strip one cell over 8f
   const ODO_EASE = Easing.bezier(0.25, 0.8, 0.25, 1);
@@ -71,7 +81,7 @@ export const ScenePapers: React.FC<ScenePapersProps> = (props) => {
 
   return (
     <>
-      <PageCam src="textures/live/getstarted-empty.png" pageH={PAGE_H} keys={CAM_KEYS} ease={Easing.bezier(0.33, 0, 0.15, 1)} bg={AZ.bg} plane={DARK_GRID}>
+      <PageCam src="textures/live/getstarted-empty.png" pageH={PAGE_H} keys={V ? V_CAM_KEYS : CAM_KEYS} ease={Easing.bezier(0.33, 0, 0.15, 1)} bg={AZ.bg} plane={DARK_GRID}>
         {cards.map((c, i) => {
           const cue = CUES[i];
           const t = interpolate(frame, [cue, cue + DUR], [0, 1], {
@@ -135,7 +145,7 @@ export const ScenePapers: React.FC<ScenePapersProps> = (props) => {
       </PageCam>
 
       {/* screen-space counter, top-right */}
-      <div style={{ position: 'absolute', top: 64, right: 96, textAlign: 'right', pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', top: V ? 230 : 64, right: V ? 70 : 96, textAlign: 'right', pointerEvents: 'none' }}>
         <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 32, letterSpacing: '0.14em', color: muted, textTransform: 'uppercase' }}>
           {title}
         </div>

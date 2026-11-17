@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { continueRender, delayRender, staticFile } from 'remotion';
+import { continueRender, delayRender, staticFile, useVideoConfig } from 'remotion';
 
 /**
  * AIZERO design tokens, read from aizero.pages.dev (site.css custom properties
@@ -43,6 +43,18 @@ export const gridBg = (bg: string, line: string, oy = 0) => ({
 });
 export const DARK_GRID = gridBg(AZ.bg, AZ.darkGrid);
 export const LIGHT_GRID = gridBg(AZ.lightBg, AZ.lightGrid);
+
+// ---- output format ----------------------------------------------------------
+// The film renders as 16:9 (AiflPromo, 1920×1080) and 9:16 (AiflPromoVertical,
+// 1080×1920). Scenes pick camera keys / overlay layouts with `V`.
+// TikTok's own UI covers roughly the top 150 px, the bottom ~420 px (caption,
+// handle, sound) and a right-hand icon column; vertical layouts keep key content
+// inside y ≈ 200–1340 and captions just above the bottom UI.
+export const useFormat = () => {
+  const { width, height } = useVideoConfig();
+  return { W: width, H: height, V: height > width };
+};
+export const V_CAPTION_BOTTOM = 470; // caption pill's bottom edge sits at y = 1450
 
 // ---- self-hosted site fonts (all SIL OFL) ----
 // One shared load per page; every text-bearing component holds a delayRender

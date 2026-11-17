@@ -3,7 +3,7 @@ import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, Easing } f
 import { AIFL_SHOTS } from '../Main';
 import { PageCam, CamKey } from './PageCam';
 import layout from '../live-layout.json';
-import { AZ, DARK_GRID, FONT, gridBg, useSiteFonts } from '../brand';
+import { AZ, DARK_GRID, FONT, gridBg, useFormat, useSiteFonts } from '../brand';
 
 /** Context-level defaults (copy / sizes / palette), editable per clip in the
  * workbench. Motion timing below stays fixed. */
@@ -44,6 +44,16 @@ const CAM_KEYS: CamKey[] = [
   { frame: 130, cx: MCX - 30, cy: MCY, zoom: 1.32, rotX: 8, rotY: 34, rotZ: 2, persp: 1200 },
   { frame: 220, cx: MCX - 30, cy: MCY, zoom: 1.31, rotX: 8, rotY: 34, rotZ: 2, persp: 1200 },
 ];
+// 9:16: the section fits the width at 0.86 with the content centred a little above
+// the frame middle (TikTok's bottom UI); the portrait-shaped card then fills the
+// frame at 1.45 with a gentler swing (rotY 24) so both edges stay in frame.
+const V_CAM_KEYS: CamKey[] = [
+  { frame: 82, cx: 960, cy: 600, zoom: 0.86, rotX: 0, rotY: 0, rotZ: 0, persp: 1200 },
+  { frame: 114, cx: 960, cy: 600, zoom: 0.86, rotX: 0, rotY: 0, rotZ: 0, persp: 1200 },
+  { frame: 130, cx: MCX - 10, cy: MCY + 65, zoom: 1.45, rotX: 6, rotY: 24, rotZ: 1.5, persp: 1200 },
+  { frame: 220, cx: MCX - 10, cy: MCY + 65, zoom: 1.44, rotX: 6, rotY: 24, rotZ: 1.5, persp: 1200 },
+];
+const V_NOTE_TOP = 120; // note sits above the card (right of the section heading)
 const PUSH_EASE = Easing.bezier(0.35, 0, 0.2, 1);
 
 const POP_EASE = Easing.bezier(0.2, 1.25, 0.3, 1); // spring with overshoot
@@ -52,6 +62,7 @@ const RESEAT_EASE = Easing.bezier(0.4, 0, 0.3, 1.05); // compress on touchdown
 // hero card centre in the straight-on view, as screen % (spotlight lock point)
 const LOCK_X = 50;
 const LOCK_Y = ((540 + (MCY - 560) * 0.8) / 1080) * 100; // ≈ 52.6
+const V_LOCK_Y = ((960 + (MCY - 600) * 0.86) / 1920) * 100; // ≈ 49.8 (9:16)
 
 /** Brand open (0–83): an invisible pen draws a teal crosshair, the AIZERO
  * wordmark presses in glyph by glyph, a kicker types itself out, then the
@@ -112,10 +123,11 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
   // --- roving spotlight (screen space): three deterministic waypoints across
   // the flat section, then locks onto the hero card and rides the push-in.
   const spotEase = Easing.bezier(0.4, 0, 0.3, 1);
-  const spotX = interpolate(frame, [86, 90, 98, 104, 110, 130], [22, 22, 74, 38, LOCK_X, 50], {
+  const { V } = useFormat();
+  const spotX = interpolate(frame, [86, 90, 98, 104, 110, 130], V ? [25, 25, 72, 35, LOCK_X, 50] : [22, 22, 74, 38, LOCK_X, 50], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: spotEase,
   });
-  const spotY = interpolate(frame, [86, 90, 98, 104, 110, 130], [34, 34, 48, 58, LOCK_Y, 50], {
+  const spotY = interpolate(frame, [86, 90, 98, 104, 110, 130], V ? [38, 38, 46, 56, V_LOCK_Y, 45] : [34, 34, 48, 58, LOCK_Y, 50], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: spotEase,
   });
   const spotOn = interpolate(frame, [84, 92], [0, 1], {
@@ -131,7 +143,7 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
   });
   const poolRx = poolBase * (1 + poolPulse);
-  const poolRy = poolBase * 0.8 * (1 + poolPulse);
+  const poolRy = poolBase * (V ? 1.3 : 0.8) * (1 + poolPulse);
   const vignette = interpolate(frame, [104, 114, 130], [0.12, 0.26, 0.32], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
   });
@@ -204,7 +216,7 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
           <PageCam
             src="textures/live/pricing-full.png"
             pageH={PAGE_H}
-            keys={CAM_KEYS}
+            keys={V ? V_CAM_KEYS : CAM_KEYS}
             ease={PUSH_EASE}
             dof={{ focusY: 240, strength: dofStrength }}
             bg={AZ.lightBg}
@@ -349,6 +361,41 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
                 extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.3, 0, 0.2, 1),
               });
               return (
+                V ? (
+                  <div style={{ transformStyle: 'preserve-3d', pointerEvents: 'none' }}>
+                    <div
+                      style={{
+                        position: 'absolute', left: CARD.x - 40, top: V_NOTE_TOP, width: CARD.w + 80, height: CARD.y - 4 - V_NOTE_TOP,
+                        display: 'flex', flexDirection: 'column', alignItems: 'center',
+                        transform: `translateZ(${noteZ}px) translateY(${(1 - noteIn) * 26}px)`,
+                        opacity: noteVis,
+                        filter: `blur(${(1 - noteIn) * 4}px)`,
+                      }}
+                    >
+                      <div style={{ fontFamily: FONT.display, fontSize: noteSize, color: INK, lineHeight: 1.0, textTransform: 'uppercase' }}>
+                        {noteLine1}
+                      </div>
+                      <div style={{ position: 'relative', display: 'inline-block' }}>
+                        <div
+                          style={{
+                            position: 'absolute', left: -6, top: '30%', bottom: '2%',
+                            width: `calc(${hl} * (100% + 12px))`,
+                            background: 'rgba(138,243,232,0.55)',
+                            borderRadius: 3,
+                          }}
+                        />
+                        <div style={{ position: 'relative', fontFamily: FONT.display, fontSize: noteSize, color: AZ.lightAccent, lineHeight: 1.0, textTransform: 'uppercase' }}>
+                          {noteLine2}
+                        </div>
+                      </div>
+                      {/* leader: drops from the words to the card's top edge */}
+                      <div style={{ flex: 1, marginTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', transformOrigin: 'center top', transform: `scaleY(${lead})` }}>
+                        <div style={{ flex: 1, width: 3, borderRadius: 2, background: AZ.lightAccent }} />
+                        <div style={{ width: 12, height: 12, borderRadius: 6, background: AZ.lightAccent, boxShadow: '0 0 0 4px rgba(138,243,232,0.6)' }} />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
                 <div style={{ transformStyle: 'preserve-3d', pointerEvents: 'none' }}>
                   <div
                     style={{
@@ -383,6 +430,7 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
                     </div>
                   </div>
                 </div>
+                )
               );
             })() : null}
           </PageCam>

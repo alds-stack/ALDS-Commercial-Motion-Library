@@ -1,7 +1,7 @@
 import { sceneDefaults, useVisualTheme } from '../themes/visual-theme';
 import { AbsoluteFill, interpolate, useCurrentFrame, Easing } from 'remotion';
 import { DigitRoll } from './DigitRoll';
-import { AZ, DARK_GRID, FONT, useSiteFonts } from './brand';
+import { AZ, DARK_GRID, FONT, useFormat, useSiteFonts } from './brand';
 
 /** Context-level defaults (copy size / palette), editable per clip in the
  * workbench; the motion timing stays fixed. AIZERO hero look: dark grid,
@@ -32,7 +32,9 @@ export const PaperTitleCard: React.FC<{
   useSiteFonts();
   const theme = useVisualTheme();
   const {duration, words, sub, subDigits, ...style} = props;
-  const {fontSize, ink, accent, muted, paper} = {...sceneDefaults(theme, 'title-card', TITLE_CARD_DEFAULTS), ...style};
+  const {fontSize: fontSizeProp, ink, accent, muted, paper} = {...sceneDefaults(theme, 'title-card', TITLE_CARD_DEFAULTS), ...style};
+  const { V } = useFormat();
+  const fontSize = V ? Math.min(fontSizeProp, 116) : fontSizeProp;
   const frame = useCurrentFrame();
   const fadeOut = interpolate(frame, [duration - 8, duration], [1, 0], {
     extrapolateLeft: 'clamp',
@@ -60,7 +62,7 @@ export const PaperTitleCard: React.FC<{
     >
       {/* faint teal bloom behind the words, like the hero's lit centre */}
       <AbsoluteFill style={{ background: 'radial-gradient(1000px 620px at 50% 46%, rgba(32,214,199,0.07), transparent 70%)' }} />
-      <div style={{ textAlign: 'center', maxWidth: 1560, position: 'relative' }}>
+      <div style={{ textAlign: 'center', maxWidth: V ? 960 : 1560, position: 'relative', ...(V ? { marginTop: -120 } : {}) }}>
         <div
           style={{
             fontFamily: FONT.display, fontSize, fontWeight: 400, lineHeight: 1.02,

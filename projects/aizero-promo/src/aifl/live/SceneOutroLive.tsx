@@ -3,7 +3,7 @@ import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, Easing } f
 import { PageCam, CamKey } from './PageCam';
 import { AIFL_SHOTS } from '../Main';
 import layout from '../live-layout.json';
-import { AZ, FONT, useSiteFonts } from '../brand';
+import { AZ, FONT, useFormat, useSiteFonts } from '../brand';
 
 /** Context-level defaults (copy / sizes / palette), editable per clip in the workbench. */
 export const SCENE_OUTRO_DEFAULTS = {
@@ -46,10 +46,24 @@ const ELS: FlyEl[] = [
   { key: 'buy', file: 'btn-affi.png', w: layout.pricing.affiBtn.w, h: layout.pricing.affiBtn.h, cx: 1590, cy: 168, scale: 1.0, rot: 2.5, dx: 360, dy: -200, radius: 10, cue: 28 },
 ];
 
+// 9:16 arrangement: the photo frames the centred wordmark from above (nav, offers,
+// tab, buy button) and below (workflow panel, free offer, bundle option, download)
+const ELS_V: FlyEl[] = [
+  { ...ELS[0], cx: 540, cy: 262, scale: 1.35, dx: 0, dy: -200 },
+  { ...ELS[1], cx: 250, cy: 560, scale: 0.6, dx: -500, dy: 0 },
+  { ...ELS[2], cx: 830, cy: 548, scale: 0.6, dx: 500, dy: 0 },
+  { ...ELS[3], cx: 540, cy: 1262, scale: 0.78, rot: -2, dx: 0, dy: 500 },
+  { ...ELS[4], cx: 228, cy: 1440, scale: 0.42, dx: -400, dy: 300 },
+  { ...ELS[5], cx: 735, cy: 1420, scale: 1.0, dx: 400, dy: 300 },
+  { ...ELS[6], cx: 540, cy: 420, scale: 1.0, dx: 0, dy: -260 },
+  { ...ELS[7], cx: 735, cy: 1505, scale: 0.95, dx: 380, dy: 0 },
+  { ...ELS[8], cx: 540, cy: 698, scale: 1.0, dx: 0, dy: -300 },
+];
+
 // 20 teal dust motes, all parameters index-derived (deterministic)
 const DUST = Array.from({ length: 20 }, (_, i) => ({
-  x: (i * 439 + 137) % 1920,
-  y0: (i * 613 + 271) % 1080,
+  x: i * 439 + 137, // folded into the frame (x % W, y0 % H) at render: 16:9 unchanged
+  y0: i * 613 + 271,
   rise: 0.3 + (i % 5) * 0.11,
   swayAmp: 9 + (i % 4) * 5,
   swayFreq: 0.022 + (i % 3) * 0.008,
@@ -70,6 +84,8 @@ export const SceneOutroLive: React.FC<SceneOutroProps> = (props) => {
   const LETTERS = wordmark.split('');
   const frame = useCurrentFrame();
   const duration = AIFL_SHOTS.outro.duration;
+  const { W, H, V } = useFormat();
+  const els = V ? ELS_V : ELS;
 
   const blur = interpolate(frame, [0, 24], [0, 14], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.4, 0, 0.4, 1),
@@ -108,7 +124,8 @@ export const SceneOutroLive: React.FC<SceneOutroProps> = (props) => {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.3, 0, 0.2, 1),
   });
 
-  const CAM: CamKey[] = [{ frame: 0, cx: 960, cy: 540, zoom: 1.0 }];
+  // 9:16: the hero is scaled to the frame height (its centre column fills the frame)
+  const CAM: CamKey[] = [{ frame: 0, cx: 960, cy: 540, zoom: V ? H / 1080 : 1.0 }];
 
   return (
     <AbsoluteFill style={{ opacity: fadeOut, backgroundColor: AZ.bg }}>
@@ -121,10 +138,10 @@ export const SceneOutroLive: React.FC<SceneOutroProps> = (props) => {
         {/* the site hero, defocused, as the backdrop */}
         <PageCam src="textures/live/hero-full.png" pageH={HERO_H} keys={CAM} blur={blur} saturate={0.9} bg={AZ.bg} />
         {/* dark scrim: keeps the centre clean for the white wordmark */}
-        <AbsoluteFill style={{ background: 'radial-gradient(1200px 800px at 50% 48%, rgba(5,5,5,0.93), rgba(5,5,5,0.7) 60%, rgba(5,5,5,0.52))', pointerEvents: 'none' }} />
+        <AbsoluteFill style={{ background: `radial-gradient(${V ? '900px 1300px' : '1200px 800px'} at 50% 48%, rgba(5,5,5,0.93), rgba(5,5,5,0.7) 60%, rgba(5,5,5,0.52))`, pointerEvents: 'none' }} />
 
         <AbsoluteFill style={{ pointerEvents: 'none' }}>
-          {ELS.map((el) => {
+          {els.map((el) => {
             if (frame < el.cue) return null;
             const t = interpolate(frame, [el.cue, el.cue + 12], [0, 1], {
               extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: FLY_EASE,
@@ -175,8 +192,8 @@ export const SceneOutroLive: React.FC<SceneOutroProps> = (props) => {
       {/* atmosphere: teal dust drifting up in front of the group photo */}
       <AbsoluteFill style={{ pointerEvents: 'none' }}>
         {DUST.map((d, i) => {
-          const y = (((d.y0 - frame * d.rise) % 1080) + 1080) % 1080;
-          const x = d.x + Math.sin(frame * d.swayFreq + d.phase) * d.swayAmp;
+          const y = (((d.y0 % H - frame * d.rise) % H) + H) % H;
+          const x = (d.x % W) + Math.sin(frame * d.swayFreq + d.phase) * d.swayAmp;
           return (
             <div key={i} style={{ position: 'absolute', left: x, top: y, width: d.size, height: d.size, borderRadius: '50%', background: AZ.accentSoft, opacity: d.opacity }} />
           );
@@ -193,14 +210,14 @@ export const SceneOutroLive: React.FC<SceneOutroProps> = (props) => {
         <AbsoluteFill
           style={{
             pointerEvents: 'none',
-            background: 'radial-gradient(720px 380px at 960px 480px, rgba(32,214,199,0.28), rgba(32,214,199,0.09) 55%, rgba(32,214,199,0) 76%)',
+            background: `radial-gradient(${V ? '600px 420px' : '720px 380px'} at ${W / 2}px ${V ? H * 0.485 : 480}px, rgba(32,214,199,0.28), rgba(32,214,199,0.09) 55%, rgba(32,214,199,0) 76%)`,
             opacity: stageLight,
           }}
         />
       ) : null}
 
       {vignette > 0 ? (
-        <AbsoluteFill style={{ pointerEvents: 'none', background: 'radial-gradient(1400px 900px at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.8) 100%)', opacity: vignette }} />
+        <AbsoluteFill style={{ pointerEvents: 'none', background: `radial-gradient(${V ? '900px 1500px' : '1400px 900px'} at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.8) 100%)`, opacity: vignette }} />
       ) : null}
 
       <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', pointerEvents: 'none' }}>

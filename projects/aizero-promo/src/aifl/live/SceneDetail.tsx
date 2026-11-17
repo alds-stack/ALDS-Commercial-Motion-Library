@@ -3,7 +3,7 @@ import React from 'react';
 import { Img, interpolate, staticFile, useCurrentFrame, Easing } from 'remotion';
 import { PageCam, CamKey } from './PageCam';
 import layout from '../live-layout.json';
-import { AZ, gridBg, useSiteFonts } from '../brand';
+import { AZ, gridBg, useFormat, useSiteFonts } from '../brand';
 
 const L = layout.workflow;
 const PAGE_H = L.pageH;
@@ -15,6 +15,16 @@ const tabs = L.tabs;
 const DETAIL_CAM: CamKey[] = [
   { frame: 0, cx: 960, cy: 500, zoom: 1.25 },
   { frame: 75, cx: 960, cy: 580, zoom: 1.15 }, // 75 ≤ duration 100
+];
+// 9:16: the five tabs don't fit legibly side by side, so the camera follows them
+// as they land (tab k lands at 24 + 9k), then pulls back to the whole section.
+// (cy 712 keeps the view below the section above; heading, tabs and panel all in frame)
+const V_DETAIL_CAM: CamKey[] = [
+  { frame: 0, cx: 560, cy: 712, zoom: 1.45 },
+  { frame: 26, cx: 600, cy: 712, zoom: 1.45 },
+  { frame: 60, cx: 1330, cy: 712, zoom: 1.45 },
+  { frame: 86, cx: 960, cy: 696, zoom: 0.9 },
+  { frame: 100, cx: 960, cy: 696, zoom: 0.9 },
 ];
 // workflow grid rows sit at 186 + 64k in this region (the section starts 186px down)
 const WORKFLOW_PLANE = gridBg(AZ.bg, AZ.darkGrid, 58);
@@ -34,9 +44,13 @@ export const SceneDetail: React.FC<SceneDetailProps> = (props) => {
   const theme = useVisualTheme();
   const { accent } = { ...sceneDefaults(theme, 'macro', SCENE_DETAIL_DEFAULTS), ...props };
   const df = useCurrentFrame();
+  const { V } = useFormat();
 
   return (
-    <PageCam src="textures/live/workflow-empty.png" pageH={PAGE_H} keys={DETAIL_CAM} ease={Easing.bezier(0.33, 0, 0.15, 1)} bg={AZ.bg} plane={WORKFLOW_PLANE}>
+    <PageCam src="textures/live/workflow-empty.png" pageH={PAGE_H} keys={V ? V_DETAIL_CAM : DETAIL_CAM} ease={Easing.bezier(0.33, 0, 0.15, 1)} bg={AZ.bg} plane={WORKFLOW_PLANE}>
+      {/* 9:16 pull-back reaches above the section: cover the angle-carousel remnants
+          (page y < 180) with the workflow's own grid so it simply continues upward */}
+      {V ? <div style={{ position: 'absolute', left: -3008, top: -2816, width: 9024, height: 2996, ...WORKFLOW_PLANE }} /> : null}
       {/* Cue table 12+i*9: last tab lands 12+36+12=60, seam done 68 ≤ 70. */}
       {tabs.map((r, i) => {
         const cue = 12 + i * 9;

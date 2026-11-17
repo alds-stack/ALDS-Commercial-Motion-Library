@@ -1,6 +1,6 @@
 import { useVisualTheme, sceneDefaults } from '../themes/visual-theme';
 import { interpolate, useCurrentFrame } from 'remotion';
-import { AZ, FONT, useSiteFonts } from './brand';
+import { AZ, FONT, V_CAPTION_BOTTOM, useFormat, useSiteFonts } from './brand';
 
 /** Context-level defaults, editable per clip in the workbench. */
 export const CAPTION_DEFAULTS = {
@@ -25,7 +25,9 @@ export const Caption: React.FC<{
   useSiteFonts();
   const theme = useVisualTheme();
   const {text, duration, ...style} = props;
-  const {fontSize, color, accent, bottom} = {...sceneDefaults(theme, 'caption', CAPTION_DEFAULTS), ...style};
+  const {fontSize, color, accent, bottom: bottomProp} = {...sceneDefaults(theme, 'caption', CAPTION_DEFAULTS), ...style};
+  const { V } = useFormat();
+  const bottom = V ? V_CAPTION_BOTTOM : bottomProp;
   const frame = useCurrentFrame();
   const inT = interpolate(frame, [0, 8], [0, 1], {
     extrapolateLeft: 'clamp',
@@ -55,7 +57,7 @@ export const Caption: React.FC<{
         fontSize,
         lineHeight: 1,
         letterSpacing: '-0.01em',
-        whiteSpace: 'nowrap',
+        ...(V ? { whiteSpace: 'normal', maxWidth: 940, width: 'max-content', textAlign: 'center' as const, lineHeight: 1.15, textWrap: 'balance' as const } : { whiteSpace: 'nowrap' }),
         color,
         opacity: inT * outT,
         transform: `translate(-50%, ${(1 - inT) * 8}px)`,

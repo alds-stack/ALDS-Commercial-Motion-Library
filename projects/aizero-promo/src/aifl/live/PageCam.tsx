@@ -1,5 +1,5 @@
 import { useVisualTheme, themePaint, themeAsset } from '../../themes/visual-theme';
-import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, Easing } from 'remotion';
+import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig, Easing } from 'remotion';
 
 export type CamKey = {
   frame: number;
@@ -43,6 +43,10 @@ export const PageCam: React.FC<{
   const asset = (src: string) => themeAsset(theme, src);
 
   const frame = useCurrentFrame();
+  // viewport centre: 960×540 for 16:9, 540×960 for 9:16 (the page itself stays 1920 CSS px wide)
+  const { width: VW, height: VH } = useVideoConfig();
+  const HX = VW / 2;
+  const HY = VH / 2;
   // find segment
   let a = keys[0], b = keys[keys.length - 1];
   for (let i = 0; i < keys.length - 1; i++) {
@@ -72,7 +76,7 @@ export const PageCam: React.FC<{
         <div
           style={{
             position: 'absolute', width: 1920, height: pageH,
-            transform: `translate(${960 - cx * zoom}px, ${540 - cy * zoom}px) scale(${zoom})`,
+            transform: `translate(${HX - cx * zoom}px, ${HY - cy * zoom}px) scale(${zoom})`,
             transformOrigin: '0 0',
             filter: filters.length ? filters.join(' ') : undefined,
           }}
@@ -99,7 +103,7 @@ export const PageCam: React.FC<{
         style={{
           position: 'absolute', inset: 0,
           perspective: `${persp * zoom}px`,
-          perspectiveOrigin: '960px 540px',
+          perspectiveOrigin: `${HX}px ${HY}px`,
         }}
       >
         {/* LAYOUT-SCALE zoom: instead of scale(zoom) in the transform chain (which
@@ -123,7 +127,7 @@ export const PageCam: React.FC<{
           style={{
             position: 'absolute', width: 1920, height: pageH,
             zoom,
-            transform: `translate(${960 / zoom - cx}px, ${540 / zoom - cy}px) rotateY(${rotY}deg) rotateX(${rotX}deg) rotateZ(${rotZ}deg)`,
+            transform: `translate(${HX / zoom - cx}px, ${HY / zoom - cy}px) rotateY(${rotY}deg) rotateX(${rotX}deg) rotateZ(${rotZ}deg)`,
             transformOrigin: `${cx}px ${cy}px`,
             transformStyle: 'preserve-3d',
             filter: filters.length ? filters.join(' ') : undefined,

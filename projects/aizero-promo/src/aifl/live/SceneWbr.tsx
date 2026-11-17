@@ -2,7 +2,7 @@ import { useVisualTheme, sceneDefaults } from '../../themes/visual-theme';
 import { Img, interpolate, staticFile, useCurrentFrame, Easing } from 'remotion';
 import { PageCam, CamKey } from './PageCam';
 import layout from '../live-layout.json';
-import { AZ, FONT, LIGHT_GRID, useSiteFonts } from '../brand';
+import { AZ, FONT, LIGHT_GRID, useFormat, useSiteFonts } from '../brand';
 
 const L = layout.affizero;
 const PAGE_H = L.pageH;
@@ -14,6 +14,16 @@ const CAM_KEYS: CamKey[] = [
   { frame: 64, cx: 960, cy: 345, zoom: 1.5 }, // whole section, both columns in frame
   { frame: 78, cx: 960, cy: 345, zoom: 1.506 }, // micro-breath
   { frame: 102, cx: 960, cy: 345, zoom: 1.494 }, // exhale — reading hold
+];
+
+// 9:16: write in on the left column (legible at 1.85), then pan to the steps column
+// as they drop (first step cue 50)
+const V_CAM_KEYS: CamKey[] = [
+  { frame: 0, cx: 640, cy: 250, zoom: 1.95 },
+  { frame: 22, cx: 650, cy: 262, zoom: 1.9 },
+  { frame: 40, cx: 640, cy: 275, zoom: 1.85 },
+  { frame: 56, cx: 1280, cy: 378, zoom: 1.85 },
+  { frame: 102, cx: 1280, cy: 378, zoom: 1.83 },
 ];
 
 const REVEAL_EASE = Easing.bezier(0.4, 0, 0.6, 1);
@@ -53,6 +63,7 @@ export const SceneWbr: React.FC<SceneWbrProps> = (props) => {
   const theme = useVisualTheme();
   const { kicker, kickerSize, amber: AMBER, muted } = { ...sceneDefaults(theme, 'wbr', SCENE_WBR_DEFAULTS), ...props };
   const frame = useCurrentFrame();
+  const { V } = useFormat();
 
   const kick = interpolate(frame, [8, 16], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
 
@@ -64,7 +75,7 @@ export const SceneWbr: React.FC<SceneWbrProps> = (props) => {
 
   return (
     <>
-      <PageCam src="textures/live/affizero-empty.png" pageH={PAGE_H} keys={CAM_KEYS} ease={Easing.bezier(0.33, 0, 0.15, 1)} bg={AZ.lightBg} plane={LIGHT_GRID}>
+      <PageCam src="textures/live/affizero-empty.png" pageH={PAGE_H} keys={V ? V_CAM_KEYS : CAM_KEYS} ease={Easing.bezier(0.33, 0, 0.15, 1)} bg={AZ.lightBg} plane={LIGHT_GRID}>
         {BLOCKS.map((b, i) => {
           const cue = cueFor(i);
           if (frame < cue) return null;
@@ -123,7 +134,7 @@ export const SceneWbr: React.FC<SceneWbrProps> = (props) => {
       {/* screen-space kicker, top-right (₱ falls back to Montserrat, as on the site) */}
       <div
         style={{
-          position: 'absolute', top: 44, right: 96, textAlign: 'right',
+          position: 'absolute', top: V ? 230 : 44, right: V ? 70 : 96, textAlign: 'right',
           fontFamily: FONT.sans, fontWeight: 600, fontSize: kickerSize, letterSpacing: '0.16em',
           color: muted, textTransform: 'uppercase', opacity: kick, pointerEvents: 'none',
         }}

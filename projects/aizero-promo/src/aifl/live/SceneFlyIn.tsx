@@ -2,7 +2,7 @@ import { useVisualTheme, sceneDefaults } from '../../themes/visual-theme';
 import { Img, interpolate, staticFile, useCurrentFrame, Easing, getRemotionEnvironment } from 'remotion';
 import { PageCam, CamKey } from './PageCam';
 import layout from '../live-layout.json';
-import { AZ, LIGHT_GRID, useSiteFonts } from '../brand';
+import { AZ, LIGHT_GRID, useFormat, useSiteFonts } from '../brand';
 
 const L = layout.starthere;
 const PAGE_H = L.pageH;
@@ -72,7 +72,23 @@ const CAM_KEYS: CamKey[] = [
   { frame: 190, cx: CLICK_C.x, cy: CLICK_C.y, zoom: 2.2, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 }, // push into the clicked card
 ];
 
+// 9:16: same pile close-up; the board fits the width at 0.88 with its content
+// centred above TikTok's bottom UI; the select beat frames the route tabs and the
+// workflow + resources cards (card bottoms clear the caption strip).
+const V_CAM_KEYS: CamKey[] = [
+  CAM_KEYS[0],
+  CAM_KEYS[1],
+  { frame: 62, cx: 960, cy: 600, zoom: 0.86, rotX: 26, rotY: 0, rotZ: 2, persp: 1300 },
+  { frame: 82, cx: 960, cy: 590, zoom: 0.88, rotX: 10, rotY: 0, rotZ: 0, persp: 1300 },
+  { frame: 98, cx: 960, cy: 580, zoom: 0.88, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
+  { frame: 113, cx: 960, cy: 580, zoom: 0.88, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
+  { frame: 124, cx: 1162, cy: 560, zoom: 1.3, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
+  { frame: 174, cx: 1162, cy: 560, zoom: 1.3, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
+  CAM_KEYS[CAM_KEYS.length - 1],
+];
+
 export const SceneFlyIn: React.FC<SceneFlyInProps> = (props) => {
+  const { V } = useFormat();
   useSiteFonts();
   const theme = useVisualTheme();
   const { accent } = { ...sceneDefaults(theme, 'table', SCENE_FLYIN_DEFAULTS), ...props };
@@ -97,7 +113,7 @@ export const SceneFlyIn: React.FC<SceneFlyInProps> = (props) => {
     <PageCam
       src="textures/live/starthere-empty.png"
       pageH={PAGE_H}
-      keys={CAM_KEYS}
+      keys={V ? V_CAM_KEYS : CAM_KEYS}
       ease={Easing.bezier(0.33, 0, 0.15, 1)}
       dof={dofStrength > 0.1 ? { focusY: 260, strength: dofStrength } : undefined}
       bg={`color-mix(in srgb, ${AZ.bg} ${Math.round(stage * 100)}%, ${AZ.lightBg})`}
