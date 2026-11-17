@@ -66,9 +66,9 @@ const CAM_KEYS: CamKey[] = [
   { frame: 82, cx: 960, cy: 525, zoom: 0.92, rotX: 10, rotY: 0, rotZ: 0, persp: 1300 },
   { frame: 98, cx: 960, cy: 505, zoom: 0.95, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
   { frame: 113, cx: 960, cy: 505, zoom: 0.95, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 }, // 0.5s REST on the full board
-  // swoosh up to tabs + pills; framed so the card titles clear the caption strip
-  { frame: 124, cx: 1180, cy: 380, zoom: 1.25, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
-  { frame: 174, cx: 1180, cy: 380, zoom: 1.25, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
+  // push up to the heading, route tabs and all three cards (cards end above the caption)
+  { frame: 124, cx: 960, cy: 465, zoom: 1.1, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
+  { frame: 174, cx: 960, cy: 465, zoom: 1.1, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 },
   { frame: 190, cx: CLICK_C.x, cy: CLICK_C.y, zoom: 2.2, rotX: 0, rotY: 0, rotZ: 0, persp: 1300 }, // push into the clicked card
 ];
 
@@ -100,7 +100,7 @@ export const SceneFlyIn: React.FC<SceneFlyInProps> = (props) => {
       keys={CAM_KEYS}
       ease={Easing.bezier(0.33, 0, 0.15, 1)}
       dof={dofStrength > 0.1 ? { focusY: 260, strength: dofStrength } : undefined}
-      bg={AZ.lightBg}
+      bg={`color-mix(in srgb, ${AZ.bg} ${Math.round(stage * 100)}%, ${AZ.lightBg})`}
       plane={LIGHT_GRID}
     >
       {/* ---- stage light over the pile close-up: the page falls to near-black

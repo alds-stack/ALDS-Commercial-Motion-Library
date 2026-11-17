@@ -10,7 +10,7 @@ export const SCENE_OUTRO_DEFAULTS = {
   wordmark: 'AIZERO',
   wordmarkSize: 176,
   tagline: 'aizero.pages.dev',
-  taglineSize: 26,
+  taglineSize: 44,
   ink: AZ.text,
   amber: AZ.accent,
   muted: AZ.muted,
@@ -227,7 +227,7 @@ export const SceneOutroLive: React.FC<SceneOutroProps> = (props) => {
               </>
             ) : null}
           </div>
-          <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: taglineSize, letterSpacing: '0.22em', color: muted, marginTop: 32, opacity: tag, textTransform: 'uppercase' }}>
+          <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: taglineSize, letterSpacing: '0.16em', color: muted, marginTop: 34, opacity: tag, textTransform: 'uppercase' }}>
             {tagline}
           </div>
         </div>

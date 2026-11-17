@@ -38,7 +38,7 @@ const STEP_DROP = Easing.bezier(0.2, 1.15, 0.3, 1); // drop with a light bounce
 /** Context-level defaults (kicker copy / palette), editable per clip in the workbench. */
 export const SCENE_WBR_DEFAULTS = {
   kicker: 'Affi Zero · ₱999',
-  kickerSize: 22,
+  kickerSize: 32,
   amber: AZ.lightAccent,
   muted: AZ.lightMuted,
 };
@@ -91,6 +91,10 @@ export const SceneWbr: React.FC<SceneWbrProps> = (props) => {
             </div>
           );
         })}
+
+        {frame < cueFor(0) && Math.floor(frame / 3) % 2 === 0 ? (
+          <div style={{ position: 'absolute', left: BLOCKS[0].x + 3, top: BLOCKS[0].y + (BLOCKS[0].h - 44) / 2, width: 3, height: 44, background: AMBER, pointerEvents: 'none' }} />
+        ) : null}
 
         {L.steps.map((s, i) => {
           const cue = STEP_CUE(i);

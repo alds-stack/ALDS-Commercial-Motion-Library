@@ -48,7 +48,7 @@ export const TitleCardUnit: FC<TitleProps> = ({ text = '', sub = '', subDigits =
 TitleCardUnit.displayName = 'PaperTitleCard';
 
 type CaptionProps = Partial<typeof CAPTION_DEFAULTS> & { text?: string; bottom?: number; duration?: number };
-export const CaptionUnit: FC<CaptionProps> = ({ text = '', bottom = 72, duration = 40, ...style }) =>
+export const CaptionUnit: FC<CaptionProps> = ({ text = '', bottom = 56, duration = 40, ...style }) =>
   createElement(Caption, { text, bottom, duration, ...style });
 CaptionUnit.displayName = 'Caption';
 
@@ -117,8 +117,8 @@ const SCHEMAS = {
   ],
   caption: [
     text('text', 'Caption', ''),
-    { type: 'slider', key: 'bottom', label: 'Bottom offset', default: 64, min: 20, max: 400, step: 2, unit: 'px' } as Field,
-    size('fontSize', 'Size', D.caption.fontSize, 14, 48),
+    { type: 'slider', key: 'bottom', label: 'Bottom offset', default: 56, min: 20, max: 400, step: 2, unit: 'px' } as Field,
+    size('fontSize', 'Size', D.caption.fontSize, 32, 80),
     color('color', 'Text colour', D.caption.color),
     color('accent', 'Square colour', D.caption.accent),
   ],

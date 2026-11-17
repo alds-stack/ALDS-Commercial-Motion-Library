@@ -3,7 +3,7 @@ import React from 'react';
 import { Img, interpolate, staticFile, useCurrentFrame, Easing } from 'remotion';
 import { PageCam, CamKey } from './PageCam';
 import layout from '../live-layout.json';
-import { AZ, useSiteFonts } from '../brand';
+import { AZ, gridBg, useSiteFonts } from '../brand';
 
 const L = layout.workflow;
 const PAGE_H = L.pageH;
@@ -13,9 +13,11 @@ const tabs = L.tabs;
 // on the section that link scrolls to (the flash cut covers the seam). The
 // base texture has the step tabs removed; they drop in and stay.
 const DETAIL_CAM: CamKey[] = [
-  { frame: 0, cx: 960, cy: 470, zoom: 1.3 },
-  { frame: 75, cx: 960, cy: 560, zoom: 1.15 }, // 75 ≤ duration 100
+  { frame: 0, cx: 960, cy: 500, zoom: 1.25 },
+  { frame: 75, cx: 960, cy: 580, zoom: 1.15 }, // 75 ≤ duration 100
 ];
+// workflow grid rows sit at 186 + 64k in this region (the section starts 186px down)
+const WORKFLOW_PLANE = gridBg(AZ.bg, AZ.darkGrid, 58);
 
 const FLY_EASE = Easing.bezier(0.3, 0, 0.25, 1);
 
@@ -34,7 +36,7 @@ export const SceneDetail: React.FC<SceneDetailProps> = (props) => {
   const df = useCurrentFrame();
 
   return (
-    <PageCam src="textures/live/workflow-empty.png" pageH={PAGE_H} keys={DETAIL_CAM} ease={Easing.bezier(0.33, 0, 0.15, 1)} bg={AZ.bg}>
+    <PageCam src="textures/live/workflow-empty.png" pageH={PAGE_H} keys={DETAIL_CAM} ease={Easing.bezier(0.33, 0, 0.15, 1)} bg={AZ.bg} plane={WORKFLOW_PLANE}>
       {/* Cue table 12+i*9: last tab lands 12+36+12=60, seam done 68 ≤ 70. */}
       {tabs.map((r, i) => {
         const cue = 12 + i * 9;

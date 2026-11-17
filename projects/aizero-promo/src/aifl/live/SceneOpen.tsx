@@ -11,7 +11,7 @@ export const SCENE_OPEN_DEFAULTS = {
   wordmark: 'AIZERO',
   wordmarkSize: 168,
   kicker: 'PRODUCT VIDEO TOOLS',
-  kickerSize: 24,
+  kickerSize: 34,
   noteLine1: 'Built around',
   noteLine2: 'your creator.',
   noteSize: 56,
@@ -194,7 +194,6 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
   // note geometry: floats in the Free offer's empty band (below its feature
   // list, above its button), so it never sits on top of other copy
   const FREE = layout.pricing.cards[0];
-  const NOTE_W = 320;
   const NOTE_X = FREE.x + 29;
   const NOTE_Y = 656;
 
@@ -328,9 +327,12 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
               </div>
             </div>
 
-            {/* 3D floating annotation left of the hovering card, in the site's
-                heading style: Bebas Neue, line 2 in the light-section teal with a
-                soft teal marker sweeping in behind it. */}
+            {/* Floating note in the Free offer's empty band (below its list,
+                above its button), in the site's heading style: Bebas Neue, line 2
+                in the light-section teal under a soft marker. No backing slab
+                (nothing underneath to hide), low Z so parallax keeps it inside
+                the card, and a teal leader line + dot running to the lifted
+                Affi Zero card so the copy reads as describing THAT offer. */}
             {frame >= 142 && frame <= 212 ? (() => {
               const noteIn = interpolate(frame, [142, 152], [0, 1], {
                 extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.2, 0.75, 0.3, 1),
@@ -339,25 +341,18 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
                 extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
               });
               const noteVis = noteIn * noteOut;
-              const noteZ = 92 + Math.sin(((frame - 142) / 44) * Math.PI * 2) * 3;
+              const noteZ = 48 + Math.sin(((frame - 142) / 44) * Math.PI * 2) * 3;
               const hl = interpolate(frame, [156, 168], [0, 1], {
+                extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.3, 0, 0.2, 1),
+              });
+              const lead = interpolate(frame, [160, 172], [0, 1], {
                 extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.3, 0, 0.2, 1),
               });
               return (
                 <div style={{ transformStyle: 'preserve-3d', pointerEvents: 'none' }}>
                   <div
                     style={{
-                      position: 'absolute', left: NOTE_X + 10, top: NOTE_Y + 60, width: NOTE_W - 20, height: 80,
-                      transform: 'translateZ(2px)',
-                      background: `radial-gradient(ellipse at 50% 50%, rgba(${AZ.shadowRgb},0.28), transparent 70%)`,
-                      filter: 'blur(12px)',
-                      opacity: 0.55 * noteVis,
-                    }}
-                  />
-                  <div
-                    style={{
-                      position: 'absolute', left: NOTE_X, top: NOTE_Y, width: NOTE_W,
-                      background: '#ffffff', boxShadow: '0 0 0 12px #ffffff', borderRadius: 8,
+                      position: 'absolute', left: NOTE_X, top: NOTE_Y, width: CARD.x - 10 - NOTE_X,
                       transform: `translateZ(${noteZ}px) translateY(${(1 - noteIn) * 26}px)`,
                       opacity: noteVis,
                       filter: `blur(${(1 - noteIn) * 4}px)`,
@@ -366,17 +361,24 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
                     <div style={{ fontFamily: FONT.display, fontSize: noteSize, color: INK, lineHeight: 1.0, textTransform: 'uppercase' }}>
                       {noteLine1}
                     </div>
-                    <div style={{ position: 'relative', display: 'inline-block' }}>
-                      <div
-                        style={{
-                          position: 'absolute', left: -6, top: '30%', bottom: '2%',
-                          width: `calc(${hl} * (100% + 12px))`,
-                          background: 'rgba(138,243,232,0.55)',
-                          borderRadius: 3,
-                        }}
-                      />
-                      <div style={{ position: 'relative', fontFamily: FONT.display, fontSize: noteSize, color: AZ.lightAccent, lineHeight: 1.0, textTransform: 'uppercase' }}>
-                        {noteLine2}
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                      <div style={{ position: 'relative', display: 'inline-block', flexShrink: 0 }}>
+                        <div
+                          style={{
+                            position: 'absolute', left: -6, top: '30%', bottom: '2%',
+                            width: `calc(${hl} * (100% + 12px))`,
+                            background: 'rgba(138,243,232,0.55)',
+                            borderRadius: 3,
+                          }}
+                        />
+                        <div style={{ position: 'relative', fontFamily: FONT.display, fontSize: noteSize, color: AZ.lightAccent, lineHeight: 1.0, textTransform: 'uppercase' }}>
+                          {noteLine2}
+                        </div>
+                      </div>
+                      {/* leader: draws left→right from the words to the card edge */}
+                      <div style={{ flex: 1, marginLeft: 14, display: 'flex', alignItems: 'center', transformOrigin: 'left center', transform: `scaleX(${lead})` }}>
+                        <div style={{ flex: 1, height: 3, borderRadius: 2, background: AZ.lightAccent }} />
+                        <div style={{ width: 12, height: 12, borderRadius: 6, background: AZ.lightAccent, boxShadow: '0 0 0 4px rgba(138,243,232,0.6)' }} />
                       </div>
                     </div>
                   </div>
@@ -397,7 +399,7 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
             style={{
               background: `radial-gradient(300px 220px at ${spotX - 6}% ${spotY + 10}%, rgba(235,255,251,0.16), transparent 70%)`,
               pointerEvents: 'none',
-              opacity: spotOn * 0.7,
+              opacity: spotOn * 0.7 * interpolate(frame, [110, 124], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
             }}
           />
         </AbsoluteFill>
@@ -478,14 +480,14 @@ export const SceneOpen: React.FC<SceneOpenProps> = (props) => {
             <div
               style={{
                 fontFamily: FONT.sans, fontWeight: 600, fontSize: kickerSize, letterSpacing: '0.22em', color: INK2,
-                marginTop: 30, textTransform: 'uppercase', height: 30,
+                marginTop: 30, textTransform: 'uppercase', height: 40,
                 display: 'flex', justifyContent: 'center', alignItems: 'center',
               }}
             >
               <span style={{ whiteSpace: 'pre' }}>{KICKER.slice(0, kickChars)}</span>
               <span
                 style={{
-                  display: 'inline-block', width: 13, height: 24, marginLeft: 6,
+                  display: 'inline-block', width: 16, height: 32, marginLeft: 8,
                   background: AMBER, opacity: cursorOn ? 0.9 : 0,
                 }}
               />

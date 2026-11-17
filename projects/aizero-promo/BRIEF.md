@@ -57,21 +57,26 @@ Flash cuts at 275, 465, 620, 775 (from = cut − 5, 10 f).
 
 ## Captions (absolute frames)
 
+Inter 600, 56px, sentence case, in a dark pill (aesthetic rule Q11: captions ≥ 56px,
+supporting text ≥ 32px).
+
 | From | Dur | Text |
 |---|---|---|
-| 90 | 40 | FREE BUNDLE · ₱999 · ₱1,499 |
-| 318 | 44 | FREE TOOLS · WORKFLOW · RESOURCES |
-| 395 | 55 | FOLLOW THE WORKFLOW |
-| 477 | 68 | FROM PRODUCT RESEARCH TO POSTING |
-| 633 | 72 | ANGLE ZERO + FACELESS VIDEO KIT |
-| 789 | 78 | ENGLISH, TAGALOG OR TAGLISH DIALOGUE |
+| 90 | 40 | Free bundle · ₱999 · ₱1,499 |
+| 318 | 44 | Free tools · Workflow · Resources |
+| 395 | 55 | For TikTok Shop and Shopee affiliate posts |
+| 477 | 68 | From product research to posting |
+| 662 | 48 | Angle Zero + Faceless Video Kit |
+| 833 | 47 | English, Tagalog or Taglish dialogue |
 
 ## SFX plan
 
-Pinned per action in `src/aifl/Main.tsx` (`SFX`). Template vocabulary: whoosh on
-camera moves and deals, click on the "See the steps" click and on the last option
-seating, keyboard under the write-in, pop per landing step, riser → impact →
-sparkle on the outro.
+Pinned in `src/aifl/Main.tsx` (`SFX`) so each file's measured PEAK lands on its
+action (`from = action − peak − 1`; envelopes listed in the code). Template
+vocabulary: whoosh on camera moves and deals, click on the "See the steps" click
+and on the last option seating, keyboard under the write-in, pop per landing step,
+riser → impact → sparkle on the outro (riser cut with a fade at the impact).
+Mix: −20.8 LUFS integrated, −3.5 dBFS true peak.
 
 **Source status:** Freesound returned HTTP 403 to the cloud environment this was
 made in, so the cut uses the template's historical audio (`public/audio/`). Per

@@ -4,14 +4,15 @@ import { AZ, FONT, useSiteFonts } from './brand';
 
 /** Context-level defaults, editable per clip in the workbench. */
 export const CAPTION_DEFAULTS = {
-  bottom: 64,
-  fontSize: 20,
+  bottom: 56,
+  fontSize: 56,
   color: AZ.text,
   accent: AZ.accent,
 };
 
 /** Screen-space narration caption in the site's nav-dock style: a dark pill
- * with small uppercase Inter, led by a teal square. Readable over both the
+ * with Inter 600 (sentence case), led by a teal square. Sized for phone
+ * playback (aesthetic rule Q11: captions >= 56px) and readable over both the
  * light and the dark sections. Fades/rises in over 8 frames, out over the last 8. */
 export const Caption: React.FC<{
   text: string;
@@ -43,9 +44,9 @@ export const Caption: React.FC<{
         bottom,
         display: 'flex',
         alignItems: 'center',
-        gap: 14,
-        padding: '13px 22px 13px 20px',
-        borderRadius: 11,
+        gap: 20,
+        padding: '18px 32px 20px 28px',
+        borderRadius: 16,
         background: 'rgba(14,14,14,0.92)',
         border: '1px solid rgba(255,255,255,0.09)',
         boxShadow: `0 10px 30px rgba(${AZ.shadowRgb},0.28)`,
@@ -53,8 +54,7 @@ export const Caption: React.FC<{
         fontWeight: 600,
         fontSize,
         lineHeight: 1,
-        letterSpacing: '0.14em',
-        textTransform: 'uppercase',
+        letterSpacing: '-0.01em',
         whiteSpace: 'nowrap',
         color,
         opacity: inT * outT,
@@ -62,7 +62,7 @@ export const Caption: React.FC<{
         pointerEvents: 'none',
       }}
     >
-      <span style={{ width: 7, height: 7, borderRadius: 1, background: accent, display: 'inline-block' }} />
+      <span style={{ width: 13, height: 13, borderRadius: 2, background: accent, display: 'inline-block', flexShrink: 0 }} />
       <span>{text}</span>
     </div>
   );

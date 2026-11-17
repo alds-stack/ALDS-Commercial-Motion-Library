@@ -101,8 +101,8 @@ export const PaperTitleCard: React.FC<{
           }}
         />
         {sub ? (
-          <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 26, letterSpacing: '0.16em', color: muted, marginTop: 34, opacity: subT, textTransform: 'uppercase', display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: '0.5em' }}>
-            {subDigits ? <DigitRoll value={subDigits} delay={12} fontSize={26} color={accent} /> : null}
+          <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 34, letterSpacing: '0.14em', color: muted, marginTop: 34, opacity: subT, textTransform: 'uppercase', display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: '0.5em' }}>
+            {subDigits ? <DigitRoll value={subDigits} delay={12} fontSize={34} color={accent} /> : null}
             <span>{sub}</span>
           </div>
         ) : null}

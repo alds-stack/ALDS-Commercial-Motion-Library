@@ -2,7 +2,6 @@ import { useVisualTheme, sceneDefaults } from '../../themes/visual-theme';
 import { Img, interpolate, staticFile, useCurrentFrame, Easing } from 'remotion';
 import { PageCam, CamKey } from './PageCam';
 import layout from '../live-layout.json';
-import { DigitRoll } from '../DigitRoll';
 import { AZ, DARK_GRID, FONT, useSiteFonts } from '../brand';
 
 const L = layout.getstarted;
@@ -12,7 +11,7 @@ const PAGE_H = L.pageH;
 /** Context-level defaults (screen-space counter copy / palette), editable per clip in the workbench. */
 export const SCENE_PAPERS_DEFAULTS = {
   title: 'Free bundle',
-  subtitle: 'Download options',
+  subtitle: 'Options',
   counterSize: 96,
   amber: AZ.accent,
   muted: AZ.muted,
@@ -45,7 +44,12 @@ export const ScenePapers: React.FC<ScenePapersProps> = (props) => {
   const { title, subtitle, counterSize, amber: AMBER, muted } = { ...sceneDefaults(theme, 'chart', SCENE_PAPERS_DEFAULTS), ...props };
   const frame = useCurrentFrame();
 
-  const landedCount = CUES.filter((c) => frame >= c + DUR).length;
+  // continuous odometer: each landing advances the strip one cell over 8f
+  const ODO_EASE = Easing.bezier(0.25, 0.8, 0.25, 1);
+  const odoPos = CUES.reduce((acc, c) => acc + interpolate(frame, [c + DUR, c + DUR + 8], [0, 1], {
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: ODO_EASE,
+  }), 0);
+  const lineH = counterSize * 1.15;
 
   // when a *later* option enters, the settled stack is pressed down 6px then springs back
   const stackPress = (settledIndex: number) => {
@@ -58,13 +62,12 @@ export const ScenePapers: React.FC<ScenePapersProps> = (props) => {
     return press;
   };
 
-  // page-space glaze sweep once everything has landed
-  const glazeX = interpolate(frame, [82, 96], [-700, 2600], {
+  // one glaze pass across the settled stack (after the last landing at 64),
+  // clipped inside each option's rounded rect
+  const glazeX = interpolate(frame, [68, 81], [-500, 2300], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.45, 0, 0.35, 1),
   });
-  const glazeVis = interpolate(frame, [81, 86, 92, 95], [0, 1, 1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
+  const glazeOn = frame >= 68 && frame <= 81;
 
   return (
     <>
@@ -104,6 +107,17 @@ export const ScenePapers: React.FC<ScenePapersProps> = (props) => {
               }}
             >
               <Img src={staticFile(`textures/live/${c.file}`)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+              {glazeOn ? (
+                <div style={{ position: 'absolute', inset: 0, borderRadius: c.r, overflow: 'hidden', pointerEvents: 'none' }}>
+                  <div
+                    style={{
+                      position: 'absolute', top: -80, height: c.h + 160, left: glazeX - c.x, width: 360,
+                      transform: 'rotate(14deg)', mixBlendMode: 'soft-light',
+                      background: 'linear-gradient(90deg, transparent, rgba(220,255,250,0.9) 45%, rgba(220,255,250,0.9) 55%, transparent)',
+                    }}
+                  />
+                </div>
+              ) : null}
               {hlGrow > 0 && hlFade > 0 ? (
                 <div
                   style={{
@@ -118,28 +132,21 @@ export const ScenePapers: React.FC<ScenePapersProps> = (props) => {
           );
         })}
 
-        {/* page-space glaze sweep at the end */}
-        <div
-          style={{
-            position: 'absolute', top: 40, height: PAGE_H - 80, left: glazeX, width: 420,
-            transform: 'rotate(14deg)',
-            opacity: glazeVis * 0.35,
-            mixBlendMode: 'screen',
-            background: 'linear-gradient(90deg, transparent, rgba(138,243,232,0.35) 45%, rgba(138,243,232,0.35) 55%, transparent)',
-            pointerEvents: 'none',
-          }}
-        />
       </PageCam>
 
       {/* screen-space counter, top-right */}
       <div style={{ position: 'absolute', top: 64, right: 96, textAlign: 'right', pointerEvents: 'none' }}>
-        <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 22, letterSpacing: '0.18em', color: muted, textTransform: 'uppercase' }}>
+        <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 32, letterSpacing: '0.14em', color: muted, textTransform: 'uppercase' }}>
           {title}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6, fontFamily: FONT.display }}>
-          <DigitRoll key={landedCount} value={String(landedCount)} fontSize={counterSize} color={AMBER} />
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6, fontFamily: FONT.display, height: lineH, overflow: 'hidden' }}>
+          <div style={{ transform: `translateY(${-odoPos * lineH}px)` }}>
+            {'01234567890123456789'.split('').map((d, j) => (
+              <div key={j} style={{ fontSize: counterSize, lineHeight: `${lineH}px`, height: lineH, color: AMBER, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{d}</div>
+            ))}
+          </div>
         </div>
-        <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 18, letterSpacing: '0.14em', color: muted, marginTop: 4, textTransform: 'uppercase' }}>
+        <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 32, letterSpacing: '0.14em', color: muted, marginTop: 4, textTransform: 'uppercase' }}>
           {subtitle}
         </div>
       </div>

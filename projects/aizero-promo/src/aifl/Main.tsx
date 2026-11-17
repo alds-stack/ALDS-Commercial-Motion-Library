@@ -1,5 +1,5 @@
 import { useVisualTheme, themePaint, themeAsset } from '../themes/visual-theme';
-import { AbsoluteFill, Audio, Sequence } from 'remotion';
+import { AbsoluteFill, Audio, Sequence, interpolate } from 'remotion';
 import { SceneOpen } from './live/SceneOpen';
 import { SceneFlyIn } from './live/SceneFlyIn';
 import { SceneDetail } from './live/SceneDetail';
@@ -49,61 +49,58 @@ export const parseWords = (text: string): { text: string; accent?: boolean }[] =
 // flash cuts straddle these hard cuts (from = cut − 5, 10f long)
 export const FLASH_CUTS = [AIFL_SHOTS.table.from, AIFL_SHOTS.macro.from, AIFL_SHOTS.chart.from, AIFL_SHOTS.wbr.from];
 
-// keyboard only plays under the Affi Zero write-in (44f); everything else plays out
+// Measured file envelopes (frames from file start to the loudest 33ms window):
+// click 5, impact 16, pop 1, riser 22, sparkle 43 (onset 36), swoosh-quick 8,
+// snap 3, transition-soft 13, whoosh-big 21, whoosh-fast 21. Pins below put the
+// PEAK on the visual action: from = action − peak − 1 (output offset).
+// keyboard plays only under the write-in; the riser is cut (with a fade) at the
+// impact so the hit reads.
 export const sfxDuration = (s: { from: number; src: string }) =>
-  s.src === 'keyboard.mp3' ? 44 : 90;
+  s.src === 'keyboard.mp3' ? 32 : s.src === 'riser-cine.mp3' ? 36 : 90;
+export const sfxFade = (s: { src: string }) => (s.src === 'riser-cine.mp3' ? 8 : 0);
 
 // bottom-strip narration over the live shots (absolute frames; outro stays clean)
 export const CAPTIONS = [
   { from: 90, duration: 40, text: 'Free bundle · ₱999 · ₱1,499' },
   // (the hero-card annotation lives inside SceneOpen as a 3D floating note)
   { from: 318, duration: 44, text: 'Free tools · Workflow · Resources' },
-  { from: 395, duration: 55, text: 'Follow the workflow' },
+  { from: 395, duration: 55, text: 'For TikTok Shop and Shopee affiliate posts' },
   { from: 477, duration: 68, text: 'From product research to posting' },
-  { from: 633, duration: 72, text: 'Angle Zero + Faceless Video Kit' },
-  { from: 789, duration: 78, text: 'English, Tagalog or Taglish dialogue' },
+  { from: 662, duration: 48, text: 'Angle Zero + Faceless Video Kit' },
+  { from: 833, duration: 47, text: 'English, Tagalog or Taglish dialogue' }, // as step 2 lands
 ] as const;
 
 // Sound design pinned to animation beats (absolute frames). Template audio
 // (see public/audio/ATTRIBUTION.md): whooshes on camera moves, impacts on
 // landings, a riser into the finale, sparkle on the reveal.
 export const SFX: { from: number; src: string; volume: number }[] = [
-  // brand open: soft transition as the lockup lands, whoosh into the pricing section
-  { from: 12, src: 'transition-soft.mp3', volume: 0.4 },
-  { from: 78, src: 'whoosh-fast.mp3', volume: 0.45 },
-  // hero card: whoosh up on the pop, sparkle on the beam, snap on the reseat
-  { from: 127, src: 'whoosh-big.mp3', volume: 0.5 },
-  { from: 141, src: 'sparkle.mp3', volume: 0.35 },
-  { from: 204, src: 'transition-snap.mp3', volume: 0.5 },
+  { from: 12, src: 'transition-soft.mp3', volume: 0.4 }, // lockup lands (~25)
+  { from: 62, src: 'whoosh-fast.mp3', volume: 0.45 }, // peak 84: brand → pricing
+  { from: 112, src: 'whoosh-big.mp3', volume: 0.5 }, // peak 134: push-in + card rise
+  { from: 106, src: 'sparkle.mp3', volume: 0.35 }, // onset 142: beam lap 1
+  { from: 208, src: 'transition-snap.mp3', volume: 0.5 }, // peak 211: reseat touchdown
   { from: 220, src: 'swoosh-quick.mp3', volume: 0.4 }, // title card 1
-  // deal shot: soft transition into the pile close-up, a whoosh per departing
-  // card (local 36 / 42 / 48), then the swoosh up to the route tabs
-  { from: 277, src: 'transition-soft.mp3', volume: 0.4 },
-  { from: 308, src: 'whoosh-big.mp3', volume: 0.5 }, // pull-back + first deal
-  { from: 317, src: 'whoosh-fast.mp3', volume: 0.4 },
-  { from: 323, src: 'whoosh-fast.mp3', volume: 0.32 },
-  { from: 388, src: 'whoosh-big.mp3', volume: 0.5 }, // swoosh up to the tabs
-  { from: 435, src: 'whoosh-fast.mp3', volume: 0.36 }, // other routes step back
-  { from: 451, src: 'click-camera.mp3', volume: 0.6 }, // click "See the steps"
-  { from: 455, src: 'swoosh-quick.mp3', volume: 0.35 }, // push-in
-  // workflow tabs embed under one transition sweep
-  { from: 475, src: 'transition-soft.mp3', volume: 0.45 },
+  { from: 277, src: 'transition-soft.mp3', volume: 0.4 }, // pile close-up
+  { from: 298, src: 'whoosh-big.mp3', volume: 0.5 }, // peak 320: pull-back + first deals
+  { from: 304, src: 'whoosh-fast.mp3', volume: 0.34 }, // peak 326: last deal
+  { from: 374, src: 'whoosh-big.mp3', volume: 0.5 }, // peak 396: swoosh up to the tabs
+  { from: 415, src: 'whoosh-fast.mp3', volume: 0.32 }, // peak 437: other routes step back
+  { from: 445, src: 'click-camera.mp3', volume: 0.6 }, // peak 451: click "See the steps"
+  { from: 449, src: 'swoosh-quick.mp3', volume: 0.35 }, // peak 457: push-in
+  { from: 475, src: 'transition-soft.mp3', volume: 0.45 }, // workflow tabs embed
   { from: 565, src: 'swoosh-quick.mp3', volume: 0.4 }, // title card 2
-  // download options stack: soft transition, click as the last one seats
-  { from: 623, src: 'transition-soft.mp3', volume: 0.45 },
-  { from: 684, src: 'click-camera.mp3', volume: 0.45 },
+  { from: 623, src: 'transition-soft.mp3', volume: 0.45 }, // options stack
+  { from: 678, src: 'click-camera.mp3', volume: 0.45 }, // peak 684: last option seats
   { from: 725, src: 'swoosh-quick.mp3', volume: 0.4 }, // title card 3
-  // Affi Zero section writes itself over typing, then a pop per landing step
   { from: 779, src: 'transition-soft.mp3', volume: 0.4 },
-  { from: 781, src: 'keyboard.mp3', volume: 0.34 },
-  { from: 832, src: 'pop.mp3', volume: 0.4 },
-  { from: 840, src: 'pop.mp3', volume: 0.36 },
-  { from: 848, src: 'pop.mp3', volume: 0.32 },
+  { from: 781, src: 'keyboard.mp3', volume: 0.34 }, // under the write-in (781–812)
+  { from: 828, src: 'pop.mp3', volume: 0.4 }, // steps land 829 / 837 / 845
+  { from: 836, src: 'pop.mp3', volume: 0.36 },
+  { from: 844, src: 'pop.mp3', volume: 0.32 },
   { from: 885, src: 'swoosh-quick.mp3', volume: 0.4 }, // title card 4
-  // outro: riser under the assembly, impact as the wordmark stamps, sparkle on the rule
-  { from: 945, src: 'riser-cine.mp3', volume: 0.5 },
-  { from: 980, src: 'impact-cine.mp3', volume: 0.55 },
-  { from: 1005, src: 'sparkle.mp3', volume: 0.3 },
+  { from: 945, src: 'riser-cine.mp3', volume: 0.5 }, // under the assembly, cut at 981
+  { from: 966, src: 'impact-cine.mp3', volume: 0.7 }, // peak 982: wordmark stamps
+  { from: 962, src: 'sparkle.mp3', volume: 0.3 }, // onset 998: rule draws
 ];
 
 export const AiflMain: React.FC = () => {
@@ -120,7 +117,10 @@ export const AiflMain: React.FC = () => {
           from={s.from}
           durationInFrames={sfxDuration(s)}
         >
-          <Audio src={asset(`audio/${s.src}`)} volume={s.volume} />
+          <Audio
+            src={asset(`audio/${s.src}`)}
+            volume={sfxFade(s) ? (f) => interpolate(f, [sfxDuration(s) - sfxFade(s), sfxDuration(s)], [s.volume, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) : s.volume}
+          />
         </Sequence>
       ))}
       <Sequence from={AIFL_SHOTS.morning.from} durationInFrames={AIFL_SHOTS.morning.duration}>
