@@ -14,7 +14,7 @@
 // Motion timing (cues, eases, camera keys) is deliberately NOT exposed.
 import { createElement, type FC } from 'react';
 import {
-  AIFL_SHOTS, AIFL_TOTAL, AiflMain, CAPTIONS, FLASH_CUTS, SFX, TITLE_CARDS, parseWords, sfxDuration,
+  AIFL_SHOTS, AIFL_TOTAL, AiflMain, BGM, CAPTIONS, FLASH_CUTS, SFX, TITLE_CARDS, parseWords, sfxDuration,
 } from './aifl/Main';
 import { SceneOpen, SCENE_OPEN_DEFAULTS } from './aifl/live/SceneOpen';
 import { SceneFlyIn, SCENE_FLYIN_DEFAULTS } from './aifl/live/SceneFlyIn';
@@ -200,6 +200,7 @@ const PAPER_WORKBENCH = {
     src: `audio/${s.src}`,
     volume: s.volume,
   })),
+  bgm: [{ from: 0, duration: AIFL_TOTAL, src: BGM.src, volume: BGM.volume, label: 'Cat Walk · Arulo (Mixkit)' }],
   // z-order of the overlay layers, top → bottom (flash cuts sit above the captions in Main.tsx)
   order: ['transitions', 'captions', 'overlays'] as const,
   // the untouched film, registered in the workbench Studio as `ProjOriginal` for frame-by-frame comparison

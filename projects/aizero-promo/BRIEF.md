@@ -1,6 +1,6 @@
 # AIZERO promo — production brief
 
-Film: `out/aizero-promo.mp4` (render locally; see "Render" below). 1920×1080, 30 fps, 1085 frames (36.2 s), SFX only.
+Film: `out/aizero-promo.mp4` (render locally; see "Deliverables and mastering"). 1920×1080, 30 fps, 1085 frames (36.2 s), music + SFX.
 
 ## Mode
 
@@ -76,13 +76,47 @@ action (`from = action − peak − 1`; envelopes listed in the code). Template
 vocabulary: whoosh on camera moves and deals, click on the "See the steps" click
 and on the last option seating, keyboard under the write-in, pop per landing step,
 riser → impact → sparkle on the outro (riser cut with a fade at the impact).
-Mix: −20.8 LUFS integrated, −3.5 dBFS true peak.
+Effects that the music would bury (step pops, last-option click, rule sparkle) were
+raised; the impact, pops and riser were trimmed so the raw mix doesn't clip.
 
 **Source status:** Freesound returned HTTP 403 to the cloud environment this was
 made in, so the cut uses the template's historical audio (`public/audio/`). Per
 `public/audio/ATTRIBUTION.md`, 6 files have Mixkit records and 5 (`keyboard`,
 `riser-cine`, `sparkle`, `whoosh-big`, `pop`) are unverified. Re-source from
 Freesound (`references/sfx-sourcing.md`) before publishing.
+
+## Music
+
+"Cat Walk" by Arulo (Mixkit Stock Music Free License), house, 130.0 BPM. Chosen from
+the repo's licensed options (`assets/audio/bgm/`) by measured fit: the excerpt starting
+at 6.33 s puts the track's kick entry (a bar downbeat) on the cut into the deal shot
+(frame 275); 7 of 9 cuts land within 1.5 f of a beat, the outro starts on a downbeat and
+the wordmark impact is 0.8 f off a beat, with a near-silent break in the music just
+before it. Its full lift arrives as the last download option seats (~690).
+
+The excerpt is pre-cut to `public/audio/bgm/cat-walk-aizero.wav` (fades and a −6 dB duck
+under the outro impact baked in; command in that folder's ATTRIBUTION.md), so the film
+and the workbench play identical audio. Level: `BGM.volume` in `src/aifl/Main.tsx`.
+The timeline was not re-cut to the music (the toolkit's rule for music chosen after the
+picture is locked).
+
+## Deliverables and mastering
+
+| File | Audio |
+|---|---|
+| `out/aizero-promo.mp4` | music + effects, mastered to −14 LUFS / −1.1 dBTP (social platforms) |
+| `out/aizero-promo-nobgm.mp4` | effects only, unmastered (−21.2 LUFS, −4.5 dBTP): headroom for your own music |
+
+```bash
+npx remotion render src/index.ts AiflPromo out/aizero-promo-mix.mp4
+node scripts/master.cjs out/aizero-promo-mix.mp4 out/aizero-promo.mp4
+npx remotion render src/index.ts AiflPromo out/aizero-promo-nobgm.mp4 --props=props-nobgm.json
+```
+
+`master.cjs` = gain to −14 LUFS, then a look-ahead brickwall limiter (ceiling −1.7 dBFS
+sample peak), two passes; video is stream-copied. On this mix the limiter acts on 38 of
+1085 frames, mostly under 2 dB (max ~4 dB on the impact, riser tail and two pops).
+Workbench exports are unmastered: run `master.cjs` on them too.
 
 ## Data
 

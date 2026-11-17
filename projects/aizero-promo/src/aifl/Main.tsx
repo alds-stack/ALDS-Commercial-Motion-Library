@@ -70,6 +70,17 @@ export const CAPTIONS = [
   { from: 833, duration: 47, text: 'English, Tagalog or Taglish dialogue' }, // as step 2 lands
 ] as const;
 
+// ---- music bed -------------------------------------------------------------
+// "Cat Walk" by Arulo (Mixkit Stock Music Free License), 130.0 BPM, beat grid
+// t0 = 0.7245 s, T = 0.46158 s (least-squares fit, residual 16.7 ms). The excerpt
+// is pre-cut to public/audio/bgm/cat-walk-aizero.wav so the film and the
+// workbench play identical audio: source start 6.3284 s puts the kick entry
+// (beat 32, 15.495 s) on the cut into the deal shot (frame 275), plus the
+// measured 1.28f output offset (cut at 6.3711 s). Result: cuts 220/275/565/
+// 620/775/885/940 within 1.5f of a beat, outro start on a bar downbeat, the
+// wordmark impact (982) 0.8f from beat 83. 0.3 s fade-in, 1.6 s fade-out baked in.
+export const BGM = { src: 'audio/bgm/cat-walk-aizero.wav', volume: 0.45 };
+
 // Sound design pinned to animation beats (absolute frames). Template audio
 // (see public/audio/ATTRIBUTION.md): whooshes on camera moves, impacts on
 // landings, a riser into the finale, sparkle on the reveal.
@@ -90,20 +101,22 @@ export const SFX: { from: number; src: string; volume: number }[] = [
   { from: 475, src: 'transition-soft.mp3', volume: 0.45 }, // workflow tabs embed
   { from: 565, src: 'swoosh-quick.mp3', volume: 0.4 }, // title card 2
   { from: 623, src: 'transition-soft.mp3', volume: 0.45 }, // options stack
-  { from: 678, src: 'click-camera.mp3', volume: 0.45 }, // peak 684: last option seats
+  { from: 678, src: 'click-camera.mp3', volume: 0.8 }, // peak 684: last option seats
   { from: 725, src: 'swoosh-quick.mp3', volume: 0.4 }, // title card 3
   { from: 779, src: 'transition-soft.mp3', volume: 0.4 },
   { from: 781, src: 'keyboard.mp3', volume: 0.34 }, // under the write-in (781–812)
-  { from: 828, src: 'pop.mp3', volume: 0.4 }, // steps land 829 / 837 / 845
-  { from: 836, src: 'pop.mp3', volume: 0.36 },
-  { from: 844, src: 'pop.mp3', volume: 0.32 },
+  { from: 828, src: 'pop.mp3', volume: 0.68 }, // steps land 829 / 837 / 845 (over the full groove)
+  { from: 836, src: 'pop.mp3', volume: 0.63 },
+  { from: 844, src: 'pop.mp3', volume: 0.58 },
   { from: 885, src: 'swoosh-quick.mp3', volume: 0.4 }, // title card 4
-  { from: 945, src: 'riser-cine.mp3', volume: 0.5 }, // under the assembly, cut at 981
-  { from: 966, src: 'impact-cine.mp3', volume: 0.7 }, // peak 982: wordmark stamps
-  { from: 962, src: 'sparkle.mp3', volume: 0.3 }, // onset 998: rule draws
+  { from: 945, src: 'riser-cine.mp3', volume: 0.42 }, // under the assembly, cut at 981
+  { from: 966, src: 'impact-cine.mp3', volume: 0.62 }, // peak 982: wordmark stamps
+  { from: 962, src: 'sparkle.mp3', volume: 0.8 }, // onset 998: rule draws
 ];
 
-export const AiflMain: React.FC = () => {
+/** `bgm` (inputProp, default true): false renders the effects-only version from
+ * the same timeline (`--props=props-nobgm.json`). */
+export const AiflMain: React.FC<{ bgm?: boolean }> = ({ bgm = true }) => {
   const theme = useVisualTheme();
   const paint = (css: string) => themePaint(theme, css);
   const asset = (src: string) => themeAsset(theme, src);
@@ -111,6 +124,11 @@ export const AiflMain: React.FC = () => {
   return (
     <AbsoluteFill style={{ backgroundColor: paint('#050505') }}>
       {/* beat-pinned promo sound effects (no music bed — SFX only) */}
+      {bgm ? (
+        <Sequence from={0} durationInFrames={AIFL_TOTAL}>
+          <Audio src={asset(BGM.src)} volume={BGM.volume} />
+        </Sequence>
+      ) : null}
       {SFX.map((s, i) => (
         <Sequence
           key={`sfx-${i}`}
