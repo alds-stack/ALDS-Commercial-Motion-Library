@@ -1,0 +1,96 @@
+# AIZERO promo — production brief
+
+Film: `out/aizero-promo.mp4` (render locally; see "Render" below). 1920×1080, 30 fps, 1085 frames (36.2 s), SFX only.
+
+## Mode
+
+Template route: **Ink Press** (`template/TEMPLATE.md`), requested by the user as
+"make a promo for aizero.pages.dev using the Ink Press template". The template's
+shot structure, motion grammar, easing curves, durations and hold budgets are kept;
+screenshots, layout coordinates, copy, fonts and colours are replaced with AIZERO's.
+
+## Product brief (from aizero.pages.dev, the user's own site)
+
+- **AIZERO**: "Tools for planning and creating product videos." Audience: Philippine
+  TikTok Shop / Shopee affiliate creators. Site copy mixes English and Tagalog (Taglish).
+- **Affi Zero** (₱999 one-time; ₱1,499 with a 60-minute coaching session): a paid
+  workflow "built around your chosen creator": a reusable creator profile, product
+  plans and starting images, Google Flow prompts and clip review. Dialogue in English, Tagalog or Taglish.
+- **Complete Free Tools Bundle** (free): Angle Zero (plan an angle in Claude: three
+  directions) + Faceless Video Kit (starting images and prompts for Google Flow).
+- **AIZERO workflow**: five steps — Product, Plan, Generate, Verify, Post.
+
+Must-show: Affi Zero offer and price; the free bundle; the five-step workflow; the
+three Affi Zero steps (creator profile → scenes → frames and prompts); brand name and URL.
+
+## Brand tokens (read from the site's CSS / computed styles)
+
+| Token | Value |
+|---|---|
+| Dark background | `#050505`, 64px grid `rgba(97,153,135,0.14)` |
+| Light background | `#f7f7f5`, 64px grid `rgba(57,103,82,0.1)` |
+| Text on dark / muted | `#f7f7f5` / `#b2bdb8` |
+| Ink on light / muted | `#111614` / `#505b55` |
+| Accent (dark) / accent (light) | `#20d6c7` / `#08796d` |
+| Display font | Bebas Neue (uppercase headings; line 1 base colour, line 2 accent) |
+| Body font | Inter |
+| Wordmark / card titles | Montserrat 800 / 600–700 |
+
+Fonts are the site's own woff2 files (SIL OFL), in `public/fonts/`.
+
+## Template → AIZERO replacement record
+
+| # | Frames | Template shot (card) | AIZERO content |
+|---|---|---|---|
+| 1 | 0–220 | brand-ink-open + spotlight-hero-card | AIZERO wordmark + kicker "PRODUCT VIDEO TOOLS" → pricing section → Affi Zero ₱999 card lifts, beam laps, note "BUILT AROUND / YOUR CREATOR." (from card copy "built around your chosen creator") |
+| 2 | 220–275 | paper-title-card | "PLAN YOUR NEXT / PRODUCT VIDEO." (site H1) |
+| 3 | 275–465 | deck-deal-flyin + type-and-filter | Pile of the three "Start here" cards → deal into their slots → rest → "Workflow" route tab in its real :hover colour → the two other cards dim → the workflow card's pill in its real :hover state → click on "See the steps" → push-in. The site has no search box, so the typing beat is replaced by the tab hover. |
+| 4 | 465–565 | row-embed | Workflow section: the five step tabs (Product → Post) fly in and embed (this is the section "See the steps" links to) |
+| 5 | 565–620 | paper-title-card + DigitRoll | "PLAN AN ANGLE, THEN / PREPARE A FACELESS VIDEO." + "2 FREE TOOLS IN ONE DOWNLOAD" |
+| 6 | 620–725 | list-stack-press | Final CTA panel: the three download options stack into "Choose your download"; counter "FREE BUNDLE / n / DOWNLOAD OPTIONS" |
+| 7 | 725–775 | paper-title-card | "IKAW ANG PIPILI NG / SCENES AT LANGUAGE." (site hero line) |
+| 8 | 775–885 | document-typewriter-reveal | Affi Zero section: heading and two paragraphs write in behind a caret; the three numbered steps drop into the right column; kicker "AFFI ZERO · ₱999" |
+| 9 | 885–940 | paper-title-card | "START WITH / THE FREE BUNDLE." (footer copy) |
+| 10 | 940–1085 | outro-group-photo-launch | Blurred site hero; real elements (nav dock, Affi Zero card, start card, workflow panel, Free card, bundle option, step tab, two CTA buttons) fly in → AIZERO wordmark → teal rule → "AIZERO.PAGES.DEV" |
+
+Flash cuts at 275, 465, 620, 775 (from = cut − 5, 10 f).
+
+## Captions (absolute frames)
+
+| From | Dur | Text |
+|---|---|---|
+| 90 | 40 | FREE BUNDLE · ₱999 · ₱1,499 |
+| 318 | 44 | FREE TOOLS · WORKFLOW · RESOURCES |
+| 395 | 55 | FOLLOW THE WORKFLOW |
+| 477 | 68 | FROM PRODUCT RESEARCH TO POSTING |
+| 633 | 72 | ANGLE ZERO + FACELESS VIDEO KIT |
+| 789 | 78 | ENGLISH, TAGALOG OR TAGLISH DIALOGUE |
+
+## SFX plan
+
+Pinned per action in `src/aifl/Main.tsx` (`SFX`). Template vocabulary: whoosh on
+camera moves and deals, click on the "See the steps" click and on the last option
+seating, keyboard under the write-in, pop per landing step, riser → impact →
+sparkle on the outro.
+
+**Source status:** Freesound returned HTTP 403 to the cloud environment this was
+made in, so the cut uses the template's historical audio (`public/audio/`). Per
+`public/audio/ATTRIBUTION.md`, 6 files have Mixkit records and 5 (`keyboard`,
+`riser-cine`, `sparkle`, `whoosh-big`, `pop`) are unverified. Re-source from
+Freesound (`references/sfx-sourcing.md`) before publishing.
+
+## Data
+
+All screen content is the public marketing site of the user's own product. No
+customer data, form input, or personal contact details appear (the footer email is
+not captured). Prices and copy are as published on 2026-11-17.
+
+## Render
+
+```bash
+cd projects/aizero-promo
+npm install            # or symlink ../../template/node_modules
+npx remotion render src/index.ts AiflPromo out/aizero-promo.mp4
+```
+
+Re-capture the site (needs Playwright): `node scripts/capture-aizero.cjs`.
