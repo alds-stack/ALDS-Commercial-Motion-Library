@@ -65,7 +65,7 @@ export const CUES: Cue[] = [
   // 2 → 3 pull-back, then the dive
   on(S.affiSteps.from, 'whoosh', 0.5, 41, 'pull-back to the high view'),
   on(DIVE_LAND_AT, 'dive', 0.75, 110, 'the dive, landing on beat 20', { fadeOut: 30 }),
-  on(WINDOW_AT - 11, 'hit', 0.25, 26, 'step 2 lifts'),
+  on(WINDOW_AT - 7, 'hit', 0.25, 26, 'step 2 lifts'),
   // 3 → 4 portal
   on(WINDOW_AT + 23, 'tunnel', 0.55, 78, 'the row grows into the window', { fadeOut: 22 }),
   on(LANGUAGE_BEATS[0], 'hit', 0.5, 30, 'ENGLISH.'),

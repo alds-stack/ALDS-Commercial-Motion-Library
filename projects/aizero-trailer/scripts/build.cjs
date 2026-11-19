@@ -1,7 +1,8 @@
 // Build the 9:16 film: picture, soundtracks, master, mux.
 // Usage: node scripts/build.cjs [picture] [audio] [master]   (no argument = all three)
 //
-//   picture  renders the frames once, without sound      -> out/work/picture-9x16.mp4
+//   picture  renders the frames once, without sound, as limited-range BT.709 (what
+//            phones and social apps expect)                -> out/work/picture-9x16.mp4
 //   audio    renders the two soundtracks as WAV           -> out/work/audio-music.wav, audio-nomusic.wav
 //   master   one gain for both soundtracks so the version with music sits at -14 LUFS,
 //            a true-peak limiter at -1 dBTP, then joins each to the picture
@@ -45,7 +46,7 @@ const loudness = (file, filter = '') => {
 };
 
 if (steps.includes('picture')) {
-  render('TrailerPictureVertical', path.join(work, 'picture-9x16.mp4'), ['--codec=h264', '--crf=16', '--pixel-format=yuv420p', '--muted']);
+  render('TrailerPictureVertical', path.join(work, 'picture-9x16.mp4'), ['--codec=h264', '--crf=16', '--pixel-format=yuv420p', '--color-space=bt709', '--muted']);
 }
 
 if (steps.includes('audio')) {

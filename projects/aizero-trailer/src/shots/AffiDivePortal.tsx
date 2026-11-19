@@ -209,12 +209,12 @@ const ROW = {
 };
 const PAGE = { x: toScreenX(0), y: toScreenY(0), w: PLATE.w * LAND, h: PLATE.h * LAND };
 
-const HOVER_F = 11;
-const HOVER = AFFI_DIVE_DURATION - HOVER_F; // 169: the row lifts. The page has then been still for 104 frames (69 characters)
+const HOVER_F = 7; // the demo lifts over 12f; shorter here so the page is still for 105 frames (69 characters need 104)
+const HOVER = AFFI_DIVE_DURATION - HOVER_F; // 173: the row lifts
 const WINDOW = AFFI_DIVE_DURATION; // 180: the window starts to grow, on beat 29
 const WINDOW_F = 40;
 const SPREAD: [number, number] = [WINDOW + 16, WINDOW + WINDOW_F + 8];
-const BEATS = LANGUAGE_BEATS.map((f) => f - FROM); // the three languages land on beats 34, 35 and 36
+const BEATS = LANGUAGE_BEATS.map((f) => f - FROM); // the three languages land on beats 32, 33 and 34
 
 const FAR_K = 1.08;
 const NEAR_K = 1.3;

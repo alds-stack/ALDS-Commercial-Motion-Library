@@ -35,7 +35,7 @@ export const TOTAL = beatF(124); // 1833 frames, 61.1 s
 // moments inside shots that other files need
 export const DIVE_LAND_AT = beatF(20); // 273: the dive ends, on the strongest early hit
 export const WINDOW_AT = beatF(29); // 408: step 2's row starts growing into the language card
-export const LANGUAGE_BEATS = [beatF(34), beatF(35), beatF(36)] as const; // ENGLISH. TAGALOG. TAGLISH.
+export const LANGUAGE_BEATS = [beatF(32), beatF(33), beatF(34)] as const; // ENGLISH. TAGALOG. TAGLISH., from the bar's downbeat
 export const SWEEP_AT = beatF(40); // 573: the sweeping shape hides this cut
 export const CARD_STEPS = [beatF(53), beatF(55)] as const; // the angle cards step one place
 export const CRASH_AT = beatF(58); // 843: the crash zoom lands
