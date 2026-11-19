@@ -20,7 +20,7 @@ const MUSIC_SECONDS = 63;
 const MUSIC_ENTER = 1.0833;
 const MUSIC_ENTER_FADE = 0.006;
 
-const IDS = [2299, 563, 772, 1492, 1143, 1486, 546, 1430, 2998, 1119, 2534, 1465, 1490, 168, 1489, 2608, 2637, 1464, 1471, 1448];
+const IDS = [2299, 563, 772, 1492, 1143, 1486, 546, 1430, 2998, 1119, 1387, 1465, 1490, 168, 1489, 2608, 2637, 1464, 1471, 1448];
 const OUT = path.resolve(__dirname, '../public/audio/sfx');
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 

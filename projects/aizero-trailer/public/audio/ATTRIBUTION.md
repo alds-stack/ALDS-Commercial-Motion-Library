@@ -57,7 +57,7 @@ lands on the picture (`src/audio.tsx`).
 | `mixkit-1489.mp3` | Air woosh | 2.32 s | 0.72 s | The doors; the rail flowing |
 | `mixkit-1471.mp3` | Cinematic wind swoosh | 1.45 s | 0.44 s | The rail moving on to POST |
 | `mixkit-2608.mp3` | Air zoom vacuum | 1.27 s | 0.45 s | The spin zoom |
-| `mixkit-2534.mp3` | Keyboard key presses | 1.61 s | 0.23 s | STARTING IMAGES typing on |
+| `mixkit-1387.mp3` | Fast keyboard typing | 25.3 s | played from 8.87 s | STARTING IMAGES typing on (six even key presses in 0.6 s) |
 | `mixkit-1430.mp3` | Camera shutter hard click | 0.63 s | 0.14 s | The freeze |
 | `mixkit-2998.mp3` | Pen marker line | 1.24 s | 0.04 s | The marker loop |
 | `mixkit-1119.mp3` | Modern click box check | 0.33 s | 0.15 s | The three ticks |
@@ -68,3 +68,27 @@ download address is `https://assets.mixkit.co/active_storage/sfx/<id>/<id>-previ
 
 freesound.org, the library's usual effects source, answered every request from this
 cloud environment with HTTP 403 on 2026-11-19, so it was not used.
+
+## Timing and loudness, measured on the delivered files (2026-11-19)
+
+Pipeline: Remotion 4.0.484 renders the two soundtracks as 48 kHz WAV (`--codec=wav`);
+`scripts/build.cjs` masters them with ffmpeg 6.1.1 (gain, a limiter run at 192 kHz, back to
+48 kHz) and encodes AAC 320 kb/s into the MP4 next to the picture (video stream copied).
+
+How it was measured: each source file was cross-correlated with the encoded films around
+the frame the cue table (`src/audio.tsx`) gives it; the music bed against the version with
+music, the effects against the effects-only version. Where several sounds overlap, the
+check was repeated with a longer stretch of the file, or above 2.5 kHz.
+
+| What | Result |
+|---|---|
+| Music bed position | +1.0 ms (0.03 frames) late, the same at 12 s, 22 s and 40 s |
+| 38 effect cues | each within +0.02 to +0.04 frames of its planned start (1 ms, the encoder) |
+| The track's hits against the planned beat frames | median +0.03 frames |
+| Cuts and key moves against the beat grid fitted on the bed | between −0.15 and +0.89 frames |
+| Version with music | −14.1 LUFS integrated, true peak −1.1 dBTP |
+| Effects-only version (same gain) | −15.4 LUFS, true peak −1.1 dBTP |
+
+No offset correction is applied anywhere (`DELAY = 0` in `src/audio.tsx`): none was
+needed. The raw mix is kept 1.5 dB below full scale before mastering, so no sum of hits
+clips.

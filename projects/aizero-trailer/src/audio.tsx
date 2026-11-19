@@ -18,7 +18,7 @@ export const SFX = {
   drum: { file: 546, anchor: 1 }, // trailer drum hit
   shutter: { file: 1430, anchor: 4 }, // camera shutter, hard click
   tick: { file: 1119, anchor: 4 }, // check-box click
-  keys: { file: 2534, anchor: 0 }, // three key presses
+  keys: { file: 1387, anchor: 0 }, // fast keyboard typing (played from a dense run, see the cue)
   marker: { file: 2998, anchor: 0 }, // marker line
   swish: { file: 1464, anchor: 1 }, // quick swoosh accent
   zoom: { file: 772, anchor: 15 }, // quick zoom impact
@@ -86,7 +86,8 @@ export const CUES: Cue[] = [
   on(S.kitTitle.from - 2, 'whip', 0.7, 28, 'whip pan, cut short as it brakes'),
   // 8 four panels
   on(S.panels.from, 'hit', 0.6, 30, 'hard cut into the four panels'),
-  { at: S.panels.from + 2 - DELAY, sfx: 'keys', volume: 0.5, dur: 19, fadeOut: 3, note: 'STARTING IMAGES types on' },
+  // the file is played from 8.87 s, where six even key presses fall in 0.6 s; the first lands with the first letter
+  { at: S.panels.from + 2 - DELAY, sfx: 'keys', volume: 0.7, dur: 16, fadeOut: 3, skip: 266, note: 'STARTING IMAGES types on' },
   // the music is quiet under this shot, so each heavy move in the panels gets a light hit
   // (src/shots/Panels.tsx, stagger table: the drops are in place 3 frames after they start)
   on(S.panels.from + 15, 'hit', 0.32, 24, 'SHORT drops in'),
@@ -117,7 +118,10 @@ export const CUES: Cue[] = [
 // (scripts/fetch-audio.cjs), so the film opens on effects alone. Here the music is
 // only held about 4 dB lower while the frame is frozen, and faded over the last
 // 45 frames.
-const MUSIC_LEVEL = 0.8;
+// Headroom: every level in the raw mix is scaled by MIX, so that no sum of hits and
+// music can reach full scale before mastering (scripts/build.cjs brings the loudness up).
+const MIX = 0.84; // about -1.5 dB
+const MUSIC_LEVEL = 0.8 * MIX;
 const DUCK = 0.63; // about -4 dB
 export const musicVolume = (frame: number) =>
   MUSIC_LEVEL *
@@ -125,6 +129,7 @@ export const musicVolume = (frame: number) =>
   interpolate(frame, [TOTAL - 45, TOTAL - 1], [1, 0], clamp);
 
 const cueVolume = (c: Cue) => (f: number) =>
+  MIX *
   c.volume *
   (c.fadeIn ? interpolate(f, [0, c.fadeIn], [0, 1], clamp) : 1) *
   (c.fadeOut ? interpolate(f, [c.dur - c.fadeOut, c.dur], [1, 0], clamp) : 1);

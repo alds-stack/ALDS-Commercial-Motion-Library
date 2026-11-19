@@ -5,7 +5,8 @@
 //            phones and social apps expect)                -> out/work/picture-9x16.mp4
 //   audio    renders the two soundtracks as WAV           -> out/work/audio-music.wav, audio-nomusic.wav
 //   master   one gain for both soundtracks so the version with music sits at -14 LUFS,
-//            a true-peak limiter at -1 dBTP, then joins each to the picture
+//            a 4x-oversampled limiter so the encoded file stays at or below -1 dBTP,
+//            then joins each to the picture
 //                                                         -> out/aizero-trailer-9x16.mp4
 //                                                            out/aizero-trailer-9x16-nomusic.mp4
 //
@@ -60,23 +61,46 @@ if (steps.includes('master')) {
   const nomusic = path.join(work, 'audio-nomusic.wav');
   for (const f of [picture, music, nomusic]) if (!fs.existsSync(f)) throw new Error('missing ' + path.relative(root, f) + ' (run the earlier steps first)');
 
+  // Gain, then a limiter run at four times the sample rate so that it catches the peaks
+  // between samples too (true peak), then back to 48 kHz. The AAC encoder adds a little
+  // overshoot of its own, so loudness and true peak are measured on an encoded file and
+  // the gain and the ceiling are corrected until both are in range.
+  const chain = (gain, ceiling) =>
+    `volume=${gain.toFixed(2)}dB,aresample=192000:resampler=soxr,` +
+    `alimiter=limit=${Math.pow(10, ceiling / 20).toFixed(4)}:level=false:attack=1:release=50,` +
+    'aresample=48000:resampler=soxr';
+  const encode = (audio, filter, file) =>
+    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', audio, '-af', filter, '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', file]);
+
   const before = loudness(music);
-  // the limiter takes a little loudness off, so aim, measure, and correct once
-  const limit = Math.pow(10, CEILING_DB / 20).toFixed(4);
-  const chain = (gain) => `volume=${gain.toFixed(2)}dB,alimiter=limit=${limit}:level=false:attack=5:release=60`;
+  const probe = path.join(work, 'master-probe.m4a');
   let gain = TARGET_LUFS - before.I;
-  let after = loudness(music, chain(gain));
-  gain += TARGET_LUFS - after.I;
-  after = loudness(music, chain(gain));
-  console.log(`music version: ${before.I.toFixed(1)} LUFS, peak ${before.peak.toFixed(1)} dBFS  ->  gain ${gain.toFixed(2)} dB  ->  ${after.I.toFixed(1)} LUFS, true peak ${after.peak.toFixed(1)} dBTP`);
+  let ceiling = CEILING_DB - 0.3;
+  let after = null;
+  for (let pass = 1; pass <= 6; pass++) {
+    encode(music, chain(gain, ceiling), probe);
+    after = loudness(probe);
+    console.log(`pass ${pass}: gain ${gain.toFixed(2)} dB, ceiling ${ceiling.toFixed(2)} dBFS  ->  ${after.I.toFixed(2)} LUFS, true peak ${after.peak.toFixed(2)} dBTP`);
+    const loudOk = Math.abs(after.I - TARGET_LUFS) <= 0.2;
+    const peakOk = after.peak <= CEILING_DB - 0.05;
+    if (loudOk && peakOk) break;
+    if (!peakOk) ceiling -= after.peak - (CEILING_DB - 0.2);
+    if (!loudOk) gain += TARGET_LUFS - after.I;
+  }
+  fs.rmSync(probe, { force: true });
+  console.log(`music version: ${before.I.toFixed(1)} LUFS, true peak ${before.peak.toFixed(1)} dBTP before mastering`);
 
   const join = (audio, name) => {
     const file = path.join(out, name);
-    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', picture, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', chain(gain), '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', '-shortest', file]);
+    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', picture, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', chain(gain, ceiling), '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', '-shortest', file]);
     const l = loudness(file);
     console.log(`${name}: ${l.I.toFixed(1)} LUFS, true peak ${l.peak.toFixed(1)} dBTP`);
+    return l;
   };
-  join(music, 'aizero-trailer-9x16.mp4');
-  join(nomusic, 'aizero-trailer-9x16-nomusic.mp4');
-  fs.writeFileSync(path.join(work, 'master.json'), JSON.stringify({ date: new Date().toISOString().slice(0, 10), targetLufs: TARGET_LUFS, ceilingDb: CEILING_DB, gainDb: +gain.toFixed(2), before, after }, null, 1) + '\n');
+  const final = join(music, 'aizero-trailer-9x16.mp4');
+  const finalNoMusic = join(nomusic, 'aizero-trailer-9x16-nomusic.mp4');
+  fs.writeFileSync(
+    path.join(work, 'master.json'),
+    JSON.stringify({ date: new Date().toISOString().slice(0, 10), targetLufs: TARGET_LUFS, ceilingDbtp: CEILING_DB, gainDb: +gain.toFixed(2), limiterCeilingDbfs: +ceiling.toFixed(2), before, music: final, effectsOnly: finalNoMusic }, null, 1) + '\n',
+  );
 }
