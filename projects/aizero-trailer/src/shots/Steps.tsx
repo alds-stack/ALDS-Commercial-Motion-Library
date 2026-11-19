@@ -72,7 +72,7 @@ const EDGE_FADE: [number, number] = [6, 30]; // the rail fades out over x 30 →
 // the picked-up tab
 const PICK_SCALE = 0.04;
 const PICK_RISE = 8;
-const DIM = 0.55; // how much light the other tabs lose
+const DIM = 0.82; // how much light the other tabs lose: enough that their names read as texture, not text
 const BLUR_FROM = 8; // px a frame; slower than this the rail is drawn sharp
 
 // the step panel
@@ -87,7 +87,7 @@ const PANEL_RADIUS = 7; // the site's 3 css px
 const VERIFY_CROP = { h: 258, fade: 26 }; // down to the end of the sentence's third line
 const POST_CROP = { h: 115, fade: 44 }; // the small line and the headline, stopping above the rule
 // "Step 04 of 05 · Verify" is 13 css px, under 32 px on screen, so it is dimmed to texture
-const SMALL_LINE = { x: 18, y: 24, w: 200, h: 26, dim: 0.5 }; // css px inside the panel
+const SMALL_LINE = { x: 18, y: 24, w: 200, h: 26, dim: 0.8 }; // css px inside the panel
 
 // the marker: one loop round "product, claims and audio", then a tick over each word
 const WORDS = layout.v.verifyWords; // word boxes, css px from the panel's top-left
@@ -256,13 +256,15 @@ export const Steps: React.FC = () => {
   const selected = selectedAt(frame);
   // picked up over 10 frames at the freeze, put back as the rail moves on
   const focus = ramp(frame, FREEZE, PICK_FRAMES, EASE.snappy) * (1 - ramp(frame, THAW, DROP_FRAMES, EASE.swift));
+  // once 05 POST is the selected tab, the others dim the same way, so only its name and headline are read
+  const postFocus = ramp(frame, POST_ON, PICK_FRAMES, EASE.swift);
 
   const tabs = NAMES.map((name, i) => {
     const left = x0 + i * TAB_PITCH;
     if (left > W || left + TAB_W < 0) return null;
     const on = Math.max(0, 1 - Math.abs(i - selected));
     const picked = i === TARGET ? focus : 0;
-    const dim = i === TARGET ? 0 : focus;
+    const dim = Math.max(i === TARGET ? 0 : focus, i === NAMES.length - 1 ? 0 : postFocus);
     const s = 1 + PICK_SCALE * picked;
     const w = TAB_W * s;
     const h = TAB_H * s;

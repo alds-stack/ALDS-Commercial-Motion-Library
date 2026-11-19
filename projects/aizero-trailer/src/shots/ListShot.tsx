@@ -32,7 +32,9 @@ export const LIST_DURATION = SHOTS.list.duration;
 
 // ---- text (BRIEF.md section 6, shot 6) ----
 const HEADING = ['EACH DIRECTION', 'INCLUDES']; // the FAQ: "What does each direction include?"
-const ROWS = ['A premise', 'A hook', 'A buyer concern', 'A video structure', 'Supporting evidence', '+ A comparison'];
+// The FAQ's five. Its "You also get a comparison" is extra, not part of each direction, and is
+// left out rather than set under this heading.
+const ROWS = ['A premise', 'A hook', 'A buyer concern', 'A video structure', 'Supporting evidence'];
 const LIT_ROW = ROWS.length - 1;
 
 // ---- timing, in frames of this shot (it starts 12 frames before beat 58) ----
@@ -49,7 +51,7 @@ const HEAD_EACH = 14; // both lines are in by 58
 const SHEEN_AT = STEP + 62; // 78: one sweep of light over the lit row as it lands, gone by 95
 const SHEEN_FRAMES = 17;
 const DRIFT_SPEED = 0.6; // px a frame, upward
-const DRIFT_BRAKE = STEP + (ROWS.length - 1) * ROW_STAGGER; // 66: the last row starts and the drift begins to slow
+const DRIFT_BRAKE = STEP + (ROWS.length - 1) * ROW_STAGGER; // 56: the last row starts and the drift begins to slow
 const STILL = STEP + 80; // 96: from here to the end nothing moves
 
 // ---- the crash zoom ----
@@ -71,12 +73,9 @@ const THUMB_CENTRE = { x: THUMB.x + THUMB.w / 2, y: THUMB.y + (ANGLE_CARD.h * TH
 // the card's lines that fall under 32 px in the thumbnail, as fractions of its height: [top, bottom]
 // (label, title and line: the thumbnail is a picture of the card, not something to read)
 const THUMB_SMALL_PRINT: [number, number][] = [[0.757, 0.945]];
-const THUMB_DIM = 0.6;
+const THUMB_DIM = 0.85; // the thumbnail's small text goes to texture
 const HEAD = { x: 424, y: 454, size: 112, leading: 0.9 }; // the second line's baseline sits on the thumbnail's bottom edge
-const LIST = { x: 80, y: 684, w: 920, rowH: 92, gap: 14, radius: 24, pad: 36, font: 56 }; // six rows, ending at y 1332
-// The site lists the comparison apart from what each direction includes ("You also get a
-// comparison"), so its row is set apart from the five.
-const APART = 26;
+const LIST = { x: 80, y: 720, w: 920, rowH: 92, gap: 14, radius: 24, pad: 36, font: 56 }; // five rows, ending at y 1262
 const ROW_FROM = { scale: 0.82, rise: 44, blur: 8 }; // where a row starts from
 
 const softBack = bezier(0.3, 1.18, 0.5, 1); // the card's soft back: about 1% past the mark, then home
@@ -207,7 +206,7 @@ export const ListShot: React.FC = () => {
                 style={{
                   position: 'absolute',
                   left: 0,
-                  top: i * (LIST.rowH + LIST.gap) + (lit ? APART : 0),
+                  top: i * (LIST.rowH + LIST.gap),
                   width: LIST.w,
                   height: LIST.rowH,
                   borderRadius: LIST.radius,

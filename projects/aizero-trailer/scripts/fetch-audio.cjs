@@ -54,6 +54,22 @@ const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
   const bed = path.join(musicDir, 'bed.wav');
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(MUSIC_FILM_ZERO + MUSIC_LEAD), '-t', String(MUSIC_SECONDS), '-i', track, '-af', `afade=t=in:st=${MUSIC_ENTER}:d=${MUSIC_ENTER_FADE}`, '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', bed]);
   console.log('cut', path.basename(bed), `from ${(MUSIC_FILM_ZERO + MUSIC_LEAD).toFixed(3)} s`);
+
+  // Pitched copies of two effects, so repeated sounds are not identical. asetrate plays the
+  // file faster or slower, like tape: pitch and length change together (Remotion's own
+  // playbackRate keeps the pitch). Derived from Mixkit files, so not committed either.
+  const VARIANTS = { 1119: [1.07, 1.14], 2299: [0.86, 0.94, 1.04, 1.1] };
+  const varDir = path.join(OUT, 'var');
+  fs.mkdirSync(varDir, { recursive: true });
+  for (const [id, factors] of Object.entries(VARIANTS)) {
+    const src = path.join(OUT, `mixkit-${id}.mp3`);
+    const rate = Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'default=nw=1:nk=1', src]).toString().trim());
+    for (const f of factors) {
+      const out = path.join(varDir, `mixkit-${id}-p${Math.round(f * 100)}.wav`);
+      execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-af', `asetrate=${Math.round(rate * f)},aresample=48000`, '-c:a', 'pcm_s16le', out]);
+      console.log('made', path.relative(OUT, out));
+    }
+  }
 })().catch((e) => {
   console.error('ERR', e.message);
   process.exit(1);

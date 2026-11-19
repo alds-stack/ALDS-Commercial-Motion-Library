@@ -12,12 +12,21 @@ const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 // the file's start (measured on the files, see ATTRIBUTION.md). For a hit it is the
 // attack (where the level first reaches half its peak): that is what the ear takes as
 // "the hit". For a whoosh it is the loudest point, which goes on the fastest frame.
+// `file` is a Mixkit id (audio/sfx/mixkit-<id>.mp3) or, for a pitched copy made by
+// scripts/fetch-audio.cjs, a path under audio/sfx/. A copy pitched by a factor is that much
+// shorter, so its anchor is the original's divided by the factor.
 export const SFX = {
   hit: { file: 2299, anchor: 2 }, // short bass hit
+  hitP86: { file: 'var/mixkit-2299-p86.wav', anchor: 2 }, // the same hit, pitched down 14%
+  hitP94: { file: 'var/mixkit-2299-p94.wav', anchor: 2 },
+  hitP104: { file: 'var/mixkit-2299-p104.wav', anchor: 2 },
+  hitP110: { file: 'var/mixkit-2299-p110.wav', anchor: 2 },
   deep: { file: 563, anchor: 5 }, // drum deep impact (the first 4.7 frames of the file are silent)
   drum: { file: 546, anchor: 1 }, // trailer drum hit
   shutter: { file: 1430, anchor: 4 }, // camera shutter, hard click
   tick: { file: 1119, anchor: 4 }, // check-box click
+  tickP107: { file: 'var/mixkit-1119-p107.wav', anchor: 4 },
+  tickP114: { file: 'var/mixkit-1119-p114.wav', anchor: 4 },
   keys: { file: 1387, anchor: 0 }, // fast keyboard typing (played from a dense run, see the cue)
   marker: { file: 2998, anchor: 0 }, // marker line
   swish: { file: 1464, anchor: 1 }, // quick swoosh accent
@@ -33,14 +42,17 @@ export const SFX = {
   wind: { file: 1471, anchor: 13 }, // wind swoosh, soft
   airZoom: { file: 2608, anchor: 14 }, // air zoom vacuum
   grain: { file: 1448, anchor: 0 }, // static noise
-} as const;
+} as const satisfies Record<string, { file: number | string; anchor: number }>;
 type Sfx = keyof typeof SFX;
+export const sfxSrc = (s: Sfx) => {
+  const f: number | string = SFX[s].file;
+  return `audio/sfx/${typeof f === 'number' ? `mixkit-${f}.mp3` : f}`;
+};
 // Audio delay of the render pipeline, in frames. Measured on the rendered files
 // (ATTRIBUTION.md, "Timing"): none.
 const DELAY = 0;
 
-// `rate` plays the file faster (higher) or slower (lower), so repeated sounds are not identical.
-type Cue = { at: number; sfx: Sfx; volume: number; dur: number; fadeOut?: number; fadeIn?: number; skip?: number; rate?: number; note: string };
+type Cue = { at: number; sfx: Sfx; volume: number; dur: number; fadeOut?: number; fadeIn?: number; skip?: number; note: string };
 /** A cue whose anchor lands on `action`. */
 const on = (action: number, sfx: Sfx, volume: number, dur: number, note: string, extra: Partial<Cue> = {}): Cue => ({
   at: Math.max(0, action - SFX[sfx].anchor - DELAY),
@@ -68,9 +80,9 @@ export const CUES: Cue[] = [
   on(DIVE_LAND_AT, 'dive', 0.58, 110, 'the dive, landing on beat 20', { fadeOut: 30 }),
   on(WINDOW_AT - 7, 'hit', 0.25, 26, 'step 2 lifts'),
   // 3 → 4 portal
-  on(WINDOW_AT + 23, 'tunnel', 0.55, 78, 'the row grows into the window', { fadeOut: 22 }),
+  on(WINDOW_AT + 23, 'tunnel', 0.45, 78, 'the row grows into the window', { fadeOut: 22 }),
   on(LANGUAGE_BEATS[0], 'hit', 0.45, 30, 'ENGLISH.'),
-  on(LANGUAGE_BEATS[1], 'hit', 0.5, 30, 'TAGALOG.', { rate: 1.06 }),
+  on(LANGUAGE_BEATS[1], 'hitP104', 0.5, 30, 'TAGALOG.'),
   on(LANGUAGE_BEATS[2], 'drum', 0.5, 70, 'TAGLISH.', { fadeOut: 26 }),
   // 4 → 5a sweep
   on(SWEEP_AT, 'sweep', 0.7, 26, 'the dark shape passes the lens'),
@@ -91,10 +103,10 @@ export const CUES: Cue[] = [
   { at: S.panels.from + 2 - DELAY, sfx: 'keys', volume: 1.8, dur: 16, fadeOut: 3, skip: 266, note: 'STARTING IMAGES types on (loud enough to be heard over the music)' },
   // the music is quiet under this shot, so each heavy move in the panels gets a light hit
   // (src/shots/Panels.tsx, stagger table: the drops are in place 3 frames after they start)
-  on(S.panels.from + 15, 'hit', 0.32, 24, 'SHORT drops in', { rate: 0.94 }),
-  on(S.panels.from + 30, 'hit', 0.32, 24, 'TAGLISH drops in', { rate: 1.04 }),
-  on(S.panels.from + 45, 'hit', 0.42, 28, 'the panel punches in on the 8', { rate: 0.86 }),
-  on(S.panels.from + 55, 'hit', 0.36, 24, 'VOICEOVERS drops in', { rate: 1.1 }),
+  on(S.panels.from + 15, 'hitP94', 0.32, 24, 'SHORT drops in'),
+  on(S.panels.from + 30, 'hitP104', 0.32, 24, 'TAGLISH drops in'),
+  on(S.panels.from + 45, 'hitP86', 0.42, 28, 'the panel punches in on the 8'),
+  on(S.panels.from + 55, 'hitP110', 0.36, 24, 'VOICEOVERS drops in'),
   // 8 → 9 doors
   on(DOORS_AT + 20, 'air', 0.6, 46, 'the poster splits open', { fadeOut: 10 }),
   // 9 rail: flow, dead stop, marker, un-pause
@@ -102,8 +114,8 @@ export const CUES: Cue[] = [
   on(FREEZE_AT, 'shutter', 0.8, 19, 'freeze: shutter'),
   { at: FREEZE_AT + 13 - DELAY, sfx: 'marker', volume: 0.45, dur: 12, fadeOut: 2, note: 'the marker loops the phrase' },
   on(FREEZE_AT + 27, 'tick', 0.36, 10, 'tick: product'),
-  on(FREEZE_AT + 33, 'tick', 0.4, 10, 'tick: claims', { rate: 1.07 }),
-  on(FREEZE_AT + 39, 'tick', 0.44, 10, 'tick: audio', { rate: 1.14 }),
+  on(FREEZE_AT + 33, 'tickP107', 0.4, 10, 'tick: claims, a little higher'),
+  on(FREEZE_AT + 39, 'tickP114', 0.44, 10, 'tick: audio, higher again'),
   on(THAW_AT + 11, 'wind', 0.4, 40, 'the rail moves on to POST', { fadeOut: 12 }),
   // 9 → 10 spin zoom
   on(SPIN_AT, 'airZoom', 0.85, 20, 'spin zoom, into the biggest hit of the music'),
@@ -118,16 +130,18 @@ export const CUES: Cue[] = [
 // bed.wav starts at the film's frame 0 and is silent until just before the title:
 // the entrance on the track's beat 4 is cut into the file to the millisecond
 // (scripts/fetch-audio.cjs), so the film opens on effects alone. Here the music is
-// only held about 4 dB lower while the frame is frozen, and faded over the last
-// 45 frames.
+// held about 4 dB lower while the frame is frozen, lifted about 3 dB for the end card,
+// and faded over the last 45 frames.
 // Headroom: every level in the raw mix is scaled by MIX, so that no sum of hits and
 // music can reach full scale before mastering (scripts/build.cjs brings the loudness up).
-const MIX = 0.84; // about -1.5 dB
+const MIX = 0.66; // about -3.6 dB: the end card stacks its loudest hits on the lifted finale
 const MUSIC_LEVEL = 0.8 * MIX;
 const DUCK = 0.63; // about -4 dB
+const FINALE = 1.4; // about +3 dB from the end card's first hit: the track's finale is the film's loudest stretch
 export const musicVolume = (frame: number) =>
   MUSIC_LEVEL *
   interpolate(frame, [FREEZE_AT, FREEZE_AT + 4, SPIN_AT - 18, SPIN_AT - 6], [1, DUCK, DUCK, 1], clamp) *
+  interpolate(frame, [SPIN_AT - 6, SPIN_AT], [1, FINALE], clamp) *
   interpolate(frame, [TOTAL - 45, TOTAL - 1], [1, 0], clamp);
 
 const cueVolume = (c: Cue) => (f: number) =>
@@ -141,7 +155,7 @@ export const FilmAudio: React.FC<{ music?: boolean }> = ({ music = true }) => (
     {music && <Audio src={staticFile('audio/music/bed.wav')} volume={musicVolume} />}
     {CUES.map((c, i) => (
       <Sequence key={`${c.sfx}-${c.at}-${i}`} from={c.at} durationInFrames={c.dur} layout="none">
-        <Audio src={staticFile(`audio/sfx/mixkit-${SFX[c.sfx].file}.mp3`)} volume={cueVolume(c)} trimBefore={c.skip ?? 0} playbackRate={c.rate ?? 1} />
+        <Audio src={staticFile(sfxSrc(c.sfx))} volume={cueVolume(c)} trimBefore={c.skip ?? 0} />
       </Sequence>
     ))}
   </>

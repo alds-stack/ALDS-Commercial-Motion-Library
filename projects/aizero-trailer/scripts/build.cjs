@@ -4,14 +4,14 @@
 //   picture  renders the frames once, without sound, as limited-range BT.709 (what
 //            phones and social apps expect)                -> out/work/picture-9x16.mp4
 //   audio    renders the two soundtracks as WAV           -> out/work/audio-music.wav, audio-nomusic.wav
-//   master   one gain for both soundtracks so the version with music sits at -14 LUFS,
-//            a 4x-oversampled limiter so the encoded file stays at or below -1 dBTP,
-//            then joins each to the picture
+//   master   each soundtrack to -14 LUFS with a 4x-oversampled limiter, so the encoded
+//            file stays at or below -1 dBTP, then joins each to the picture
 //                                                         -> out/aizero-trailer-9x16.mp4
 //                                                            out/aizero-trailer-9x16-nomusic.mp4
 //
-// The effects-only version gets the same gain as the music version, so the effects are
-// identical in both. Needs ffmpeg, and the audio files from scripts/fetch-audio.cjs.
+// Both versions come from the same timeline, so the picture and the timing of every
+// effect are identical; each is mastered to -14 LUFS on its own. Needs ffmpeg, and the
+// audio files from scripts/fetch-audio.cjs.
 const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -72,38 +72,42 @@ if (steps.includes('master')) {
   const encode = (audio, filter, file) =>
     run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', audio, '-af', filter, '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', file]);
 
-  const before = loudness(music);
-  const probe = path.join(work, 'master-probe.m4a');
-  let gain = TARGET_LUFS - before.I;
-  let ceiling = CEILING_DB - 0.3;
-  let after = null;
-  for (let pass = 1; pass <= 6; pass++) {
-    encode(music, chain(gain, ceiling), probe);
-    after = loudness(probe);
-    console.log(`pass ${pass}: gain ${gain.toFixed(2)} dB, ceiling ${ceiling.toFixed(2)} dBFS  ->  ${after.I.toFixed(2)} LUFS, true peak ${after.peak.toFixed(2)} dBTP`);
-    const loudOk = Math.abs(after.I - TARGET_LUFS) <= 0.2;
-    const peakOk = after.peak <= CEILING_DB - 0.05;
-    if (loudOk && peakOk) break;
-    if (!peakOk) ceiling -= after.peak - (CEILING_DB - 0.2);
-    if (!loudOk) gain += TARGET_LUFS - after.I;
-  }
-  fs.rmSync(probe, { force: true });
-  console.log(`music version: ${before.I.toFixed(1)} LUFS, true peak ${before.peak.toFixed(1)} dBTP before mastering`);
+  // Each version is mastered on its own: the gain and the ceiling are corrected on an
+  // encoded probe until it reads -14 LUFS (within 0.2) with a true peak at or under -1 dBTP.
+  const master = (audio, label) => {
+    const before = loudness(audio);
+    const probe = path.join(work, `master-probe-${label}.m4a`);
+    let gain = TARGET_LUFS - before.I;
+    let ceiling = CEILING_DB - 0.3;
+    let after = null;
+    for (let pass = 1; pass <= 8; pass++) {
+      encode(audio, chain(gain, ceiling), probe);
+      after = loudness(probe);
+      console.log(`${label} pass ${pass}: gain ${gain.toFixed(2)} dB, ceiling ${ceiling.toFixed(2)} dBFS  ->  ${after.I.toFixed(2)} LUFS, true peak ${after.peak.toFixed(2)} dBTP`);
+      const loudOk = Math.abs(after.I - TARGET_LUFS) <= 0.2;
+      const peakOk = after.peak <= CEILING_DB - 0.05;
+      if (loudOk && peakOk) break;
+      if (!peakOk) ceiling -= after.peak - (CEILING_DB - 0.2);
+      if (!loudOk) gain += TARGET_LUFS - after.I;
+    }
+    fs.rmSync(probe, { force: true });
+    return { before, gain, ceiling, probe: after };
+  };
 
-  // the picture is BT.709, limited range; write that into the stream's own colour tags too
-  // (Remotion leaves the transfer and the primaries unset), without re-encoding
+  // the picture is BT.709, limited range; write that into the stream's own colour tags and
+  // the MP4's colr box (Remotion leaves the transfer and the primaries unset), without re-encoding
   const H264_TAGS = 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0';
-  const join = (audio, name) => {
+  const join = (audio, m, name) => {
     const file = path.join(out, name);
-    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', picture, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-bsf:v', H264_TAGS, '-af', chain(gain, ceiling), '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', '-shortest', file]);
+    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', picture, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-bsf:v', H264_TAGS, '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-af', chain(m.gain, m.ceiling), '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart+write_colr', '-shortest', file]);
     const l = loudness(file);
     console.log(`${name}: ${l.I.toFixed(1)} LUFS, true peak ${l.peak.toFixed(1)} dBTP`);
-    return l;
+    return { ...l, gainDb: +m.gain.toFixed(2), limiterCeilingDbfs: +m.ceiling.toFixed(2), beforeMastering: m.before };
   };
-  const final = join(music, 'aizero-trailer-9x16.mp4');
-  const finalNoMusic = join(nomusic, 'aizero-trailer-9x16-nomusic.mp4');
+  const final = join(music, master(music, 'music'), 'aizero-trailer-9x16.mp4');
+  const finalNoMusic = join(nomusic, master(nomusic, 'effects-only'), 'aizero-trailer-9x16-nomusic.mp4');
   fs.writeFileSync(
     path.join(work, 'master.json'),
-    JSON.stringify({ date: new Date().toISOString().slice(0, 10), targetLufs: TARGET_LUFS, ceilingDbtp: CEILING_DB, gainDb: +gain.toFixed(2), limiterCeilingDbfs: +ceiling.toFixed(2), before, music: final, effectsOnly: finalNoMusic }, null, 1) + '\n',
+    JSON.stringify({ date: new Date().toISOString().slice(0, 10), targetLufs: TARGET_LUFS, ceilingDbtp: CEILING_DB, music: final, effectsOnly: finalNoMusic }, null, 1) + '\n',
   );
 }

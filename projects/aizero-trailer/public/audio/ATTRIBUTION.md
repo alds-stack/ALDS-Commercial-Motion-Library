@@ -83,15 +83,26 @@ check was repeated with a longer stretch of the file, or above 2.5 kHz.
 | What | Result |
 |---|---|
 | Music bed position | +1.0 ms (0.03 frames) late, the same at 12 s, 22 s and 40 s |
-| 39 effect cues | each within +0.02 to +0.04 frames of its planned start (1 ms, the encoder); cues played at a changed rate (to vary repeats) within half a frame |
+| 39 effect cues | each within +0.02 to +0.04 frames of its planned start (1 ms, the encoder) |
 | The track's hits against the planned beat frames | median +0.03 frames |
 | Cuts and key moves against the beat grid fitted on the bed | between −0.15 and +0.89 frames |
-| Version with music | −14.1 LUFS integrated, true peak −1.2 dBTP |
-| Effects-only version (same gain) | −15.5 LUFS, true peak −1.0 dBTP |
+| Version with music | −14.1 LUFS integrated, true peak −1.1 dBTP |
+| Effects-only version (mastered on its own) | −14.2 LUFS, true peak −1.4 dBTP |
 
 No offset correction is applied anywhere (`DELAY = 0` in `src/audio.tsx`): none was
-needed. The raw mix is kept 1.5 dB below full scale before mastering, so no sum of hits
-clips.
+needed. Every level in the raw mix is scaled by 0.66 (about −3.6 dB), so no sum of hits
+clips before mastering: the raw mix peaks at −1.2 dBFS, with no clipped sample.
+
+Loudest moments of the version with music (EBU R128): the end card, −8.7 LUFS momentary and
+−11.6 LUFS short-term (3 s), against −9.8 and −12.0 for the next loudest shots.
+
+## Pitched copies
+
+`scripts/fetch-audio.cjs` also makes pitched copies of two effects in `sfx/var/`, so that
+repeated sounds differ: the check-box click (1119) at 1.07 and 1.14, and the bass hit
+(2299) at 0.86, 0.94, 1.04 and 1.1 (ffmpeg `asetrate`, so pitch and length change
+together). They are derived from Mixkit files, under the same licence, and are not
+committed either.
 
 ## File hashes (SHA-256, as downloaded on 2026-11-19)
 

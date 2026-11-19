@@ -289,8 +289,10 @@ export const AffiDivePortal: React.FC = () => {
 
   // arrival: the second half of the pull-back from the title card
   const arrive = ramp(frame, 0, ARRIVE, EASE.out);
-  // motion blur on the dive itself only: through the slow cushion its layered samples tint the page
-  const blurring = frame >= DIVE_START - 2 && frame <= DIVE_END + 3;
+  // Motion blur only while the dive is fast. Its layered samples shift the page's colour a
+  // little (8-bit blending), so it is switched on and off while the page is moving quickly,
+  // where the shift cannot be seen, and never over the slow start or the cushion.
+  const blurring = frame >= DIVE_START + 10 && frame <= DIVE_END + 3;
   // the page's paragraph above the steps ends up against the top edge: shade it once landed
   const topShade = ramp(frame, LAND_END - 12, 12, EASE.out);
 
@@ -325,7 +327,7 @@ export const AffiDivePortal: React.FC = () => {
             <DiveScene />
           )}
           {neighbours > 0.002 && <AbsoluteFill style={{ background: `rgba(5,5,5,${neighbours.toFixed(3)})` }} />}
-          {topShade > 0.002 && <AbsoluteFill style={{ opacity: topShade, background: 'linear-gradient(180deg, rgba(5,5,5,0.9) 0px, rgba(5,5,5,0.6) 110px, rgba(5,5,5,0) 250px)' }} />}
+          {topShade > 0.002 && <AbsoluteFill style={{ opacity: topShade, background: 'linear-gradient(180deg, rgba(5,5,5,0.97) 0px, rgba(5,5,5,0.9) 120px, rgba(5,5,5,0) 250px)' }} />}
         </AbsoluteFill>
       )}
 

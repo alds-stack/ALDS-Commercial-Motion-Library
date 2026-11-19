@@ -20,7 +20,7 @@
 //   f      top-left          top-right              bottom-left         bottom-right
 //   0      hard cut: the board, four backgrounds, the caret
 //   1-16   types, 1 char/f
-//   4                                                                   IN       4-14
+//   4                                                                   FOR      4-14
 //   8                        -SECOND        8-13
 //   13                                              SHORT      13-21
 //   17                       PROMPTS FOR    17-22
@@ -35,8 +35,10 @@
 //   56     slot 3    56-62
 //   62     the poster; still from here on
 //
-// The right-hand column reads as the site's phrase, "prompts for 8-second vertical clips
-// in Google Flow": the kit makes the prompts, the clips are made in Flow.
+// The site: the kit "prepares starting images, short English-first Taglish voiceovers and
+// prompts for 8-second vertical clips in Google Flow". It makes the prompts; the clips are
+// made in Flow. FOR GOOGLE FLOW is true read down the right column and across the bottom row:
+// everything the kit prepares is for Flow.
 //
 // Starts are 3 to 5 frames apart (8 across the punch) and never twice running in one
 // panel. The heavy hits sit on the beats: SHORT is in place on 15, TAGLISH on 30, the
@@ -89,7 +91,6 @@ const INK: Record<string, [number, number]> = {
   FLOW: [41, 1585],
   // measured in the browser and brought onto this table's scale (the browser reads about 10 units wider each side)
   'PROMPTS FOR': [41, 4095],
-  'IN GOOGLE': [41, 2998],
 };
 const TRACK = 12; // the site's display tracking, 0.012 em
 const CAP = 0.7;
@@ -298,11 +299,11 @@ const SceneBL: React.FC<{ f: number }> = ({ f }) => (
   </div>
 );
 
-// ---------- bottom-right: IN GOOGLE FLOW slides in a word at a time ----------
-const SLIDE_AT = { IN: 4, GOOGLE: 31, FLOW: 48 };
+// ---------- bottom-right: FOR GOOGLE FLOW slides in a word at a time ----------
+const SLIDE_AT = { FOR: 4, GOOGLE: 31, FLOW: 48 };
 const SLIDE = { frames: 10, from: -60 };
-const BR_LINES = ['IN GOOGLE', 'FLOW'];
-const BR_SIZE = BR_LINES.map((w) => fit(w, WIDE_R)); // 129, 247: each line fills the width
+const BR_LINES = ['FOR GOOGLE', 'FLOW'];
+const BR_SIZE = BR_LINES.map((w) => fit(w, WIDE_R)); // 110, 247: each line fills the width
 const BR_BASE = stack(BR_SIZE, STACK_GAP);
 
 const SceneBR: React.FC<{ f: number }> = ({ f }) => {
@@ -313,8 +314,8 @@ const SceneBR: React.FC<{ f: number }> = ({ f }) => {
   return (
     <div style={{ position: 'absolute', inset: 0, background: TEAL }}>
       <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 90% 80% at 24% 14%, rgba(138,243,232,0.6), rgba(138,243,232,0) 70%)' }} />
-      <Line of="IN GOOGLE" x={PAD} base={BR_BASE[0]} size={BR_SIZE[0]} color={AZ.ink}>
-        <span style={slideIn(SLIDE_AT.IN)}>IN</span> <span style={slideIn(SLIDE_AT.GOOGLE)}>GOOGLE</span>
+      <Line of="FOR GOOGLE" x={PAD} base={BR_BASE[0]} size={BR_SIZE[0]} color={AZ.ink}>
+        <span style={slideIn(SLIDE_AT.FOR)}>FOR</span> <span style={slideIn(SLIDE_AT.GOOGLE)}>GOOGLE</span>
       </Line>
       <Line of="FLOW" x={PAD} base={BR_BASE[1]} size={BR_SIZE[1]} color={AZ.ink}>
         <span style={slideIn(SLIDE_AT.FLOW)}>FLOW</span>

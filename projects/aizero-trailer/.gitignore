@@ -6,4 +6,5 @@ design/styleframes/out/*.png
 # licensed sound effects are fetched, not committed: their licence does not allow
 # passing the files on together with source files (see public/audio/ATTRIBUTION.md)
 public/audio/sfx/*.mp3
+public/audio/sfx/var/
 public/audio/music/
