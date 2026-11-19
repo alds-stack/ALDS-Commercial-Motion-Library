@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AIZERO Trailer stills</title>
+<style>
+  /* Static look frames for sign-off. Not the film: no motion, no Remotion code.
+     Colours, fonts and the 64px grid are the site's own (aizero.pages.dev). */
+  @font-face { font-family: 'Bebas Neue'; src: url('../../public/fonts/bebas-neue-regular.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'Inter'; src: url('../../public/fonts/inter-latin-variable.woff2') format('woff2'); font-weight: 300 800; }
+  @font-face { font-family: 'Montserrat'; src: url('../../public/fonts/montserrat-variable.woff2') format('woff2'); font-weight: 100 900; }
+  :root {
+    --bg: #050505; --text: #f7f7f5; --muted: #b2bdb8; --accent: #20d6c7; --soft: #8af3e8;
+    --lbg: #f7f7f5; --ink: #111614; --lmuted: #505b55; --laccent: #08796d;
+    --dgrid: rgba(97,153,135,.14); --lgrid: rgba(57,103,82,.1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2a2a2a; }
+  .frame { position: relative; overflow: hidden; margin: 40px; }
+  .v { width: 1080px; height: 1920px; }
+  .h { width: 1920px; height: 1080px; }
+  .dark { background-color: var(--bg); background-image: linear-gradient(to right, var(--dgrid) 1px, transparent 1px), linear-gradient(var(--dgrid) 1px, transparent 1px); background-size: 64px 64px; }
+  .light { background-color: var(--lbg); background-image: linear-gradient(to right, var(--lgrid) 1px, transparent 1px), linear-gradient(var(--lgrid) 1px, transparent 1px); background-size: 64px 64px; }
+  .v.dark, .v.light { background-position: 28px 0; }
+  .h.dark, .h.light { background-position: 32px 28px; }
+  .abs { position: absolute; }
+  .center { left: 0; right: 0; text-align: center; }
+
+  /* film finish */
+  .grain { position: absolute; inset: 0; pointer-events: none; opacity: .11; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
+  .vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 44%, transparent 42%, rgba(0,0,0,.66) 100%); }
+  .vig.soft { background: radial-gradient(ellipse at 50% 44%, transparent 50%, rgba(17,22,20,.2) 100%); }
+  .haze { position: absolute; transform: translate(-50%, -50%); filter: blur(24px); pointer-events: none;
+    background: radial-gradient(ellipse, rgba(32,214,199,.24), rgba(32,214,199,.07) 46%, transparent 70%); }
+  .streak { position: absolute; left: -8%; right: -8%; height: 3px; filter: blur(1px);
+    background: linear-gradient(90deg, transparent 6%, rgba(138,243,232,.82) 50%, transparent 94%);
+    box-shadow: 0 0 70px 16px rgba(32,214,199,.22); }
+
+  /* type */
+  .display { font-family: 'Bebas Neue', sans-serif; text-transform: uppercase; line-height: .9; letter-spacing: .012em; color: var(--text); }
+  .display em { font-style: normal; color: var(--accent); }
+  .sub { font-family: Inter, sans-serif; font-weight: 500; line-height: 1.34; color: var(--muted); text-wrap: balance; }
+  .eyebrow { font-family: Inter, sans-serif; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
+  .caption { font-family: Inter, sans-serif; font-weight: 600; line-height: 1.24; color: var(--text); text-wrap: balance; }
+
+  /* chapter label: name, rule, one supporting line */
+  .chapter { position: absolute; display: flex; align-items: center; gap: 22px; }
+  .chapter .name { font-family: 'Bebas Neue', sans-serif; font-size: 76px; line-height: 1; letter-spacing: .02em; color: var(--accent); }
+  .chapter .rule { width: 3px; height: 54px; background: rgba(178,189,184,.45); }
+  .chapter .line { font-family: Inter, sans-serif; font-weight: 600; font-size: 32px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); line-height: 1.2; }
+
+  /* real page plate floating on the stage */
+  .persp { position: absolute; }
+  .plate { position: absolute; inset: 0; border-radius: 30px; overflow: hidden; background-repeat: no-repeat;
+    box-shadow: 0 60px 120px rgba(0,0,0,.7), 0 0 0 1px rgba(138,243,232,.22), 0 -2px 60px rgba(32,214,199,.18); }
+  .plate .focus { position: absolute; left: 0; right: 0; background: rgba(8,121,109,.085); border-left: 10px solid var(--laccent); }
+  .plate .dim { position: absolute; left: 0; right: 0; background: rgba(247,247,245,.42); }
+
+  /* title cut out of the stage, the page showing through the letters */
+  .mask { position: absolute; font-family: Montserrat, sans-serif; font-weight: 900; letter-spacing: -.035em; line-height: .86; text-transform: uppercase; }
+  .mask span { display: block; }
+  .mask.shadow { color: rgba(6,44,38,.5); filter: blur(20px); transform: translateY(16px); }
+  .mask.window { color: transparent; -webkit-background-clip: text; background-clip: text; background-repeat: no-repeat; background-color: #06100e; }
+
+  .shot { position: absolute; background-repeat: no-repeat; }
+  .fade-b { position: absolute; left: 0; right: 0; height: 90px; background: linear-gradient(transparent, var(--bg)); }
+  svg.marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 0 10px rgba(32,214,199,.55)); }
+
+  .url { font-family: 'Bebas Neue', sans-serif; letter-spacing: .04em; color: var(--text); line-height: 1;
+    text-shadow: 0 0 22px rgba(138,243,232,.55), 0 0 90px rgba(32,214,199,.4); }
+</style>
+</head>
+<body>
+
+<!-- ===================== 9:16 (TikTok / Reels). Key content sits in y 200–1340. ===================== -->
+
+<!-- 1. Opening title, straight after the three-cut cold open -->
+<div class="frame v dark" id="v1">
+  <div class="haze" style="left:50%; top:760px; width:1500px; height:820px"></div>
+  <div class="abs center" style="top:548px">
+    <div class="display" style="font-size:178px">Plan your next<br><em>product video.</em></div>
+  </div>
+  <div class="streak" style="top:884px"></div>
+  <div class="abs center sub" style="top:948px; font-size:42px; padding:0 120px">Build a video plan around your chosen creator and product.</div>
+  <div class="vig"></div><div class="grain"></div>
+</div>
+
+<!-- 2. Affi Zero: the real section, step two in focus -->
+<div class="frame v dark" id="v2">
+  <div class="haze" style="left:46%; top:820px; width:1500px; height:1300px; opacity:.6"></div>
+  <div class="persp" style="left:22px; top:268px; width:1036px; height:932px; perspective:2600px">
+    <div class="plate" style="transform: rotateX(5deg) rotateY(-5deg); background-image:url(assets/m-affi.png); background-size:1101.6px auto; background-position:-28.6px -718px">
+      <div class="dim" style="top:0; height:339px"></div>
+      <div class="focus" style="top:339px; height:252px"></div>
+      <div class="dim" style="top:591px; bottom:0"></div>
+    </div>
+  </div>
+  <div class="abs center caption" style="top:1250px; font-size:58px; padding:0 80px">Ikaw ang pipili ng scenes at language.</div>
+  <div class="vig"></div><div class="grain"></div>
+</div>
+
+<!-- 3. Angle Zero: giant letters as a window onto the angle cards -->
+<div class="frame v light" id="v3">
+  <div class="abs" style="inset:0; background: radial-gradient(ellipse at 30% 22%, rgba(255,255,255,.95), transparent 58%)"></div>
+  <div class="abs center eyebrow" style="top:468px; font-size:34px; color:var(--lmuted)">Free Claude Skill</div>
+  <div class="mask shadow" style="left:62px; top:560px; width:960px"><span style="font-size:274px">Angle</span><span style="font-size:340px">Zero</span></div>
+  <div class="mask window" style="left:62px; top:560px; width:960px; background-image:url(assets/d-carousel.png); background-size:3300px auto; background-position:-1240px -420px"><span style="font-size:274px">Angle</span><span style="font-size:340px">Zero</span></div>
+  <div class="abs center sub" style="top:1142px; font-size:46px; color:var(--ink); padding:0 110px">Three filmable directions for one product.</div>
+  <div class="vig soft"></div><div class="grain" style="opacity:.07"></div>
+</div>
+
+<!-- 4. Verify: frozen on the real step panel, three things circled -->
+<div class="frame v dark" id="v4">
+  <div class="shot" id="v4shot" style="left:0; top:296px; width:1080px; height:780px; background-image:url(assets/m-workflow-verify.png); background-size:1080px auto; background-position:0 -410px"></div>
+  <div class="fade-b" style="top:1006px; height:72px"></div>
+  <svg class="marks" id="v4marks" viewBox="0 0 1080 1920"></svg>
+  <div class="abs center display" style="top:1136px; font-size:112px">You <em>review</em> each stage.</div>
+  <div class="vig"></div><div class="grain"></div>
+</div>
+
+<!-- 5. End card -->
+<div class="frame v dark" id="v5">
+  <div class="haze" style="left:50%; top:770px; width:1500px; height:760px"></div>
+  <div class="abs center eyebrow" style="top:560px; font-size:34px; color:var(--accent)">Start with the free bundle</div>
+  <div class="abs center url" style="top:650px; font-size:146px">aizero.pages.dev</div>
+  <div class="streak" style="top:826px"></div>
+  <div class="abs center sub" style="top:890px; font-size:46px; color:var(--text); padding:0 110px">Angle Zero and the Faceless Video Kit in one free download.</div>
+  <div class="abs center sub" style="top:1150px; font-size:32px; padding:0 150px">Your own AI tools and generation credits are needed.</div>
+  <div class="vig"></div><div class="grain"></div>
+</div>
+
+<!-- ===================== 16:9 (Facebook) ===================== -->
+
+<div class="frame h dark" id="h1">
+  <div class="haze" style="left:50%; top:470px; width:2100px; height:820px"></div>
+  <div class="abs center" style="top:232px">
+    <div class="display" style="font-size:258px">Plan your next<br><em>product video.</em></div>
+  </div>
+  <div class="streak" style="top:716px"></div>
+  <div class="abs center sub" style="top:780px; font-size:44px">Build a video plan around your chosen creator and product.</div>
+  <div class="vig"></div><div class="grain"></div>
+</div>
+
+<div class="frame h dark" id="h2">
+  <div class="haze" style="left:52%; top:520px; width:2200px; height:1100px; opacity:.6"></div>
+  <div class="persp" style="left:66px; top:96px; width:1788px; height:760px; perspective:3200px">
+    <div class="plate" style="transform: rotateX(4deg) rotateY(-4deg); background-image:url(assets/d-affi.png); background-size:2726px auto; background-position:-468px -78px">
+      <div class="focus" style="top:288px; height:158px; left:880px"></div>
+    </div>
+  </div>
+  <div class="abs center caption" style="top:916px; font-size:58px">Ikaw ang pipili ng scenes at language.</div>
+  <div class="vig"></div><div class="grain"></div>
+</div>
+
+<div class="frame h light" id="h3">
+  <div class="abs" style="inset:0; background: radial-gradient(ellipse at 28% 18%, rgba(255,255,255,.95), transparent 56%)"></div>
+  <div class="abs center eyebrow" style="top:70px; font-size:34px; color:var(--lmuted)">Free Claude Skill</div>
+  <div class="mask shadow" style="left:330px; top:150px; width:1260px"><span style="font-size:358px">Angle</span><span style="font-size:446px">Zero</span></div>
+  <div class="mask window" style="left:330px; top:150px; width:1260px; background-image:url(assets/d-carousel.png); background-size:3900px auto; background-position:-1400px -480px"><span style="font-size:358px">Angle</span><span style="font-size:446px">Zero</span></div>
+  <div class="abs center sub" style="top:920px; font-size:46px; color:var(--ink)">Three filmable directions for one product.</div>
+  <div class="vig soft"></div><div class="grain" style="opacity:.07"></div>
+</div>
+
+<div class="frame h dark" id="h4">
+  <div class="shot" id="h4shot" style="left:15px; top:84px; width:1890px; height:700px; background-image:url(assets/d-workflow-verify.png); background-size:2880px auto; background-position:-495px -367px"></div>
+  <div class="fade-b" style="top:724px; height:62px"></div>
+  <svg class="marks" id="h4marks" viewBox="0 0 1920 1080"></svg>
+  <div class="abs center display" style="top:842px; font-size:132px">You <em>review</em> each stage.</div>
+  <div class="vig"></div><div class="grain"></div>
+</div>
+
+<div class="frame h dark" id="h5">
+  <div class="haze" style="left:50%; top:450px; width:2100px; height:760px"></div>
+  <div class="abs center eyebrow" style="top:238px; font-size:34px; color:var(--accent)">Start with the free bundle</div>
+  <div class="abs center url" style="top:318px; font-size:226px">aizero.pages.dev</div>
+  <div class="streak" style="top:578px"></div>
+  <div class="abs center sub" style="top:640px; font-size:46px; color:var(--text)">Angle Zero and the Faceless Video Kit in one free download.</div>
+  <div class="abs center sub" style="top:900px; font-size:32px">Your own AI tools and generation credits are needed.</div>
+  <div class="vig"></div><div class="grain"></div>
+</div>
+
+<script>
+  // Marker circles around the three things the Verify step tells you to check.
+  // `layout` comes from assets/layout.json (word boxes measured on the live page).
+  window.placeMarks = (layout) => {
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (svg, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); };
+    const draw = (svgId, words, map) => {
+      const svg = document.getElementById(svgId);
+      const boxes = Object.values(words).map(map);
+      const x0 = Math.min(...boxes.map((b) => b[0])), x1 = Math.max(...boxes.map((b) => b[0] + b[2]));
+      const y0 = boxes[0][1], h = boxes[0][3];
+      const cx = (x0 + x1) / 2, cy = y0 + h / 2, rx = (x1 - x0) / 2 + h * 0.9, ry = h / 2 + h * 0.5;
+      // marker loop: two passes, slightly off, like a pen going round twice
+      el(svg, 'ellipse', { cx, cy, rx, ry, transform: `rotate(-1.6 ${cx} ${cy})`, fill: 'none', stroke: '#20d6c7', 'stroke-width': h * 0.14, 'stroke-linecap': 'round' });
+      el(svg, 'ellipse', { cx: cx + 3, cy: cy + 2, rx: rx + h * 0.16, ry: ry + h * 0.14, transform: `rotate(1.4 ${cx} ${cy})`, fill: 'none', stroke: '#20d6c7', 'stroke-width': h * 0.09, opacity: .55, 'stroke-dasharray': `${rx * 5.2} ${rx}`, 'stroke-linecap': 'round' });
+      // a tick over each word
+      boxes.forEach(([x, y, w, hh]) => {
+        const tx = x + w / 2, ty = y - hh * 1.25, u = hh * 0.34;
+        el(svg, 'polyline', { points: `${tx - u * 1.2},${ty} ${tx - u * 0.25},${ty + u} ${tx + u * 1.5},${ty - u * 1.1}`, fill: 'none', stroke: '#8af3e8', 'stroke-width': hh * 0.15, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      });
+    };
+    // 9:16: phone capture shown at 2x, section offset 205 CSS px, plate top 296
+    draw('v4marks', layout.m.workflow.words, (b) => [b.x * 2, (b.y - 205) * 2 + 296, b.w * 2, b.h * 2]);
+    // 16:9: desktop capture shown at 1.5x, crop origin (330, 245), plate at (15, 84)
+    draw('h4marks', layout.d.workflow.words, (b) => [(b.x - 330) * 1.5 + 15, (b.y - 245) * 1.5 + 84, b.w * 1.5, b.h * 1.5]);
+  };
+</script>
+</body>
+</html>

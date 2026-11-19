@@ -1,0 +1,5 @@
+node_modules/
+# rendered films (sent to the owner, not committed)
+/out/
+# still frames are kept as JPEG; the full-size PNG renders stay local
+design/styleframes/out/*.png
