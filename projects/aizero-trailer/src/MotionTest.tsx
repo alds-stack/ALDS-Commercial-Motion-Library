@@ -33,22 +33,23 @@ const FILE = {
 } as const;
 type Cue = { at: number; sfx: keyof typeof FILE; volume: number; dur: number; fade?: number; note: string };
 const at = (action: number, sfx: keyof typeof FILE) => Math.max(0, action - PEAK[sfx] - 1);
+const CUTS_END = 25;
 
 export const MOTION_TEST_SFX: Cue[] = [
-  // the three cold-open cuts; all three are cut off before the black beat, which is silent
-  { at: 0, sfx: 'hit', volume: 0.7, dur: 27, fade: 2, note: 'cut 1' },
-  { at: at(9, 'hit'), sfx: 'hit', volume: 0.8, dur: 27 - at(9, 'hit'), fade: 2, note: 'cut 2' },
-  { at: at(18, 'hit'), sfx: 'hit', volume: 0.95, dur: 27 - at(18, 'hit'), fade: 2, note: 'cut 3' },
-  { at: 33, sfx: 'deep', volume: 0.9, dur: 120, fade: 24, note: 'title comes up out of the black' },
-  { at: at(T2 + 3, 'zoom'), sfx: 'zoom', volume: 0.85, dur: 37, note: 'push-through; AFFI lands big' },
+  // the three cold-open cuts; all three are faded out by frame 25 so the black beat (27-32) is silent
+  { at: 0, sfx: 'hit', volume: 0.55, dur: CUTS_END, fade: 3, note: 'cut 1' },
+  { at: at(9, 'hit'), sfx: 'hit', volume: 0.62, dur: CUTS_END - at(9, 'hit'), fade: 3, note: 'cut 2' },
+  { at: at(18, 'hit'), sfx: 'hit', volume: 0.7, dur: CUTS_END - at(18, 'hit'), fade: 3, note: 'cut 3' },
+  { at: 33, sfx: 'deep', volume: 0.8, dur: 120, fade: 24, note: 'title comes up out of the black' },
+  { at: at(T2 + 3, 'zoom'), sfx: 'zoom', volume: 0.8, dur: 37, note: 'push-through; AFFI lands big' },
   { at: at(T2 + 32, 'hit'), sfx: 'hit', volume: 0.45, dur: 34, note: 'ZERO is pushed into place' },
   { at: at(T3, 'whoosh'), sfx: 'whoosh', volume: 0.6, dur: 41, note: 'push-through into the dive' },
-  { at: at(T3 + 49, 'dive'), sfx: 'dive', volume: 0.8, dur: 118, fade: 30, note: 'the dive, landing on the cushion' },
+  { at: at(T3 + 49, 'dive'), sfx: 'dive', volume: 0.75, dur: 118, fade: 30, note: 'the dive, landing on the cushion' },
   { at: at(T3 + 158, 'hit'), sfx: 'hit', volume: 0.28, dur: 30, note: 'step 2 lifts' },
   { at: at(T3 + 193, 'tunnel'), sfx: 'tunnel', volume: 0.6, dur: 78, fade: 22, note: 'the row grows into the window' },
   { at: at(T3 + 216, 'hit'), sfx: 'hit', volume: 0.55, dur: 34, note: 'ENGLISH.' },
   { at: at(T3 + 228, 'hit'), sfx: 'hit', volume: 0.7, dur: 34, note: 'TAGALOG.' },
-  { at: at(T3 + 240, 'drum'), sfx: 'drum', volume: 0.9, dur: MOTION_TEST_TOTAL - at(T3 + 240, 'drum'), fade: 26, note: 'TAGLISH.' },
+  { at: at(T3 + 240, 'drum'), sfx: 'drum', volume: 0.8, dur: MOTION_TEST_TOTAL - at(T3 + 240, 'drum'), fade: 26, note: 'TAGLISH.' },
 ];
 
 export const MotionTest: React.FC = () => (

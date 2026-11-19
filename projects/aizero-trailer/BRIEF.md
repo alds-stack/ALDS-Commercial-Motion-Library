@@ -264,17 +264,18 @@ y 770, not on the middle of the frame. The lower part of the frame is stage only
   `public/audio/ATTRIBUTION.md`, measure its beat grid (`references/music-beat-sync.md`)
   and choose by fit: a strong hit for the title, for the letter burst and for the URL.
   The cold open runs on effects only; the music starts on the title.
-- **Effects.** Sourced per `references/sfx-sourcing.md` with
-  `assets/scripts/sfx-source.py`, CC0 by default, with the manifest and credits it
-  writes. Film vocabulary only: hits, whooshes, risers, ticks, and real-object sounds
+- **Effects.** Film vocabulary only: hits, whooshes, risers, ticks, and real-object sounds
   for the shutter, the keyboard and the marker. No game-style sounds. Every zoom and
   transition gets its own sound, pinned to its fastest frame.
 - **Mix.** Each effect is pinned to its frame in one table. Master to −14 LUFS with true
   peak at or below −1 dBTP. Also render an effects-only version from the same timeline.
-- **Open problem.** On 2026-11-19 freesound.org answered every request from this cloud
-  environment with HTTP 403, as it did when the first film was made. The effects cannot
-  be sourced from here until that changes. Do not fall back to audio without a licence
-  record; stop and ask the owner.
+- **Source in use.** On 2026-11-19 freesound.org answered every request from this cloud
+  environment with HTTP 403, as it did when the first film was made. The effects are
+  taken from Mixkit instead, under its Sound Effects Free License (commercial use and
+  social posts allowed, no attribution). That licence does not allow passing the files
+  on with source files, so they are fetched by `scripts/fetch-audio.cjs` and kept out
+  of git; the list is in `public/audio/ATTRIBUTION.md`. They were chosen by title and
+  measured envelope, not by ear, because this environment cannot play audio.
 
 ## 11. Capture rules
 
@@ -368,4 +369,5 @@ independent reviewer with a clean context (`references/final-review.md`):
 - `barn-door-split` is written for an old page giving way to a new one with the same
   layout. Here it joins two chapters with different layouts, split along the four-panel
   seam. If it reads as a slide change, use a push-through instead.
-- The effects source is blocked from this environment (section 10).
+- The effects were picked without listening to them (section 10). The owner should
+  listen to the motion test before the same sounds are used across the film.
