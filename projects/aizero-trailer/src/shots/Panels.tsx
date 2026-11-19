@@ -1,44 +1,44 @@
 // Shot 8. Card: quad-split-parallel-scenes
 // (demos/rhythm/quad-split-parallel-scenes/QuadSplitParallelScenes.tsx).
 // A hard cut to a 2 x 2 board. Four small scenes run at once, one thing the kit gives
-// you in each, and no two of them move on the same frame. After 62 frames the four
+// you in each, and no two of them start on the same frame. After 62 frames the four
 // rest as one poster and nothing moves again.
 //
 // Kept from the demo: the hard cut with no entrance, 8 px seams and 20 px corners,
-// panels that alternate in brightness, the one-frame-one-panel stagger, the four
-// behaviours (typing with a caret, lines that step in and then a whip zoom of 1.85
-// over 10 frames with a sine blur that peaks at 5 px, three words dropped 8 frames
-// each from 70 px up at 1.12, a 10-frame slide of 60 px), and the rest on a poster.
-// Changed: the scenes are type only (the film has no screen to show), the click chain
-// is four words sliding in, drops land without the demo's overshoot (this film has no
-// bounce), and the poster is truly still: no slow push, no blinking caret after 62.
+// neighbouring panels far apart in brightness, the stagger, and the four behaviours
+// with their numbers: typing with a caret; lines that step in over 5 frames and then a
+// whip zoom of 1.85 over 10 frames with a sine blur that peaks at 5 px; words dropped
+// over 8 frames from 70 px up at 1.12; a 10-frame slide of 60 px. Then the poster.
+// Changed: the scenes are type only (the film has no screen to show); the click chain
+// is four words sliding in; the drops land without the demo's overshoot (this film has
+// no bounce); nothing fades at the punch, because every word is part of the line; and
+// the poster is truly still: no slow push, and the caret stops blinking.
 //
-// Stagger table (local frames; a number is the frame a move starts from, its first
-// visible change is one frame later). Beats of the music fall on 0, 15, 30, 45, 60.
+// Stagger table, local frames. A number is the frame a move starts from; the first
+// frame that looks different is one later. The music's beats fall on 0, 15, 30, 45, 60.
 //
-//   f      top-left          top-right             bottom-left        bottom-right
+//   f      top-left          top-right              bottom-left         bottom-right
 //   0      hard cut: the board, four backgrounds, the caret
-//   2-17   types, 1 char/f
-//   4                                                                 PROMPTS   4-14
-//   8                        -SECOND      8-13
-//   13                                             SHORT     13-21
-//   17                                                                FOR      17-27
-//   21     frame 1   21-29
+//   1-16   types, 1 char/f
+//   4                                                                   PROMPTS   4-14
+//   8                        -SECOND        8-13
+//   13                                              SHORT      13-21
+//   17                                                                  FOR      17-27
+//   21     slot 1    21-29
 //   24                       VERTICAL CLIPS 24-29
-//   28                                             TAGLISH   28-36
-//   31                                                                GOOGLE   31-41
-//   35                       the 8, punch 35-45
-//   40     frame 2   40-48
-//   48                                                                FLOW     48-58
-//   52                                             VOICEOVERS 52-60
-//   56     frame 3   56-62
-//   62     the poster; still to the end
+//   28                                              TAGLISH    28-36
+//   31                                                                  GOOGLE   31-41
+//   35                       the 8 + punch  35-45
+//   40     slot 2    40-48
+//   48                                                                  FLOW     48-58
+//   52                                              VOICEOVERS 52-60
+//   56     slot 3    56-62
+//   62     the poster; still from here on
 //
-// Neighbouring starts are 3 to 5 frames apart and never in the same panel twice
-// running. The three drops and the punch are the heavy hits: SHORT and TAGLISH are
-// in place on beats 77 and 78 (frames 15 and 30), the punch lands on beat 79
-// (frame 45), VOICEOVERS settles on beat 80 (frame 60). The caret blinks 8 on, 8 off
-// from frame 17 and stays on from 49.
+// Starts are 3 to 5 frames apart (8 across the punch) and never twice running in one
+// panel. The heavy hits sit on the beats: SHORT is in place on 15, TAGLISH on 30, the
+// punch lands on 45, VOICEOVERS settles on 60. The caret is off for frames 20-26 and
+// 34-40, between other panels' starts, and on for good from 41.
 import React from 'react';
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
 import { AZ, FONT, SAFE_V, gridBg, useSiteFonts } from '../brand';
@@ -56,14 +56,20 @@ const PW = (BOARD.w - 3 * GAP) / 2; // 528
 const PH = (BOARD.h - 3 * GAP) / 2; // 558
 const COL = [BOARD.x + GAP, BOARD.x + 2 * GAP + PW]; // 8 and 544: the vertical seam is x 536-544, centred on 540
 const ROW = [BOARD.y + GAP, BOARD.y + 2 * GAP + PH]; // 208 and 774
-const PAD = 48; // inner margin: the left panels' words start at frame x 56
-const SAFE_RIGHT = 1000; // words in the right panels stay left of this
-const WIDE_L = PW - 2 * PAD; // 432
-const WIDE_R = SAFE_RIGHT - COL[1] - PAD; // 408
-const DEEP = AZ.ink; // the site's green-black ink, here as a panel colour
+const PAD = 52; // inner margin: the left panels' words start at frame x 60
+const SAFE_RIGHT = 996; // words in the right panels end here, left of x 1000
+const WIDE_L = PW - 2 * PAD; // 424: text width in the left panels
+const WIDE_R = SAFE_RIGHT - COL[1] - PAD; // 400: text width in the right panels
+const STAGE_GRID_X = 28; // the stage's grid offset; panel grids line up with it
+
+// panel colours, all site tokens; the two dark ones sit on a diagonal
+const LIGHT = AZ.lightBg;
+const DARK = AZ.bg;
+const DEEP = AZ.ink; // the site's green-black
+const TEAL = AZ.accent;
 
 // ---------- type ----------
-// Bebas Neue, read from the font file, in 1/1000 em: [left side bearing, ink width].
+// Bebas Neue, measured from the font, in 1/1000 em: [left side bearing, ink width].
 // Caps are 700 tall. With line-height 1 the baseline sits 0.8 em under the top of the box.
 const INK: Record<string, [number, number]> = {
   STARTING: [22, 2814],
@@ -106,45 +112,81 @@ const Line: React.FC<{ of: string; x: number; base: number; size: number; color:
   </div>
 );
 
-const blink = (f: number, period: number) => (Math.floor(f / (period / 2)) % 2 === 0 ? 1 : 0);
+/** Baselines of a stack of lines, centred in the panel's height. */
+const stack = (sizes: number[], gap: number) => {
+  const total = sizes.reduce((sum, s) => sum + CAP * s, 0) + gap * (sizes.length - 1);
+  let y = (PH - total) / 2;
+  return sizes.map((s) => {
+    y += CAP * s;
+    const base = y;
+    y += gap;
+    return base;
+  });
+};
+const STACK_GAP = 26;
+
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+
+// ---------- rows shared by the two top panels ----------
+// A headline row that ends on HEAD_BASE (IMAGES, 8-SECOND) and a second row that ends
+// on FOOT_BASE (the slots, CLIPS). The 8 takes all the height the two lines leave.
+const TOP = PAD;
+const FOOT_BASE = PH - PAD; // 506
+const TR_SIZE = fit('VERTICAL', WIDE_R); // 138
+const TR_GAP = [20, 16]; // under the 8, between the two lines
+const TR_BASE = [FOOT_BASE - CAP * TR_SIZE - TR_GAP[1], FOOT_BASE];
+const EIGHT = (TR_BASE[0] - CAP * TR_SIZE - TR_GAP[0] - TOP) / CAP; // 320
+const HEAD_BASE = TOP + CAP * EIGHT; // 276
 
 // ---------- top-left: STARTING IMAGES types on ----------
 const TYPE_LINES = ['STARTING', 'IMAGES'];
 const TYPE_KEYS = TYPE_LINES.join(' ').length; // 15 keystrokes; the space is the line break
-const TYPE_START = 2;
-const TYPE_END = TYPE_START + TYPE_KEYS; // 17: one character a frame
-const CARET_PERIOD = 16;
-const CARET_REST = TYPE_END + 2 * CARET_PERIOD; // 49: on for good
-const TL_SIZE = 148;
-const TL_BASE = [376, 506];
-const FRAME_AT = [21, 40, 56]; // the three empty 9:16 frames
-const FRAME_IN = [8, 8, 6];
-const FRAME_BOX = { w: 99, h: 176, gap: 20, top: PAD, stroke: 4, r: 14 };
+const TYPE_START = 1;
+const TYPE_END = TYPE_START + TYPE_KEYS; // 16: one character a frame
+const CARET_HALF = 8; // the caret goes dark for 8 frames, lit for 8, dark for 8, then stays lit (the demo's 16-frame blink)
+const CARET_OFF = TYPE_END + 6; // 22
+const CARET_REST = CARET_OFF + 3 * CARET_HALF; // 46
+const TL_SIZE = fit('STARTING', WIDE_L); // 146
+const TL_BASE = [TOP + CAP * TL_SIZE, HEAD_BASE];
+const SLOT_AT = [20, 42, 56]; // three empty 9:16 slots
+const SLOT_FILLED = 0; // the first one is solid: the starting image (-1 for three outlines)
+const SLOT_IN = [8, 8, 6];
+const SLOT_H = 176;
+const SLOT_W = (SLOT_H * 9) / 16;
+const SLOT_GAP = (inkWidth('IMAGES', TL_SIZE) - 3 * SLOT_W) / 2; // the row is as wide as IMAGES
 
 const SceneTL: React.FC<{ f: number }> = ({ f }) => {
   const keys = Math.min(TYPE_KEYS, Math.max(0, f - TYPE_START));
   const shown = [Math.min(keys, TYPE_LINES[0].length), Math.max(0, keys - TYPE_LINES[0].length - 1)];
   const caretLine = keys > TYPE_LINES[0].length ? 1 : 0;
-  const caret = f < TYPE_END || f >= CARET_REST ? 1 : blink(f - TYPE_END, CARET_PERIOD);
+  const caretOn = f < CARET_OFF || f >= CARET_REST || Math.floor((f - CARET_OFF) / CARET_HALF) % 2 === 1;
   return (
-    <div style={{ position: 'absolute', inset: 0, ...gridBg(AZ.lightBg, AZ.lightGrid, 28 - COL[0], -ROW[0]) }}>
+    <div style={{ position: 'absolute', inset: 0, ...gridBg(LIGHT, AZ.lightGrid, STAGE_GRID_X - COL[0], -ROW[0]) }}>
       <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 80% 70% at 28% 18%, rgba(255,255,255,0.9), rgba(255,255,255,0) 70%)' }} />
-      {FRAME_AT.map((at, i) => {
-        const k = ramp(f, at, FRAME_IN[i], EASE.snappy);
+      {TYPE_LINES.map((word, i) => (
+        <Line key={word} of={word} x={PAD} base={TL_BASE[i]} size={TL_SIZE} color={AZ.ink}>
+          {word.slice(0, shown[i])}
+          {caretLine === i && (
+            <span style={{ display: 'inline-block', width: '0.07em', height: '0.82em', marginLeft: '0.055em', verticalAlign: '-0.06em', background: AZ.lightAccent, opacity: caretOn ? 1 : 0 }} />
+          )}
+        </Line>
+      ))}
+      {SLOT_AT.map((at, i) => {
+        const k = ramp(f, at, SLOT_IN[i], EASE.snappy);
         if (k <= 0) return null;
         return (
           <div
             key={at}
             style={{
               position: 'absolute',
-              left: PAD + i * (FRAME_BOX.w + FRAME_BOX.gap),
-              top: FRAME_BOX.top,
-              width: FRAME_BOX.w,
-              height: FRAME_BOX.h,
+              left: PAD + i * (SLOT_W + SLOT_GAP),
+              top: FOOT_BASE - SLOT_H,
+              width: SLOT_W,
+              height: SLOT_H,
               boxSizing: 'border-box',
-              border: `${FRAME_BOX.stroke}px solid ${AZ.ink}`,
-              borderRadius: FRAME_BOX.r,
+              border: `4px solid ${i === SLOT_FILLED ? AZ.lightAccent : AZ.ink}`,
+              background: i === SLOT_FILLED ? AZ.lightAccent : undefined,
+              borderRadius: 14,
               opacity: Math.min(1, k * 2),
               transform: `translateY(${((1 - k) * 22).toFixed(2)}px) scale(${mix(0.9, 1, k).toFixed(4)})`,
               transformOrigin: '50% 100%',
@@ -152,40 +194,34 @@ const SceneTL: React.FC<{ f: number }> = ({ f }) => {
           />
         );
       })}
-      {TYPE_LINES.map((word, i) => (
-        <Line key={word} of={word} x={PAD} base={TL_BASE[i]} size={TL_SIZE} color={AZ.ink}>
-          {word.slice(0, shown[i])}
-          {caretLine === i && (
-            <span style={{ display: 'inline-block', width: '0.075em', height: `${CAP}em`, marginLeft: '0.03em', background: AZ.lightAccent, opacity: caret }} />
-          )}
-        </Line>
-      ))}
     </div>
   );
 };
 
 // ---------- top-right: 8-SECOND VERTICAL CLIPS, the panel punches in on the 8 ----------
-const EIGHT = 360;
 const EIGHT_ADVANCE = 400; // the 8's advance width, 1/1000 em
-const EIGHT_BASE = PAD + CAP * EIGHT; // 300: the 8 hangs from the top margin
-const SECOND_SIZE = 100;
-const SECOND_X = PAD + ((EIGHT_ADVANCE + TRACK - INK['8'][0]) * EIGHT + INK['-SECOND'][0] * SECOND_SIZE) / 1000; // set straight after the 8, as one word
-const TR_SIZE = 120;
-const TR_BASE = [406, 506];
-const LINE_AT = [8, 24]; // -SECOND, then VERTICAL CLIPS
+const EIGHT_RUN = ((EIGHT_ADVANCE + TRACK - INK['8'][0]) * EIGHT) / 1000; // from the 8's ink to where the next glyph starts
+const SECOND_SIZE = ((WIDE_R - EIGHT_RUN) * 1000) / (INK['-SECOND'][0] + INK['-SECOND'][1] + 6 * TRACK); // 104: "8-SECOND" fills the text width
+const SECOND_X = PAD + EIGHT_RUN + (INK['-SECOND'][0] * SECOND_SIZE) / 1000; // set straight after the 8, as one word
+const LINE_AT = [8, 23]; // -SECOND, then VERTICAL CLIPS
 const LINE_IN = 5;
 const PUNCH = { at: 35, frames: 10, zoom: 1.85, blur: 5 };
-const PIVOT = { x: PAD + inkWidth('8', EIGHT) / 2, y: EIGHT_BASE - (CAP * EIGHT) / 2 }; // the middle of the 8
+const EIGHT_MID = HEAD_BASE - (CAP * EIGHT) / 2;
+const PIVOT = { x: PAD, y: EIGHT_MID }; // the 8's left edge, half-way up: the left margin holds through the zoom, as in the demo
+// the panel's own grid and glow, large enough to fill the panel at the wide end of the zoom (offsets in whole cells)
+const WORLD = { x: -64, y: -192, w: 1088, h: 1152 };
+const GLOW = { x: PAD + 120, y: EIGHT_MID, w: 840, h: 760 };
 
 const SceneTR: React.FC<{ f: number }> = ({ f }) => {
   const zip = ramp(f, PUNCH.at, PUNCH.frames, EASE.smooth);
   const scale = mix(1, PUNCH.zoom, zip) / PUNCH.zoom; // the poster is the zoomed-in end, drawn at 1
-  const blur = PUNCH.blur * PUNCH.zoom * Math.sin(Math.PI * zip); // on screen: 5 px x the demo's zoom
-  const line = (at: number) => ramp(f, at, LINE_IN, EASE.out);
-  const step = (k: number): React.CSSProperties => ({ opacity: k, transform: `translateX(${((1 - k) * -30).toFixed(2)}px)` });
-  const eight = ramp(f, PUNCH.at, LINE_IN, EASE.out);
+  const blur = PUNCH.blur * PUNCH.zoom * Math.sin(Math.PI * zip); // on screen: the demo's 5 px times its zoom
+  const stepIn = (at: number): React.CSSProperties => {
+    const k = ramp(f, at, LINE_IN, EASE.out);
+    return { opacity: k, transform: `translateX(${((1 - k) * -30).toFixed(2)}px)` };
+  };
   return (
-    <div style={{ position: 'absolute', inset: 0, background: AZ.bg }}>
+    <div style={{ position: 'absolute', inset: 0, background: DARK }}>
       <div
         style={{
           position: 'absolute',
@@ -195,22 +231,22 @@ const SceneTR: React.FC<{ f: number }> = ({ f }) => {
           filter: blur > 0.2 ? `blur(${blur.toFixed(2)}px)` : undefined,
         }}
       >
-        {/* the grid belongs to the panel's world, so it zooms too; at rest it lines up with the stage's grid */}
-        <div style={{ position: 'absolute', left: -192, top: -192, width: 1088, height: 1152, ...gridBg(AZ.bg, AZ.darkGrid, 28 - COL[1], -ROW[0]) }} />
+        {/* the grid is part of the panel's world, so it zooms too; at rest it lines up with the stage's grid */}
+        <div style={{ position: 'absolute', left: WORLD.x, top: WORLD.y, width: WORLD.w, height: WORLD.h, ...gridBg(DARK, AZ.darkGrid, STAGE_GRID_X - COL[1], -ROW[0]) }} />
         <div
           style={{
             position: 'absolute',
-            left: PIVOT.x - 420,
-            top: PIVOT.y - 380,
-            width: 840,
-            height: 760,
+            left: GLOW.x - GLOW.w / 2,
+            top: GLOW.y - GLOW.h / 2,
+            width: GLOW.w,
+            height: GLOW.h,
             background: 'radial-gradient(ellipse, rgba(32,214,199,0.24), rgba(32,214,199,0.07) 46%, rgba(32,214,199,0) 70%)',
           }}
         />
-        <Line of="8" x={PAD} base={EIGHT_BASE} size={EIGHT} color={AZ.accent} style={{ opacity: eight }} />
-        <Line of="-SECOND" x={SECOND_X} base={EIGHT_BASE} size={SECOND_SIZE} color={AZ.text} style={step(line(LINE_AT[0]))} />
-        <Line of="VERTICAL" x={PAD} base={TR_BASE[0]} size={TR_SIZE} color={AZ.text} style={step(line(LINE_AT[1]))} />
-        <Line of="CLIPS" x={PAD} base={TR_BASE[1]} size={TR_SIZE} color={AZ.text} style={step(line(LINE_AT[1]))} />
+        <Line of="8" x={PAD} base={HEAD_BASE} size={EIGHT} color={AZ.accent} style={{ opacity: ramp(f, PUNCH.at, LINE_IN, EASE.out), textShadow: '0 0 70px rgba(32,214,199,0.45)' }} />
+        <Line of="-SECOND" x={SECOND_X} base={HEAD_BASE} size={SECOND_SIZE} color={AZ.text} style={stepIn(LINE_AT[0])} />
+        <Line of="VERTICAL" x={PAD} base={TR_BASE[0]} size={TR_SIZE} color={AZ.text} style={stepIn(LINE_AT[1])} />
+        <Line of="CLIPS" x={PAD} base={TR_BASE[1]} size={TR_SIZE} color={AZ.text} style={stepIn(LINE_AT[1])} />
       </div>
     </div>
   );
@@ -218,25 +254,12 @@ const SceneTR: React.FC<{ f: number }> = ({ f }) => {
 
 // ---------- bottom-left: SHORT / TAGLISH / VOICEOVERS drop in ----------
 const DROPS: [string, number][] = [
-  ['SHORT', 13],
-  ['TAGLISH', 28],
+  ['SHORT', 12],
+  ['TAGLISH', 27],
   ['VOICEOVERS', 52],
 ];
 const DROP = { frames: 8, from: -70, scale: 1.12 };
-const STACK_GAP = 18;
-
-/** Baselines of a stack of fitted lines, centred in the panel's height. */
-const stack = (sizes: number[], gap: number) => {
-  const total = sizes.reduce((a, s) => a + CAP * s, 0) + gap * (sizes.length - 1);
-  let y = (PH - total) / 2;
-  return sizes.map((s) => {
-    y += CAP * s;
-    const base = y;
-    y += gap;
-    return base;
-  });
-};
-const BL_SIZE = DROPS.map(([w]) => fit(w, WIDE_L));
+const BL_SIZE = DROPS.map(([w]) => fit(w, WIDE_L)); // 215, 173, 114: each word fills the width
 const BL_BASE = stack(BL_SIZE, STACK_GAP);
 
 const SceneBL: React.FC<{ f: number }> = ({ f }) => (
@@ -257,7 +280,7 @@ const SceneBL: React.FC<{ f: number }> = ({ f }) => (
           style={{
             opacity: Math.min(1, s * 3),
             transform: `translateY(${((1 - k) * DROP.from).toFixed(2)}px) scale(${mix(DROP.scale, 1, k).toFixed(4)})`,
-            transformOrigin: '0% 80%',
+            transformOrigin: '0% 80%', // the left end of the baseline
           }}
         />
       );
@@ -269,31 +292,32 @@ const SceneBL: React.FC<{ f: number }> = ({ f }) => (
 const SLIDE_AT = { PROMPTS: 4, FOR: 17, GOOGLE: 31, FLOW: 48 };
 const SLIDE = { frames: 10, from: -60 };
 const BR_LINES = ['PROMPTS', 'FOR GOOGLE', 'FLOW'];
-const BR_SIZE = BR_LINES.map((w) => fit(w, WIDE_R));
+const BR_SIZE = BR_LINES.map((w) => fit(w, WIDE_R)); // 140, 110, 247: each line fills the width
 const BR_BASE = stack(BR_SIZE, STACK_GAP);
 
 const SceneBR: React.FC<{ f: number }> = ({ f }) => {
-  const slide = (at: number): React.CSSProperties => {
+  const slideIn = (at: number): React.CSSProperties => {
     const k = ramp(f, at, SLIDE.frames, EASE.snappy);
     return { display: 'inline-block', opacity: k, transform: `translateX(${((1 - k) * SLIDE.from).toFixed(2)}px)` };
   };
   return (
-    <div style={{ position: 'absolute', inset: 0, background: AZ.accent }}>
+    <div style={{ position: 'absolute', inset: 0, background: TEAL }}>
       <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 90% 80% at 24% 14%, rgba(138,243,232,0.6), rgba(138,243,232,0) 70%)' }} />
       <Line of="PROMPTS" x={PAD} base={BR_BASE[0]} size={BR_SIZE[0]} color={AZ.ink}>
-        <span style={slide(SLIDE_AT.PROMPTS)}>PROMPTS</span>
+        <span style={slideIn(SLIDE_AT.PROMPTS)}>PROMPTS</span>
       </Line>
       <Line of="FOR GOOGLE" x={PAD} base={BR_BASE[1]} size={BR_SIZE[1]} color={AZ.ink}>
-        <span style={slide(SLIDE_AT.FOR)}>FOR</span> <span style={slide(SLIDE_AT.GOOGLE)}>GOOGLE</span>
+        <span style={slideIn(SLIDE_AT.FOR)}>FOR</span> <span style={slideIn(SLIDE_AT.GOOGLE)}>GOOGLE</span>
       </Line>
       <Line of="FLOW" x={PAD} base={BR_BASE[2]} size={BR_SIZE[2]} color={AZ.ink}>
-        <span style={slide(SLIDE_AT.FLOW)}>FLOW</span>
+        <span style={slideIn(SLIDE_AT.FLOW)}>FLOW</span>
       </Line>
     </div>
   );
 };
 
 // ---------- the board ----------
+// `rim` is a hairline that keeps a dark panel's edge readable against the dark seam.
 const PANELS: { col: number; row: number; Scene: React.FC<{ f: number }>; rim?: string }[] = [
   { col: 0, row: 0, Scene: SceneTL },
   { col: 1, row: 0, Scene: SceneTR, rim: 'rgba(138,243,232,0.16)' },
@@ -306,7 +330,7 @@ export const Panels: React.FC = () => {
   useSiteFonts();
   return (
     <AbsoluteFill style={{ background: AZ.bg }}>
-      <DarkStage haze={{ x: SAFE_V.cx, y: SAFE_V.cy, w: 1700, h: 1700, o: 0.7 }} />
+      <DarkStage gridOffset={STAGE_GRID_X} haze={{ x: SAFE_V.cx, y: SAFE_V.cy, w: 1700, h: 1700, o: 0.7 }} />
       {PANELS.map(({ col, row, Scene, rim }) => (
         <div key={`${col}${row}`} style={{ position: 'absolute', left: COL[col], top: ROW[row], width: PW, height: PH, borderRadius: RADIUS, overflow: 'hidden' }}>
           <Scene f={f} />

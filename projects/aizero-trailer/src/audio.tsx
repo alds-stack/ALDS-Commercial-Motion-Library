@@ -87,6 +87,12 @@ export const CUES: Cue[] = [
   // 8 four panels
   on(S.panels.from, 'hit', 0.6, 30, 'hard cut into the four panels'),
   { at: S.panels.from + 2 - DELAY, sfx: 'keys', volume: 0.5, dur: 19, fadeOut: 3, note: 'STARTING IMAGES types on' },
+  // the music is quiet under this shot, so each heavy move in the panels gets a light hit
+  // (src/shots/Panels.tsx, stagger table: the drops are in place 3 frames after they start)
+  on(S.panels.from + 15, 'hit', 0.32, 24, 'SHORT drops in'),
+  on(S.panels.from + 30, 'hit', 0.32, 24, 'TAGLISH drops in'),
+  on(S.panels.from + 45, 'hit', 0.42, 28, 'the panel punches in on the 8'),
+  on(S.panels.from + 55, 'hit', 0.36, 24, 'VOICEOVERS drops in'),
   // 8 → 9 doors
   on(DOORS_AT + 20, 'air', 0.6, 46, 'the poster splits open', { fadeOut: 10 }),
   // 9 rail: flow, dead stop, marker, un-pause
@@ -100,7 +106,8 @@ export const CUES: Cue[] = [
   // 9 → 10 spin zoom
   on(SPIN_AT, 'airZoom', 0.7, 20, 'spin zoom, into the biggest hit of the music'),
   // 10 end card: the line breaks into grain and re-forms as the URL
-  { at: S.end.from + 77, sfx: 'grain', volume: 0.32, dur: URL_AT - (S.end.from + 77), fadeIn: 26, fadeOut: 2, skip: 60, note: 'grain, while the line is broken up' },
+  // src/shots/EndCard.tsx: the title breaks up from local frame 74, the cloud condenses from 102
+  { at: S.end.from + 74, sfx: 'grain', volume: 0.32, dur: URL_AT - (S.end.from + 74), fadeIn: 4, fadeOut: 14, skip: 60, note: 'grain, while the line is broken up' },
   on(URL_AT, 'drum', 0.75, 110, 'the URL forms', { fadeOut: 40 }),
 ];
 

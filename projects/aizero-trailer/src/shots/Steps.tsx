@@ -86,9 +86,9 @@ const PANEL_Y = 626;
 const PANEL_PNG = { w: 2340, h: 2694 }; // both panel captures; the panel's box starts at their top-left
 const PANEL_IMG_H = (PANEL_W * PANEL_PNG.h) / PANEL_PNG.w;
 const PANEL_RADIUS = 7; // the site's 3 css px
-const PANEL_FADE = 26; // the crop's lower edge melts into the stage
-const VERIFY_CROP = 258; // css px from the top: down to the end of the sentence's third line
-const POST_CROP = 115; // the small line and the headline, stopping above the rule
+// crops, in css px from the panel's top; `fade` is how many frame px of the lower edge melt into the stage
+const VERIFY_CROP = { h: 258, fade: 26 }; // down to the end of the sentence's third line
+const POST_CROP = { h: 115, fade: 44 }; // the small line and the headline, stopping above the rule
 // "Step 04 of 05 · Verify" is 13 css px, under 32 px on screen, so it is dimmed to texture
 const SMALL_LINE = { x: 18, y: 24, w: 200, h: 26, dim: 0.5 }; // css px inside the panel
 
@@ -101,26 +101,33 @@ const PHRASE = {
   cy: (WORDS.product.y + WORDS.product.h / 2) * PANEL_K,
 };
 const LOOP = {
-  cx: (PHRASE.x0 + PHRASE.x1) / 2,
-  cy: PHRASE.cy - 3, // the words carry more above their middle than below (the next line is close)
-  rx: (PHRASE.x1 - PHRASE.x0) / 2 + 20,
-  ry: 33,
-  tilt: -1.5, // degrees
-  start: -2.3, // radians: the pen comes down top left and goes round clockwise
-  turns: 1.08,
-  shrink: 0.04, // the radius closes in along the stroke, so the end does not meet the start
-  tuck: 0.2, // the last stretch dips inside the loop
-  stroke: 6.5,
+  cx: (PHRASE.x0 + PHRASE.x1) / 2 + 10.3, // right of the phrase's middle: the left end has to pass between "the" and "product"
+  cy: PHRASE.cy - 2, // the next line of the sentence is closer than the label above
+  rxLeft: (PHRASE.x1 - PHRASE.x0) / 2 + 19.75, // 258: tight on the left
+  rxRight: (PHRASE.x1 - PHRASE.x0) / 2 + 49.75, // 288: looser on the right, where the line is empty
+  ry: 36,
+  // super-ellipse exponents (the demo uses 3 all round): blunt where the "p" hangs below the line, rounder on the free side
+  n: { topLeft: 3.5, bottomLeft: 5, topRight: 3, bottomRight: 3.5 },
+  tilt: -1.5, // degrees: the left end sits lower, under the "p"
+  start: -0.25, // radians: the pen comes down on the right-hand end ...
+  turns: -1.08, // ... and goes once round anticlockwise, plus a little
+  shrink: 0.02, // the radius closes in along the stroke
+  tuck: { from: 0.9, x: 0.05, y: 0.22 }, // past the full turn the stroke turns inside the loop, so its end does not meet its start
+  stroke: 6,
 };
-const SE = 2 / 3; // super-ellipse exponent 2/n, n = 3
-const TICK = { gap: 15, stroke: 6.5 }; // the tick's foot stands this far above the loop
-const ROUGH = { frequency: 0.022, scale: 5 }; // hand wobble (the demo's feTurbulence, sized for a smaller loop)
+const TICK = { gap: 15, rise: 34, stroke: 6 }; // the tick's foot stands `gap` above the loop
+const ROUGH = { frequency: 0.022, scale: 4.5 }; // hand wobble: the demo's feTurbulence, scaled down with the loop
 const INK_PAD = 40;
-const INK_BOX = { x: LOOP.cx - LOOP.rx - INK_PAD, y: LOOP.cy - LOOP.ry - TICK.gap - 34 - INK_PAD, w: 2 * (LOOP.rx + INK_PAD), h: 2 * LOOP.ry + TICK.gap + 34 + 2 * INK_PAD };
+const INK_BOX = {
+  x: LOOP.cx - LOOP.rxLeft - INK_PAD,
+  y: LOOP.cy - LOOP.ry - TICK.gap - TICK.rise - INK_PAD,
+  w: LOOP.rxLeft + LOOP.rxRight + 2 * INK_PAD,
+  h: 2 * LOOP.ry + TICK.gap + TICK.rise + 2 * INK_PAD,
+};
 
 // the two captions
 const REST_CAPTION = { y: 692, size: 64 };
-const FREEZE_CAPTION = { y: 1236, size: 84, rise: 24 };
+const FREEZE_CAPTION = { y: 1246, size: 84, rise: 24 };
 
 // the pause signal
 const BRACKETS = { x0: 36, y0: 204, x1: 1044, y1: 1336, arm: 64, line: 4, travel: 40, color: 'rgba(247,247,245,0.9)' };
@@ -159,17 +166,18 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 const loopPath = (() => {
-  const N = 220;
+  const N = 260;
   const pts: string[] = [];
   for (let i = 0; i <= N; i++) {
     const u = i / N;
     const a = LOOP.start + u * Math.PI * 2 * LOOP.turns;
-    const kx = 1 - LOOP.shrink * u;
-    const ky = kx - LOOP.tuck * smooth(0.86, 1, u);
     const c = Math.cos(a);
     const s = Math.sin(a);
-    const px = Math.sign(c) * Math.pow(Math.abs(c), SE) * LOOP.rx * kx;
-    const py = Math.sign(s) * Math.pow(Math.abs(s), SE) * LOOP.ry * ky;
+    const e = 2 / (c < 0 ? (s < 0 ? LOOP.n.topLeft : LOOP.n.bottomLeft) : s < 0 ? LOOP.n.topRight : LOOP.n.bottomRight);
+    const k = 1 - LOOP.shrink * u;
+    const tuck = smooth(LOOP.tuck.from, 1, u);
+    const px = Math.sign(c) * Math.pow(Math.abs(c), e) * (c < 0 ? LOOP.rxLeft : LOOP.rxRight) * k * (1 - LOOP.tuck.x * tuck);
+    const py = Math.sign(s) * Math.pow(Math.abs(s), e) * LOOP.ry * k * (1 - LOOP.tuck.y * tuck);
     pts.push(`${(LOOP.cx + px).toFixed(1)} ${(LOOP.cy + py).toFixed(1)}`);
   }
   return `M ${pts.join(' L ')}`;
@@ -178,42 +186,44 @@ const loopPath = (() => {
 const tickPath = (key: (typeof WORD_KEYS)[number]) => {
   const x = (WORDS[key].x + WORDS[key].w / 2) * PANEL_K - 3;
   const y = LOOP.cy - LOOP.ry - TICK.gap;
-  return `M ${(x - 16).toFixed(1)} ${(y - 14).toFixed(1)} L ${(x - 4).toFixed(1)} ${y.toFixed(1)} L ${(x + 22).toFixed(1)} ${(y - 34).toFixed(1)}`;
+  return `M ${(x - 16).toFixed(1)} ${(y - 14).toFixed(1)} L ${(x - 4).toFixed(1)} ${y.toFixed(1)} L ${(x + 22).toFixed(1)} ${(y - TICK.rise).toFixed(1)}`;
 };
 
 // ---------- pieces ----------
 const EDGE_MASK = `linear-gradient(to right, transparent ${EDGE_FADE[0]}px, #000 ${EDGE_FADE[1]}px, #000 ${W - EDGE_FADE[1]}px, transparent ${W - EDGE_FADE[0]}px)`;
-const CROP_MASK = `linear-gradient(to bottom, #000 calc(100% - ${PANEL_FADE}px), transparent 100%)`;
 
-/** The top of a real step panel, opening downward from under the rail. `crop` is in css px. */
-const Panel: React.FC<{ name: 'verify' | 'post'; crop: number; open: number; children?: React.ReactNode }> = ({ name, crop, open, children }) => (
-  <div
-    style={{
-      position: 'absolute',
-      left: PANEL_X,
-      top: PANEL_Y,
-      width: PANEL_W,
-      height: crop * PANEL_K * open,
-      overflow: 'hidden',
-      borderRadius: `${PANEL_RADIUS}px ${PANEL_RADIUS}px 0 0`,
-      maskImage: CROP_MASK,
-      WebkitMaskImage: CROP_MASK,
-    }}
-  >
-    <Img src={staticFile(`textures/v/panel-${name}.png`)} style={{ position: 'absolute', left: 0, top: 0, width: PANEL_W, height: PANEL_IMG_H }} />
+/** The top of a real step panel, wiping open downward from under the rail. */
+const Panel: React.FC<{ name: 'verify' | 'post'; crop: { h: number; fade: number }; open: number; children?: React.ReactNode }> = ({ name, crop, open, children }) => {
+  const mask = `linear-gradient(to bottom, #000 calc(100% - ${crop.fade}px), transparent 100%)`;
+  return (
     <div
       style={{
         position: 'absolute',
-        left: SMALL_LINE.x * PANEL_K,
-        top: SMALL_LINE.y * PANEL_K,
-        width: SMALL_LINE.w * PANEL_K,
-        height: SMALL_LINE.h * PANEL_K,
-        background: `rgba(11,13,13,${SMALL_LINE.dim})`, // the panel's own flat background, so only the line dims
+        left: PANEL_X,
+        top: PANEL_Y,
+        width: PANEL_W,
+        height: crop.h * PANEL_K * open,
+        overflow: 'hidden',
+        borderRadius: `${PANEL_RADIUS}px ${PANEL_RADIUS}px 0 0`,
+        maskImage: mask,
+        WebkitMaskImage: mask,
       }}
-    />
-    {children}
-  </div>
-);
+    >
+      <Img src={staticFile(`textures/v/panel-${name}.png`)} style={{ position: 'absolute', left: 0, top: 0, width: PANEL_W, height: PANEL_IMG_H }} />
+      <div
+        style={{
+          position: 'absolute',
+          left: SMALL_LINE.x * PANEL_K,
+          top: SMALL_LINE.y * PANEL_K,
+          width: SMALL_LINE.w * PANEL_K,
+          height: SMALL_LINE.h * PANEL_K,
+          background: `rgba(11,13,13,${SMALL_LINE.dim})`, // the panel's own flat background, so only the line dims
+        }}
+      />
+      {children}
+    </div>
+  );
+};
 
 const Bracket: React.FC<{ x: number; y: number; sx: 1 | -1; sy: 1 | -1; s: number }> = ({ x, y, sx, sy, s }) => {
   const edge = `${BRACKETS.line}px solid ${BRACKETS.color}`;
@@ -286,7 +296,7 @@ export const Steps: React.FC = () => {
   // ---- the pause signal ----
   const flash = frame >= FREEZE && frame < FREEZE + FLASH_FRAMES ? FLASH_PEAK * (1 - ramp(frame, FREEZE, 4, EASE.out)) : 0;
   const fade = 1 - ramp(frame, THAW, INK_OUT, EASE.out); // everything the pause put on screen leaves with this
-  const bracket = frame >= FREEZE ? ramp(frame, FREEZE, BRACKETS_IN, EASE.snappy) * (1 - ramp(frame, THAW, INK_OUT, EASE.exit)) : 0;
+  const bracket = frame >= FREEZE ? ramp(frame, FREEZE, BRACKETS_IN, EASE.snappy) * fade : 0;
   const paused = frame >= FREEZE && fade > 0.001;
 
   // ---- the panels ----

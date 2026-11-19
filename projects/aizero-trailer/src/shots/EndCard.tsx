@@ -10,10 +10,11 @@
 // back to 0.55), and the stray grains blown out and drawn back in.
 // Changed: text, fonts and colours; the frame is 9:16; the filter numbers are re-set
 // for 170 px type (see "the grain" below); the glow has settled by the hit instead of
-// six frames after it, so nothing moves once the URL is sharp. Left out, as this film
-// has no corner marks: the HUD corners, the centre ticks and the selection box. The
-// demo's one-off light streak is the stage's own streak here, which goes out with the
-// title and comes back under the URL.
+// six frames after it, so nothing moves once the URL is sharp; the swap is an
+// equal-power cross-fade, not a linear one. Left out, as this film has no corner marks:
+// the HUD corners, the centre ticks and the selection box. The demo's one-off light
+// streak is the stage's own streak here, which goes out with the title and comes back
+// under the URL.
 import React, { useId } from 'react';
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from 'remotion';
 import { AZ, FONT, SAFE_V, useSiteFonts } from '../brand';
@@ -34,15 +35,15 @@ const TITLE_SIZE = 170;
 const TITLE_TRACK = 0.012; // em, as on the opening title
 const TITLE_Y = [753, 906] as const; // baselines, 0.9 line height; the pair's capitals span 634–906
 const TITLE_INK = [
-  { x: 113, w: 854 }, // where each line's ink sits, for the stray grains
-  { x: 173, w: 734 },
+  { x: 118, w: 844 }, // where each line's ink sits (measured), for the stray grains
+  { x: 182, w: 716 },
 ] as const;
 
 const SITE_URL = 'AIZERO.PAGES.DEV';
-const URL_SIZE = 150; // the largest that keeps the line inside x 80–1000 at this tracking
+const URL_SIZE = 150; // at this tracking the ink spans x 84–995, just inside the 1000 limit
 const URL_TRACK = 0.04; // em, as on the look frame
 const URL_Y = 823; // baseline; capitals span 718–823
-const URL_INK = { x: 81, w: 918 };
+const URL_INK = { x: 84, w: 912 };
 const CAP = 0.703; // Bebas Neue cap height, em
 
 const NOTE = 'Your own AI tools and generation credits are needed.';
@@ -97,21 +98,26 @@ const rand = (seed: number) => {
 };
 
 // Stray grains: they start on the title's letters, are blown out by the burst, and are
-// drawn into the URL's letters faster and faster as the cloud condenses.
-const SAND_UNIT = TITLE_SIZE / 26; // px per demo unit for how far they are blown
-const SAND = Array.from({ length: 170 }, (_, i) => {
+// drawn into the URL's letters faster and faster as the cloud condenses. Distances are
+// the demo's scaled with the type, then a little further, because this cloud is two
+// heavy lines deep and would hide them; sizes are not scaled, or they would be bubbles.
+const SAND_UNIT = TITLE_SIZE / 26; // px per demo unit
+const SAND_THROW = { x: 1.2, y: 1.5 };
+const SAND_JITTER = 1.2 * SAND_UNIT; // how far a grain hops with each new noise picture
+const SAND = Array.from({ length: 240 }, (_, i) => {
   const r = (k: number) => rand(i * 13.7 + k * 101.3);
   const line = r(12) < TITLE_INK[0].w / (TITLE_INK[0].w + TITLE_INK[1].w) ? 0 : 1;
   const ang = r(3) * Math.PI * 2;
   return {
+    color: line === 0 ? AZ.text : AZ.soft, // a grain keeps the colour of the line it left
     hx: TITLE_INK[line].x + r(1) * TITLE_INK[line].w,
     hy: TITLE_Y[line] - r(2) * CAP * TITLE_SIZE,
-    dx: Math.cos(ang) * (8 + r(4) * 26) * SAND_UNIT,
-    dy: Math.sin(ang) * (5 + r(5) * 14) * SAND_UNIT,
+    dx: Math.cos(ang) * (8 + r(4) * 26) * SAND_UNIT * SAND_THROW.x,
+    dy: Math.sin(ang) * (5 + r(5) * 14) * SAND_UNIT * SAND_THROW.y,
     tx: URL_INK.x + r(6) * URL_INK.w,
     ty: URL_Y - r(7) * CAP * URL_SIZE,
-    size: 1.1 + r(8) * 1.9,
-    alpha: 0.25 + r(9) * 0.6,
+    size: 1.3 + r(8) * 2,
+    alpha: 0.45 + r(9) * 0.55,
     lag: r(10) * 3, // frames; a late start for each grain
     ph: r(11) * Math.PI * 2,
   };
@@ -136,7 +142,7 @@ export const EndCard: React.FC = () => {
   const core = loose > 0 ? 'core' : 'SourceGraphic';
   const note = ramp(frame, NOTE_IN[0], NOTE_IN[1] - NOTE_IN[0], EASE.out);
 
-  const type: React.CSSProperties = { fontFamily: FONT.display, textRendering: 'geometricPrecision' };
+  const face: React.CSSProperties = { fontFamily: FONT.display, textRendering: 'geometricPrecision' };
 
   return (
     <AbsoluteFill style={{ background: AZ.bg, overflow: 'hidden' }}>
@@ -179,10 +185,10 @@ export const EndCard: React.FC = () => {
 
         {/* stray grains */}
         {burst > 0 && frame < SAND_OUT[1] && (
-          <g fill={AZ.soft}>
+          <g>
             {SAND.map((s, i) => {
               const pull = seg(frame, [PULL[0] + s.lag, PULL[1] + s.lag * 0.4], Easing.in(Easing.poly(4)));
-              const jitter = Math.sin(boil * 1.7 + s.ph) * 5 * burst * (1 - pull);
+              const jitter = Math.sin(boil * 1.7 + s.ph) * SAND_JITTER * burst * (1 - pull);
               const sx = s.hx + s.dx * burst;
               const sy = s.hy + s.dy * burst + jitter;
               const a = s.alpha * burst * (1 - seg(frame, SAND_OUT, OUT_CUBIC)) * (0.55 + 0.45 * Math.abs(Math.sin(boil * 0.9 + s.ph)));
@@ -193,6 +199,7 @@ export const EndCard: React.FC = () => {
                   cx={(sx + (s.tx - sx) * pull).toFixed(2)}
                   cy={(sy + (s.ty - sy) * pull).toFixed(2)}
                   r={(s.size * (1 - 0.4 * pull)).toFixed(2)}
+                  fill={s.color}
                   opacity={a.toFixed(3)}
                 />
               );
@@ -203,7 +210,7 @@ export const EndCard: React.FC = () => {
         {/* the title and the URL go through the same filter; they swap inside the boil */}
         <g filter={`url(#${fid})`}>
           {cond < 1 && (
-            <g opacity={titleIn} style={{ ...type, fontSize: TITLE_SIZE, letterSpacing: `${TITLE_TRACK}em` }}>
+            <g opacity={titleIn} style={{ ...face, fontSize: TITLE_SIZE, letterSpacing: `${TITLE_TRACK}em` }}>
               <text x={CX + (TITLE_TRACK * TITLE_SIZE) / 2} y={TITLE_Y[0]} textAnchor="middle" fill={AZ.text}>
                 {TITLE_LINES[0]}
               </text>
@@ -220,7 +227,7 @@ export const EndCard: React.FC = () => {
               fill={AZ.text}
               opacity={urlIn}
               transform={`translate(${CX} ${CY}) scale(${(1 + MARK_SWELL * (1 - lock)).toFixed(5)}) translate(${-CX} ${-CY})`}
-              style={{ ...type, fontSize: URL_SIZE, letterSpacing: `${URL_TRACK}em` }}
+              style={{ ...face, fontSize: URL_SIZE, letterSpacing: `${URL_TRACK}em` }}
             >
               {SITE_URL}
             </text>
