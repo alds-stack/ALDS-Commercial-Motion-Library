@@ -12,7 +12,7 @@ const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 // the file's start (measured on the files, see ATTRIBUTION.md). For a hit it is the
 // attack (where the level first reaches half its peak): that is what the ear takes as
 // "the hit". For a whoosh it is the loudest point, which goes on the fastest frame.
-const SFX = {
+export const SFX = {
   hit: { file: 2299, anchor: 2 }, // short bass hit
   deep: { file: 563, anchor: 5 }, // drum deep impact (the first 4.7 frames of the file are silent)
   drum: { file: 546, anchor: 1 }, // trailer drum hit

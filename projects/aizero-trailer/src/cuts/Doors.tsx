@@ -50,7 +50,7 @@ const Door: React.FC<{ side: 'left' | 'right'; offset: number; vx: number; light
               width: 350,
               opacity: light,
               mixBlendMode: 'screen',
-              background: `linear-gradient(${toward}, rgba(138,243,232,0.5) 0%, rgba(138,243,232,0.14) 30%, rgba(138,243,232,0) 100%)`,
+              background: `linear-gradient(${toward}, rgba(138,243,232,0.36) 0%, rgba(138,243,232,0.1) 30%, rgba(138,243,232,0) 100%)`,
             }}
           />
         )}

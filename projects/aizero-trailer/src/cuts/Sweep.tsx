@@ -72,7 +72,7 @@ export const SweepShape: React.FC<{ frame: number }> = ({ frame }) => {
             bottom: 0,
             left: SOFT * 0.35,
             width: 150,
-            background: 'linear-gradient(90deg, rgba(32,214,199,0) 0%, rgba(32,214,199,0.42) 45%, rgba(32,214,199,0) 100%)',
+            background: 'linear-gradient(90deg, rgba(32,214,199,0) 0%, rgba(32,214,199,0.34) 45%, rgba(32,214,199,0) 100%)',
           }}
         />
       </div>
