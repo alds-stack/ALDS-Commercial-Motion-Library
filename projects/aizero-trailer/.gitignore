@@ -3,3 +3,6 @@ node_modules/
 /out/
 # still frames are kept as JPEG; the full-size PNG renders stay local
 design/styleframes/out/*.png
+# licensed sound effects are fetched, not committed: their licence does not allow
+# passing the files on together with source files (see public/audio/ATTRIBUTION.md)
+public/audio/sfx/*.mp3
