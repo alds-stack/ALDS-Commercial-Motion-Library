@@ -73,7 +73,8 @@ cloud environment with HTTP 403 on 2026-11-19, so it was not used.
 
 Pipeline: Remotion 4.0.484 renders the two soundtracks as 48 kHz WAV (`--codec=wav`);
 `scripts/build.cjs` masters them with ffmpeg 6.1.1 (gain, a limiter run at 192 kHz, back to
-48 kHz) and encodes AAC 320 kb/s into the MP4 next to the picture (video stream copied).
+48 kHz) and encodes AAC-LC 192 kb/s into the MP4 next to the picture. (ffmpeg's AAC encoder at
+160 kb/s overshot this mix's peaks by 4 dB; at 192 kb/s it stays within 0.4 dB.)
 
 How it was measured: each source file was cross-correlated with the encoded films around
 the frame the cue table (`src/audio.tsx`) gives it; the music bed against the version with
@@ -86,7 +87,7 @@ check was repeated with a longer stretch of the file, or above 2.5 kHz.
 | 39 effect cues | each within +0.02 to +0.04 frames of its planned start (1 ms, the encoder) |
 | The track's hits against the planned beat frames | median +0.03 frames |
 | Cuts and key moves against the beat grid fitted on the bed | between −0.15 and +0.89 frames |
-| Version with music | −14.1 LUFS integrated, true peak −1.1 dBTP |
+| Version with music | −14.1 LUFS integrated, true peak −1.2 dBTP |
 | Effects-only version (mastered on its own) | −14.2 LUFS, true peak −1.4 dBTP |
 
 No offset correction is applied anywhere (`DELAY = 0` in `src/audio.tsx`): none was

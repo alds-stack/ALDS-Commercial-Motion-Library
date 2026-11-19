@@ -328,8 +328,9 @@ y 770, not on the middle of the frame. The lower part of the frame is stage only
 
 | File | Content |
 |---|---|
-| `out/aizero-trailer-9x16.mp4` | 1080×1920, music and effects, mastered |
+| `out/aizero-trailer-9x16.mp4` | 1080×1920, music and effects, mastered; H.264 High 4.1 with a keyframe every 2 s and the bitrate capped, AAC 192 kb/s, so phones play it |
 | `out/aizero-trailer-9x16-nomusic.mp4` | Effects only |
+| `out/aizero-trailer-9x16-preview-720p.mp4` | A light copy (720×1280, about 7.5 MB) for watching on a phone |
 | `out/aizero-trailer-16x9.mp4` and its effects-only twin | After the owner has seen the 9:16 film |
 | `projects/aizero-trailer/` | The Remotion project, this brief, the capture and fetch scripts, audio licence records |
 

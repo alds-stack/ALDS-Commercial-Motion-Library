@@ -8,6 +8,7 @@
 //            file stays at or below -1 dBTP, then joins each to the picture
 //                                                         -> out/aizero-trailer-9x16.mp4
 //                                                            out/aizero-trailer-9x16-nomusic.mp4
+//                                                            out/aizero-trailer-9x16-preview-720p.mp4
 //
 // Both versions come from the same timeline, so the picture and the timing of every
 // effect are identical; each is mastered to -14 LUFS on its own. Needs ffmpeg, and the
@@ -26,8 +27,20 @@ const browser = fs.existsSync(shell) ? [`--browser-executable=${shell}`] : [];
 const steps = process.argv.slice(2).length ? process.argv.slice(2) : ['picture', 'audio', 'master'];
 
 const TARGET_LUFS = -14;
+
+// ---- delivery encoding: what phones, TikTok, Reels and Facebook all play ----
+const COLOUR = ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv'];
+const VIDEO_1080 = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-profile:v', 'high', '-level:v', '4.1', '-pix_fmt', 'yuv420p', '-g', '60', '-keyint_min', '30', '-maxrate', '10M', '-bufsize', '20M', '-fps_mode', 'cfr', '-r', '30', ...COLOUR];
+const VIDEO_720 = ['-vf', 'scale=720:1280:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-profile:v', 'high', '-level:v', '3.1', '-pix_fmt', 'yuv420p', '-g', '60', '-keyint_min', '30', '-maxrate', '4M', '-bufsize', '8M', '-fps_mode', 'cfr', '-r', '30', ...COLOUR];
+// AAC-LC at 192 kb/s. (ffmpeg's own AAC encoder at 160 kb/s overshot this mix's peaks by
+// 4 dB, a likely click; at 192 kb/s it stays within 0.4 dB. 320 kb/s is more than phones need.)
+const AUDIO = ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'];
 const CEILING_DB = -1;
 
+const encodeVideo = (input, output, settings) => {
+  console.log('encode', path.relative(root, output));
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-map', '0:v:0', ...settings, '-an', '-movflags', '+faststart+write_colr', output], { cwd: root, stdio: 'inherit' });
+};
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, ...opts });
 const render = (comp, file, extra) => {
   console.log('render', comp, '->', path.relative(root, file));
@@ -70,7 +83,7 @@ if (steps.includes('master')) {
     `alimiter=limit=${Math.pow(10, ceiling / 20).toFixed(4)}:level=false:attack=1:release=50,` +
     'aresample=48000:resampler=soxr';
   const encode = (audio, filter, file) =>
-    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', audio, '-af', filter, '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', file]);
+    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', audio, '-af', filter, ...AUDIO, file]);
 
   // Each version is mastered on its own: the gain and the ceiling are corrected on an
   // encoded probe until it reads -14 LUFS (within 0.2) with a true peak at or under -1 dBTP.
@@ -94,18 +107,27 @@ if (steps.includes('master')) {
     return { before, gain, ceiling, probe: after };
   };
 
-  // the picture is BT.709, limited range; write that into the stream's own colour tags and
-  // the MP4's colr box (Remotion leaves the transfer and the primaries unset), without re-encoding
-  const H264_TAGS = 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0';
+  // The delivered picture is encoded once more, for phones: H.264 High at level 4.1 (the
+  // render's own file is level 4.0 with bitrate peaks above what that level allows, which
+  // phone players can stall on), the bitrate capped, a keyframe every 2 seconds so playback
+  // starts and seeks quickly, constant 30 fps, BT.709 limited range tagged in the stream
+  // and in the MP4's colr box.
+  const delivery = path.join(work, 'picture-delivery.mp4');
+  encodeVideo(picture, delivery, VIDEO_1080);
   const join = (audio, m, name) => {
     const file = path.join(out, name);
-    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', picture, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-bsf:v', H264_TAGS, '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-af', chain(m.gain, m.ceiling), '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart+write_colr', '-shortest', file]);
+    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', delivery, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', chain(m.gain, m.ceiling), ...AUDIO, '-movflags', '+faststart+write_colr', '-shortest', file]);
     const l = loudness(file);
     console.log(`${name}: ${l.I.toFixed(1)} LUFS, true peak ${l.peak.toFixed(1)} dBTP`);
     return { ...l, gainDb: +m.gain.toFixed(2), limiterCeilingDbfs: +m.ceiling.toFixed(2), beforeMastering: m.before };
   };
   const final = join(music, master(music, 'music'), 'aizero-trailer-9x16.mp4');
   const finalNoMusic = join(nomusic, master(nomusic, 'effects-only'), 'aizero-trailer-9x16-nomusic.mp4');
+  // a light copy for watching on a phone over a slow connection (720 x 1280, level 3.1)
+  const preview = path.join(work, 'picture-preview.mp4');
+  encodeVideo(picture, preview, VIDEO_720);
+  run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', preview, '-i', path.join(out, 'aizero-trailer-9x16.mp4'), '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart+write_colr', '-shortest', path.join(out, 'aizero-trailer-9x16-preview-720p.mp4')]);
+  console.log('aizero-trailer-9x16-preview-720p.mp4: made');
   fs.writeFileSync(
     path.join(work, 'master.json'),
     JSON.stringify({ date: new Date().toISOString().slice(0, 10), targetLufs: TARGET_LUFS, ceilingDbtp: CEILING_DB, music: final, effectsOnly: finalNoMusic }, null, 1) + '\n',
