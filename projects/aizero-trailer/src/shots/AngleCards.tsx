@@ -14,9 +14,9 @@ export type AngleKey = (typeof ANGLE_KEYS)[number];
 const CSS = layout.v.angle.proof; // every card is 300 x 420 css px
 export const ANGLE_CARD = { w: 620, h: (620 * CSS.h) / CSS.w }; // size of the centred card on screen
 export const ANGLE_CENTRE = { x: SAFE_V.cx, y: SAFE_V.cy }; // where the centred card sits
-const PITCH = 566; // distance between neighbouring cards
-const SIDE_SCALE = 0.84;
-const SIDE_OPACITY = 0.42;
+export const ANGLE_PITCH = 566; // distance between neighbouring cards
+export const ANGLE_SIDE_SCALE = 0.84;
+export const ANGLE_SIDE_OPACITY = 0.42;
 
 /** One card image at the centred size, positioned by its centre. */
 export const AngleCard: React.FC<{ name: AngleKey; x: number; y: number; scale?: number; opacity?: number; style?: React.CSSProperties }> = ({ name, x, y, scale = 1, opacity = 1, style }) => (
@@ -46,7 +46,7 @@ export const AngleCardsScene: React.FC<{ pos: number; stage?: boolean }> = ({ po
     {ANGLE_KEYS.map((name, i) => {
       const slot = i - pos;
       const k = Math.min(1, Math.abs(slot));
-      return <AngleCard key={name} name={name} x={ANGLE_CENTRE.x + slot * PITCH} y={ANGLE_CENTRE.y} scale={1 - (1 - SIDE_SCALE) * k} opacity={1 - (1 - SIDE_OPACITY) * k} />;
+      return <AngleCard key={name} name={name} x={ANGLE_CENTRE.x + slot * ANGLE_PITCH} y={ANGLE_CENTRE.y} scale={1 - (1 - ANGLE_SIDE_SCALE) * k} opacity={1 - (1 - ANGLE_SIDE_OPACITY) * k} />;
     })}
   </AbsoluteFill>
 );

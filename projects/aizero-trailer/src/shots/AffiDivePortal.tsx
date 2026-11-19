@@ -3,7 +3,7 @@
 // Shot 3. Card: space-camera-moves · drone-dive-landing
 // (demos/camera/space-camera-moves/DroneDiveLanding.tsx).
 // The Affi Zero section lies far below as a tilted slab; the camera dives and
-// lands square on its three steps. Kept from the demo: one travel curve driving
+// lands square on its three steps, on beat 20. Kept from the demo: one travel curve driving
 // tilt, scale and position together (lift before the dive, 25f cubic-in dive that
 // covers 82% of the way, 20f quint-out cushion), the slab hovering over a floor
 // that rushes at the camera, camera motion blur on the dive only, true stillness
@@ -24,9 +24,11 @@ import { AZ, FONT, SAFE_V, useSiteFonts } from '../brand';
 import { EASE, mix, ramp, softShadow } from '../lib/Polish';
 import { DarkStage, Finish } from '../lib/Stage';
 import layout from '../layout.json';
+import { DIVE_LAND_AT, LANGUAGE_BEATS, SHOTS, WINDOW_AT } from '../timeline';
 
-export const AFFI_DIVE_DURATION = 170;
-export const LANGUAGE_DURATION = 148;
+const FROM = SHOTS.affiSteps.from; // film frame of this take's first frame
+export const AFFI_DIVE_DURATION = WINDOW_AT - FROM; // 180: up to the frame the window starts to grow
+export const LANGUAGE_DURATION = SHOTS.affiSteps.duration - AFFI_DIVE_DURATION; // 165
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
@@ -41,11 +43,12 @@ const START_SCALE = LAND * 0.311; // the demo's 0.42 : 1.35
 const START_TY = 930 - TARGET.y;
 const END_TY = SAFE_V.cy - TARGET.y;
 
-// ---------- shot 3 timing (demo values) ----------
-const ARRIVE = 10; // push-through arrival from the title card's exit
-const DIVE_START = 24;
-const DIVE_END = 49;
-const LAND_END = 69;
+// ---------- shot 3 timing (the demo's 25f dive and 20f cushion, placed on the music) ----------
+const ARRIVE = 10; // second half of the pull-back from the title card: 1.8x settling to 1
+const ARRIVE_FROM = 1.8;
+const DIVE_END = DIVE_LAND_AT - FROM; // 45: the dive ends on beat 20, the strongest early hit
+const DIVE_START = DIVE_END - 25; // 20
+const LAND_END = DIVE_END + 20; // 65: landed; nothing moves until the row lifts
 const DIVE_SHARE = 0.82;
 const PRE_LIFT = 0.025;
 const LIFT = 150;
@@ -206,11 +209,12 @@ const ROW = {
 };
 const PAGE = { x: toScreenX(0), y: toScreenY(0), w: PLATE.w * LAND, h: PLATE.h * LAND };
 
-const HOVER = AFFI_DIVE_DURATION - 12; // 158: the row lifts
-const WINDOW = AFFI_DIVE_DURATION; // 170: the window starts to grow
+const HOVER_F = 11;
+const HOVER = AFFI_DIVE_DURATION - HOVER_F; // 169: the row lifts. The page has then been still for 104 frames (69 characters)
+const WINDOW = AFFI_DIVE_DURATION; // 180: the window starts to grow, on beat 29
 const WINDOW_F = 40;
 const SPREAD: [number, number] = [WINDOW + 16, WINDOW + WINDOW_F + 8];
-const BEATS = [WINDOW + WINDOW_F + 6, WINDOW + WINDOW_F + 18, WINDOW + WINDOW_F + 30];
+const BEATS = LANGUAGE_BEATS.map((f) => f - FROM); // the three languages land on beats 34, 35 and 36
 
 const FAR_K = 1.08;
 const NEAR_K = 1.3;
@@ -282,11 +286,11 @@ export const AffiDivePortal: React.FC = () => {
   const frame = useCurrentFrame();
   useSiteFonts();
 
-  // arrival: the second half of the push-through from the title card
+  // arrival: the second half of the pull-back from the title card
   const arrive = ramp(frame, 0, ARRIVE, EASE.out);
   const blurring = frame >= DIVE_START - 2 && frame <= LAND_END + 2;
 
-  const hover = ramp(frame, HOVER, 12, EASE.snappy);
+  const hover = ramp(frame, HOVER, HOVER_F, EASE.snappy);
   const t = interpolate(frame, [WINDOW, WINDOW + WINDOW_F], [0, 1], { ...clamp, easing: Easing.bezier(0.7, 0, 0.3, 1) });
   const spread = interpolate(frame, SPREAD, [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
 
@@ -302,7 +306,7 @@ export const AffiDivePortal: React.FC = () => {
       {t < 1 && (
         <AbsoluteFill
           style={{
-            transform: `scale(${mix(1.22, 1, arrive).toFixed(4)})`,
+            transform: `scale(${Math.exp(Math.log(ARRIVE_FROM) * (1 - arrive)).toFixed(4)})`,
             transformOrigin: `${SAFE_V.cx}px ${SAFE_V.cy}px`,
             filter: arrive < 0.99 ? `blur(${((1 - arrive) * 9).toFixed(2)}px)` : undefined,
             opacity: mix(0.45, 1, arrive),

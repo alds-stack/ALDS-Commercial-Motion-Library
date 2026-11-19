@@ -2,25 +2,27 @@
 // (demos/rhythm/trailer-grammar-moves/TrailerBumper.tsx).
 // Three 9-frame cuts with a slight push, six frames of pure black, then the title.
 // Kept from the demo: equal 9f cuts, the 1 → 1.04 push inside each cut, an empty
-// black beat, a 16f title fade with a 44px rise, tracking that settles over 30f.
-// Added for this film: the line under the title, and a push-through exit.
+// black beat, a 16f title fade with a 44px rise, tracking that settles.
+// Changed for this film: the tracking settles in 19f instead of 30 so the title is
+// truly still while it is read, and the shot leaves by a push-through.
 import React from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import { AZ, FONT, SAFE_V, useSiteFonts } from '../brand';
 import { EASE, Grain, Vignette, mix, ramp } from '../lib/Polish';
 import { DarkStage, Finish, Streak } from '../lib/Stage';
 import layout from '../layout.json';
+import { SHOTS } from '../timeline';
 
-export const OPEN_DURATION = 165;
+export const OPEN_DURATION = SHOTS.open.duration; // 123: the title lands on beat 4 (frame 33), the cut is on beat 10
 
 const CUT_2 = 9;
 const CUT_3 = 18;
 const BLACK = 27;
 const TITLE = 33;
 const TITLE_IN = 16;
-const SETTLED = TITLE + 30;
-const SUB = 50; // the line under the title: in by frame 66, so it has 87 still frames before the exit
+const SETTLED = TITLE + 19; // still from frame 52: 59 frames at rest for 29 characters
 const CRASH = 12; // push-through exit: the last 12 frames
+const TITLE_TOP = SAFE_V.cy - 160; // two lines of 178 px at 0.9 leading, centred on the safe area
 
 const K = 1080 / 430; // phone capture → frame width
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
@@ -84,13 +86,12 @@ export const OpenBumper: React.FC = () => {
   const rise = interpolate(frame, [TITLE, TITLE + TITLE_IN], [44, 0], { ...clamp, easing: Easing.out(Easing.cubic) });
   const track = mix(0.05, 0.012, ramp(frame, TITLE, SETTLED - TITLE, EASE.out));
   const lightUp = ramp(frame, TITLE, 12, EASE.out);
-  const sub = ramp(frame, SUB, 16, EASE.out);
   const crash = interpolate(frame, [OPEN_DURATION - CRASH, OPEN_DURATION - 1], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
 
   return (
     <AbsoluteFill style={{ background: '#000000', overflow: 'hidden' }}>
       <AbsoluteFill style={{ opacity: lightUp }}>
-        <DarkStage haze={{ x: 540, y: 760, w: 1500, h: 820 }} />
+        <DarkStage haze={{ x: 540, y: SAFE_V.cy, w: 1500, h: 820 }} />
       </AbsoluteFill>
       <AbsoluteFill
         style={{
@@ -100,7 +101,7 @@ export const OpenBumper: React.FC = () => {
           opacity: 1 - crash * 0.55,
         }}
       >
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 500, textAlign: 'center', transform: `translateY(${rise}px)` }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: TITLE_TOP, textAlign: 'center', transform: `translateY(${rise}px)` }}>
           <div
             style={{
               opacity,
@@ -117,26 +118,7 @@ export const OpenBumper: React.FC = () => {
             <span style={{ color: AZ.accent }}>PRODUCT VIDEO.</span>
           </div>
         </div>
-        <Streak y={838} opacity={opacity * 0.9} />
-        <div
-          style={{
-            position: 'absolute',
-            left: 110,
-            right: 110,
-            top: 900,
-            textAlign: 'center',
-            opacity: sub,
-            transform: `translateY(${(1 - sub) * 16}px)`,
-            fontFamily: FONT.sans,
-            fontWeight: 500,
-            fontSize: 56,
-            lineHeight: 1.3,
-            color: AZ.muted,
-            textWrap: 'balance',
-          }}
-        >
-          Build a video plan around your chosen creator and product.
-        </div>
+        <Streak y={TITLE_TOP + 346} opacity={opacity * 0.9} />
       </AbsoluteFill>
       <Finish />
     </AbsoluteFill>

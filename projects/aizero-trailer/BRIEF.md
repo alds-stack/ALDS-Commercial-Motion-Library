@@ -1,8 +1,10 @@
 # AIZERO trailer — design brief
 
 Status: **approved by the owner on 2026-11-19, with two changes folded in below:
-a different kind of zoom on each cut, and music.** Shots 1 to 4 exist as a motion test.
-The 9:16 film is built first; the 16:9 version follows once the owner has seen it.
+a different kind of zoom on each cut, and music.** During the build one line of copy
+was taken out of shot 1 and shots 1 to 4 were re-cut on the same music, so that every
+line can be read (section 14, first item). The 9:16 film is built first; the 16:9
+version follows once the owner has seen it.
 Look frames: `design/styleframes/out/` (five key frames per format).
 
 ## 1. What this is
@@ -122,7 +124,6 @@ Site lines in Taglish stay in Taglish. "Timed" means the reading rule applies.
 | Shot | On-screen text | Timed | Where it comes from on the site |
 |---|---|---|---|
 | 1 | PLAN YOUR NEXT / PRODUCT VIDEO. | Yes | Hero heading |
-| 1 | Build a video plan around your chosen creator and product. | Yes | Hero summary |
 | 2 | AFFI ZERO · For creator-led videos. | Yes | Free-bundle section link, "See Affi Zero for creator-led videos" |
 | 3 | The three step titles: Save your creator profile · Choose your scenes · Prepare frames and prompts | Yes | Affi Zero section (real capture) |
 | 3 | The line under each step | No, but 32 px or more once landed | Same capture |
@@ -143,7 +144,10 @@ and falls under 32 px is dimmed so it reads as texture.
 
 Left out on purpose: prices and coaching (owner's instruction), the four "resource
 topics" cards (they repeat the workflow), the FAQ limits (clips per plan, retries) and
-licence terms.
+licence terms. Also left out: the hero's first summary sentence, "Build a video plan
+around your chosen creator and product." It was in shot 1 in the approved storyboard;
+with it, shots 1, 3 and 4 gave their text about a fifth less time than the reading rule
+in section 4 asks. Shots 2 to 4 say the same thing in more detail (section 14).
 
 Tool names (Claude, ChatGPT, Google Flow) appear as text, never as logos.
 
@@ -216,7 +220,8 @@ New work with no card of its own, kept deliberately simple:
 - **Spin zoom**: over 10 frames the outgoing frame turns +12 degrees and scales to 1.5x
   with blur; the incoming frame starts at −12 degrees and 1.5x and settles in 12 frames.
   No flash.
-- **Title card** (shot 7): a slow 3–4% push while it holds.
+- **Title card** (shot 7): arrives on the whip pan's glide and then holds dead still,
+  so its two lines can be read.
 - **Carousel step** (shot 5b): the three real angle cards slide one place, twice, the
   way the site's own carousel moves.
 
@@ -241,14 +246,14 @@ the track's beat 4; film frame = 33 + 15 × (beat − 4). Every cut below is on 
 
 | # | Frames | Beats | What happens | How it leaves |
 |---|---|---|---|---|
-| 1 | 0–168 | to 13 | Three 9-frame cuts (the Proof-first angle card close up; the row of workflow tabs; the first step close), each creeping in. Six frames of pure black, silent. The title comes up on beat 4 (frame 33), the line under it by frame 66, then both hold. | Push-through, frames 156–168 |
-| 2 | 168–273 | 13–20 | AFFI fills the frame and keeps pushing, then shrinks to size as the line slides over and ZERO is pushed in. The line under it rises. Still for 48 frames. | Pull-back, frames 262–273 |
-| 3 | 273–453 | 20–32 | The high view arrives on beat 20, a strong hit. The Affi Zero page lies far below as a tilted slab over the grid floor. The dive ends on beat 24 (frame 333), cushions for 20 frames and lands square on the three steps. Still until frame 441. | Step 2's row lifts at 441 and grows into a window from beat 32 |
-| 4 | 453–573 | 32–40 | Inside the window: the Taglish line, then ENGLISH. TAGALOG. TAGLISH. on beats 35, 36 and 37. Two layers drift apart slightly and stop. | The sweeping shape, centred on beat 40 |
+| 1 | 0–123 | to 10 | Three 9-frame cuts (the Proof-first angle card close up; the row of workflow tabs; the first step close), each creeping in. Six frames of pure black, silent. The title comes up on beat 4 (frame 33) and is still from frame 52. | Push-through, frames 111–123 |
+| 2 | 123–228 | 10–17 | AFFI fills the frame and keeps pushing, then shrinks to size as the line slides over and ZERO is pushed in. The line under it rises. Still for 48 frames. | Pull-back, frames 217–228 |
+| 3 | 228–408 | 17–29 | The high view settles out of the pull-back. The Affi Zero page lies far below as a tilted slab over the grid floor. The dive ends on beat 20 (frame 273), the strongest hit in the first half of the track, cushions for 20 frames and lands square on the three steps. Still for 104 frames. | Step 2's row lifts at 397 and grows into a window from beat 29 |
+| 4 | 408–573 | 29–40 | Inside the window: the Taglish line, then ENGLISH. TAGALOG. TAGLISH. on beats 34, 35 and 36. Two layers drift apart slightly and stop. | The sweeping shape, centred on beat 40 |
 | 5a | 573–768 | 40–53 | Light stage. Giant ANGLE ZERO letters with the three angle cards drifting inside them for 115 frames. The letters take a breath and burst open; the takeover lands on beat 51 (frame 738) with Problem-first in the centre. | Continues |
 | 5b | 768–843 | 53–58 | The cards step on beats 53 and 55 (10 frames to move), so Proof-first and then Question-first take the centre. | Crash zoom on beat 58 |
-| 6 | 843–1023 | 58–70 | Six frames onto the centred card, a small rebound, and the card steps aside. The six items land ten frames apart while the list drifts slowly upward; the heading arrives once the list is half built; "+ A comparison" is the highlighted row. | Whip pan on beat 70 |
-| 7 | 1023–1113 | 70–76 | Title card: FACELESS VIDEO KIT and its line, arriving on the whip's glide. Still for 63 frames. | Hard cut on beat 76, a strong hit |
+| 6 | 843–1023 | 58–70 | Six frames onto the centred card, a small rebound, and the card steps aside. The six items land ten frames apart while the list drifts slowly upward and comes to rest; the heading arrives once the list is half built; "+ A comparison" is the highlighted row. | Whip pan, frames 1018–1049, halfway across on beat 70 |
+| 7 | 1023–1113 | 70–76 | Title card: FACELESS VIDEO KIT and its line, arriving on the whip's glide. Still for 64 frames. | Hard cut on beat 76, a strong hit |
 | 8 | 1113–1278 | 76–87 | Four panels working at once: STARTING IMAGES types on; 8-SECOND VERTICAL CLIPS punches in on the 8; SHORT, TAGLISH, VOICEOVERS drop in; PROMPTS FOR GOOGLE FLOW slides in word by word. No two panels move on the same frame. After 62 frames all four rest as one poster. | The poster splits down its middle seam from beat 87; the doors are open by frame 1302 |
 | 9 | 1278–1593 | 87–108 | Behind the doors: a rail of the five real step tabs with "5 steps, product to post." The rail flows from beat 94 and stops dead on beat 97 (frame 1428): shutter flash, corner brackets, PAUSED. The tab lifts, the others dim, its real panel opens under it. A marker loops "product, claims and audio" and ticks each word; YOU REVIEW EACH STAGE. comes in. Frozen 105 frames. On beat 104 the music drops out and the rail moves one tab on, settling on 05 POST with its headline, held 38 frames in the quiet. | Spin zoom, frames 1583–1593 |
 | 10 | 1593–1833 | 108–124 | The end card turns out of the spin on beat 108, the track's biggest hit. START WITH THE FREE BUNDLE. holds until frame 1670. It breaks into grain and re-forms as AIZERO.PAGES.DEV on beat 116 (frame 1713), another strong hit. The note fades in by frame 1745 and holds to the end. | Music fades over the last 45 frames |
@@ -267,7 +272,7 @@ y 770, not on the middle of the frame. The lower part of the frame is stage only
 | Shot | 9:16 | 16:9 |
 |---|---|---|
 | Page shots (3, 5b, 9) | The site's phone layout, captured at 430 px wide and shown at about 2.4x, so the page's own body text lands near 38 px. (The stills used a 540 px capture at 2x.) | The site's desktop layout, captured at 1920 px wide. Its body text is 15–16 px, so a line that must be read needs a view of at least 2.1x |
-| 1 | Title at about 178 px, two lines | About 258 px |
+| 1 | Title at about 178 px, two lines, alone on the stage | About 258 px |
 | 2 | AFFI ZERO at about 236 px on one line | About 300 px |
 | 3 | The whole section as the slab; it lands with the three steps filling the width | The slab is the desktop section; it lands on the steps column alone |
 | 4 | The window grows from the full-width row | The window grows from the step-2 row in the steps column |
@@ -288,10 +293,12 @@ y 770, not on the middle of the frame. The lower part of the frame is stage only
   silent until that beat, so the cold open runs on effects alone. The track's own
   near-silent bar (beats 104 to 107) and its biggest hit (beat 108) are used as they
   are. Fade out over the last 45 frames. Lowered about 4 dB while the frame is frozen.
-- **Effects.** From Mixkit under its Sound Effects Free License. Film vocabulary only:
-  hits, whooshes, risers, ticks, and real-object sounds for the shutter, the keyboard
-  and the marker. No game-style sounds. Every zoom and transition gets its own sound,
-  pinned to its fastest frame.
+- **Effects.** Twenty files from Mixkit under its Sound Effects Free License. Film
+  vocabulary only: hits, whooshes, a rising vacuum sound for the letter burst, and
+  real-object sounds for the shutter, the keyboard, the marker and its ticks. No
+  game-style sounds. Every zoom and transition gets its own sound, pinned to its
+  fastest frame. The list rows land without a sound each: their ten-frame spacing
+  would fight the beat.
 - **Not heard.** This environment cannot play audio. The track and the effects were
   chosen by title, tags and measurement (tempo, steadiness, loudness shape, where the
   hits are). The owner should listen before publishing.
@@ -351,6 +358,13 @@ independent reviewer with a clean context (`references/final-review.md`):
 
 ## 14. Calls Claude made (owner to check)
 
+- **One line was taken out of shot 1 during the build:** "Build a video plan around
+  your chosen creator and product." With it, the opening needed 87 characters read in
+  3.6 seconds, and the step titles (shot 3) and the language card (shot 4) were about
+  as tight. Nothing else could give: the music fixes the length of this part. Without
+  the line the opening is 4.1 seconds instead of 5.6, and the time saved went to shots
+  3 and 4, where the same point is made in detail. Putting the line back needs about
+  two more seconds of film and a re-cut of the music.
 - "No watermark" is read as: no logo stamp, no corner labels and no brand-name title
   shots.
 - "Different kinds of zoom" is read as: no kind of zoom twice, eight kinds in all. The

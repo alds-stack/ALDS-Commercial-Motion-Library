@@ -14,8 +14,13 @@ const MUSIC_ID = 677;
 const MUSIC_FILM_ZERO = 4.915;
 const MUSIC_LEAD = 0.0;
 const MUSIC_SECONDS = 63;
+// The film opens on effects alone. The music comes in with the title: the hit of beat 4
+// starts 1.092 s into the film, so the excerpt is silent until 1.0833 s and fully open
+// 6 ms later.
+const MUSIC_ENTER = 1.0833;
+const MUSIC_ENTER_FADE = 0.006;
 
-const IDS = [2299, 563, 772, 1492, 1143, 1486, 546];
+const IDS = [2299, 563, 772, 1492, 1143, 1486, 546, 1430, 2998, 1119, 2534, 1465, 1490, 168, 1489, 2608, 2637, 1464, 1471, 1448];
 const OUT = path.resolve(__dirname, '../public/audio/sfx');
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
@@ -47,7 +52,7 @@ const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
     console.log('have', path.basename(track));
   }
   const bed = path.join(musicDir, 'bed.wav');
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(MUSIC_FILM_ZERO + MUSIC_LEAD), '-t', String(MUSIC_SECONDS), '-i', track, '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', bed]);
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(MUSIC_FILM_ZERO + MUSIC_LEAD), '-t', String(MUSIC_SECONDS), '-i', track, '-af', `afade=t=in:st=${MUSIC_ENTER}:d=${MUSIC_ENTER_FADE}`, '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', bed]);
   console.log('cut', path.basename(bed), `from ${(MUSIC_FILM_ZERO + MUSIC_LEAD).toFixed(3)} s`);
 })().catch((e) => {
   console.error('ERR', e.message);

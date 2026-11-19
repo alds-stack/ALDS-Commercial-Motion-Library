@@ -18,9 +18,9 @@ const span = (fromBeat: number | null, toBeat: number) => {
 };
 
 export const SHOTS = {
-  open: span(null, 13), // 0–168      cold open and title
-  affiTitle: span(13, 20), // 168–273  AFFI ZERO type zoom
-  affiSteps: span(20, 40), // 273–573  dive onto the steps (to beat 32), then the language card
+  open: span(null, 10), // 0–123       cold open and title
+  affiTitle: span(10, 17), // 123–228  AFFI ZERO type zoom
+  affiSteps: span(17, 40), // 228–573  dive onto the steps (lands on beat 20), then the language card (from beat 29)
   angleTitle: span(40, 53), // 573–768 ANGLE ZERO letters and burst
   angleCards: { from: beatF(53), duration: beatF(58) - CRASH_LEAD - beatF(53) }, // 768–831 the cards step twice
   list: { from: beatF(58) - CRASH_LEAD, duration: beatF(70) - beatF(58) + CRASH_LEAD }, // 831–1023 crash zoom landing on beat 58, then the list
@@ -33,8 +33,15 @@ export const SHOTS = {
 export const TOTAL = beatF(124); // 1833 frames, 61.1 s
 
 // moments inside shots that other files need
-export const WINDOW_AT = beatF(32); // step 2's row starts growing into the language card
-export const SWEEP_AT = beatF(40); // the sweeping shape hides this cut
-export const FREEZE_AT = beatF(97); // the rail stops dead
-export const THAW_AT = beatF(104); // the music drops out and the rail moves on
-export const URL_AT = beatF(116); // the URL has formed
+export const DIVE_LAND_AT = beatF(20); // 273: the dive ends, on the strongest early hit
+export const WINDOW_AT = beatF(29); // 408: step 2's row starts growing into the language card
+export const LANGUAGE_BEATS = [beatF(34), beatF(35), beatF(36)] as const; // ENGLISH. TAGALOG. TAGLISH.
+export const SWEEP_AT = beatF(40); // 573: the sweeping shape hides this cut
+export const CARD_STEPS = [beatF(53), beatF(55)] as const; // the angle cards step one place
+export const CRASH_AT = beatF(58); // 843: the crash zoom lands
+export const WHIP_AT = beatF(70); // 1023: the whip pan brakes
+export const DOORS_AT = beatF(87); // 1278: the four-panel poster splits open
+export const FREEZE_AT = beatF(97); // 1428: the rail stops dead
+export const THAW_AT = beatF(104); // 1533: the music drops out and the rail moves on
+export const SPIN_AT = beatF(108); // 1593: the end card turns out of the spin
+export const URL_AT = beatF(116); // 1713: the URL has formed

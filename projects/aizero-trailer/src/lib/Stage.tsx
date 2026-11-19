@@ -1,31 +1,48 @@
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
-import { AZ, gridBg } from '../brand';
+import { AZ, SAFE_V, gridBg } from '../brand';
 import { Grain, Vignette } from './Polish';
 
-/** The dark grid stage every title card and page plate sits on. */
+/**
+ * The dark grid stage every title card and page plate sits on.
+ * `zoom` scales the grid and the glow about the safe-area centre without ever
+ * uncovering the frame edges (used when the camera pulls back or pushes in).
+ */
 export const DarkStage: React.FC<{
   haze?: { x: number; y: number; w: number; h: number; o?: number };
   gridOffset?: number;
+  zoom?: number;
   children?: React.ReactNode;
-}> = ({ haze, gridOffset = 28, children }) => (
-  <AbsoluteFill style={{ ...gridBg(AZ.bg, AZ.darkGrid, gridOffset), overflow: 'hidden' }}>
-    {haze && (
-      <div
-        style={{
-          position: 'absolute',
-          left: haze.x - haze.w / 2,
-          top: haze.y - haze.h / 2,
-          width: haze.w,
-          height: haze.h,
-          opacity: haze.o ?? 1,
-          background: 'radial-gradient(ellipse, rgba(32,214,199,0.24), rgba(32,214,199,0.07) 46%, rgba(32,214,199,0) 70%)',
-        }}
-      />
-    )}
-    {children}
-  </AbsoluteFill>
-);
+}> = ({ haze, gridOffset = 28, zoom = 1, children }) => {
+  const about = (v: number, c: number) => c + (v - c) * zoom;
+  const cell = 64 * zoom;
+  return (
+    <AbsoluteFill
+      style={{
+        ...gridBg(AZ.bg, AZ.darkGrid, gridOffset),
+        ...(zoom === 1
+          ? null
+          : { backgroundSize: `${cell.toFixed(3)}px ${cell.toFixed(3)}px`, backgroundPosition: `${about(gridOffset, SAFE_V.cx).toFixed(2)}px ${about(0, SAFE_V.cy).toFixed(2)}px` }),
+        overflow: 'hidden',
+      }}
+    >
+      {haze && (
+        <div
+          style={{
+            position: 'absolute',
+            left: about(haze.x - haze.w / 2, SAFE_V.cx),
+            top: about(haze.y - haze.h / 2, SAFE_V.cy),
+            width: haze.w * zoom,
+            height: haze.h * zoom,
+            opacity: haze.o ?? 1,
+            background: 'radial-gradient(ellipse, rgba(32,214,199,0.24), rgba(32,214,199,0.07) 46%, rgba(32,214,199,0) 70%)',
+          }}
+        />
+      )}
+      {children}
+    </AbsoluteFill>
+  );
+};
 
 /** A thin horizontal light streak under a title. */
 export const Streak: React.FC<{ y: number; opacity?: number }> = ({ y, opacity = 1 }) => (

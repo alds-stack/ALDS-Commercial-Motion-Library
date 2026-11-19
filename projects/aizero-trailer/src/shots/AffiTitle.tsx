@@ -3,15 +3,19 @@
 // The first word fills the frame and keeps pushing 6%, then one curve shrinks it
 // to size while the line slides into place and the second word is pushed in.
 // Kept from the demo: every timing and curve, the measured pivot (first word's
-// centre, on the baseline), words pushed in rather than faded, the 12f crash
-// exit that hands over to the next shot. Changed: text, fonts, colours, a longer
-// still (48f, so the line can be read), and the frame is 9:16.
+// centre, on the baseline), words pushed in rather than faded. Changed: text,
+// fonts, colours, a longer still (48f, so the line can be read), the frame is
+// 9:16, and the exit: the demo crashes in, this film already used that move on the
+// cut before, so here the camera pulls back and the title drops away (BRIEF.md,
+// section 8, "pull-back"). The next shot arrives from 1.8x, so the two read as one
+// move backwards.
 import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { AbsoluteFill, Easing, continueRender, delayRender, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
 import { AZ, FONT, SAFE_V, useSiteFonts } from '../brand';
 import { DarkStage, Finish } from '../lib/Stage';
+import { SHOTS } from '../timeline';
 
-export const AFFI_TITLE_DURATION = 106;
+export const AFFI_TITLE_DURATION = SHOTS.affiTitle.duration; // 105
 
 const TEXT = 'AFFI ZERO';
 const HIGHLIGHT_WORD = 'ZERO';
@@ -31,9 +35,10 @@ const WORD_FADE = 2;
 
 const LIFT: [number, number] = [32, 46];
 const LIFT_DISTANCE = -56;
-const CRASH_FRAMES = 12;
-const CRASH_SCALE = 0.2;
-const CRASH_BLUR = 9;
+const PULL_FRAMES = 11; // pull-back exit: the last 11 frames
+const PULL_SCALE = 0.3; // the title ends at 30% of its size
+const PULL_STAGE = 0.55; // the stage is further away, so it shrinks less
+const PULL_BLUR = 9;
 
 const PUSH_EASE = Easing.bezier(0.25, 1, 0.5, 1);
 const ZOOM_EASE = Easing.bezier(0.5, 0, 0.05, 1);
@@ -145,19 +150,22 @@ export const AffiTitle: React.FC = () => {
   const fontsReady = useSiteFonts();
 
   const lift = interpolate(frame, LIFT, [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
-  const crash = interpolate(frame, [AFFI_TITLE_DURATION - CRASH_FRAMES, AFFI_TITLE_DURATION - 1], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
+  const pull = interpolate(frame, [AFFI_TITLE_DURATION - PULL_FRAMES, AFFI_TITLE_DURATION - 1], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
+  const shrink = (to: number) => Math.exp(Math.log(to) * pull); // in log space, so the retreat feels even
   // the frame's vertical centre is 960; the safe area's is 770
   const up = SAFE_V.cy - 960;
 
   return (
     <AbsoluteFill style={{ background: AZ.bg }}>
-      <DarkStage haze={{ x: 540, y: SAFE_V.cy, w: 1600, h: 900, o: 0.9 }} />
+      <AbsoluteFill style={{ opacity: 1 - pull * 0.55 }}>
+        <DarkStage haze={{ x: 540, y: SAFE_V.cy, w: 1600, h: 900, o: 0.9 }} zoom={shrink(PULL_STAGE)} />
+      </AbsoluteFill>
       <AbsoluteFill
         style={{
-          transform: `scale(${1 + crash * CRASH_SCALE})`,
+          transform: `scale(${shrink(PULL_SCALE).toFixed(4)})`,
           transformOrigin: `${SAFE_V.cx}px ${SAFE_V.cy}px`,
-          filter: crash > 0.01 ? `blur(${(crash * CRASH_BLUR).toFixed(2)}px)` : undefined,
-          opacity: 1 - crash * 0.55,
+          filter: pull > 0.01 ? `blur(${(pull * PULL_BLUR).toFixed(2)}px)` : undefined,
+          opacity: 1 - pull * 0.55,
         }}
       >
         <AbsoluteFill style={{ transform: `translateY(${up + lift * LIFT_DISTANCE}px)` }}>
