@@ -67,6 +67,14 @@
   .fade-b { position: absolute; left: 0; right: 0; height: 90px; background: linear-gradient(transparent, var(--bg)); }
   svg.marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 0 10px rgba(32,214,199,.55)); }
 
+  .brackets { position: absolute; pointer-events: none; }
+  .brackets i { position: absolute; width: 54px; height: 54px; border: 0 solid rgba(247,247,245,.85); }
+  .brackets i:nth-child(1) { left: 0; top: 0; border-left-width: 4px; border-top-width: 4px; }
+  .brackets i:nth-child(2) { right: 0; top: 0; border-right-width: 4px; border-top-width: 4px; }
+  .brackets i:nth-child(3) { left: 0; bottom: 0; border-left-width: 4px; border-bottom-width: 4px; }
+  .brackets i:nth-child(4) { right: 0; bottom: 0; border-right-width: 4px; border-bottom-width: 4px; }
+  .pause { position: absolute; display: flex; align-items: center; gap: 7px; font: 600 30px/1 Inter, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--text); }
+  .pause b { display: block; width: 7px; height: 28px; background: var(--accent); } .pause b + b { margin-right: 12px; }
   .url { font-family: 'Bebas Neue', sans-serif; letter-spacing: .04em; color: var(--text); line-height: 1;
     text-shadow: 0 0 22px rgba(138,243,232,.55), 0 0 90px rgba(32,214,199,.4); }
 </style>
@@ -86,17 +94,13 @@
   <div class="vig"></div><div class="grain"></div>
 </div>
 
-<!-- 2. Affi Zero: the real section, step two in focus -->
+<!-- 2. Affi Zero: the real section, last view of the three jumps (all three steps readable) -->
 <div class="frame v dark" id="v2">
   <div class="haze" style="left:46%; top:820px; width:1500px; height:1300px; opacity:.6"></div>
-  <div class="persp" style="left:22px; top:268px; width:1036px; height:932px; perspective:2600px">
+  <div class="persp" style="left:22px; top:304px; width:1036px; height:932px; perspective:2600px">
     <div class="plate" style="transform: rotateX(5deg) rotateY(-5deg); background-image:url(assets/m-affi.png); background-size:1101.6px auto; background-position:-28.6px -718px">
-      <div class="dim" style="top:0; height:339px"></div>
-      <div class="focus" style="top:339px; height:252px"></div>
-      <div class="dim" style="top:591px; bottom:0"></div>
     </div>
   </div>
-  <div class="abs center caption" style="top:1250px; font-size:58px; padding:0 80px">Ikaw ang pipili ng scenes at language.</div>
   <div class="vig"></div><div class="grain"></div>
 </div>
 
@@ -110,23 +114,23 @@
   <div class="vig soft"></div><div class="grain" style="opacity:.07"></div>
 </div>
 
-<!-- 4. Verify: frozen on the real step panel, three things circled -->
+<!-- 4. Verify: frozen on the real step panel, pause signal on, the three things marked -->
 <div class="frame v dark" id="v4">
-  <div class="shot" id="v4shot" style="left:0; top:296px; width:1080px; height:780px; background-image:url(assets/m-workflow-verify.png); background-size:1080px auto; background-position:0 -410px"></div>
-  <div class="fade-b" style="top:1006px; height:72px"></div>
+  <div class="shot" id="v4shot" style="left:0; top:316px; width:1080px; height:780px; background-image:url(assets/m-workflow-verify.png); background-size:1080px auto; background-position:0 -410px"></div>
+  <div class="fade-b" style="top:1026px; height:72px"></div>
   <svg class="marks" id="v4marks" viewBox="0 0 1080 1920"></svg>
-  <div class="abs center display" style="top:1136px; font-size:112px">You <em>review</em> each stage.</div>
+  <div class="brackets" style="left:36px; top:206px; width:1008px; height:1130px"><i></i><i></i><i></i><i></i></div>
+  <div class="pause" style="left:64px; top:232px"><b></b><b></b>Paused</div>
+  <div class="abs center display" style="top:1156px; font-size:112px">You <em>review</em> each stage.</div>
   <div class="vig"></div><div class="grain"></div>
 </div>
 
-<!-- 5. End card -->
+<!-- 5. End card: what is left after the title breaks up into the URL -->
 <div class="frame v dark" id="v5">
-  <div class="haze" style="left:50%; top:770px; width:1500px; height:760px"></div>
-  <div class="abs center eyebrow" style="top:560px; font-size:34px; color:var(--accent)">Start with the free bundle</div>
-  <div class="abs center url" style="top:650px; font-size:146px">aizero.pages.dev</div>
-  <div class="streak" style="top:826px"></div>
-  <div class="abs center sub" style="top:890px; font-size:46px; color:var(--text); padding:0 110px">Angle Zero and the Faceless Video Kit in one free download.</div>
-  <div class="abs center sub" style="top:1150px; font-size:32px; padding:0 150px">Your own AI tools and generation credits are needed.</div>
+  <div class="haze" style="left:50%; top:760px; width:1500px; height:760px"></div>
+  <div class="abs center url" style="top:662px; font-size:146px">aizero.pages.dev</div>
+  <div class="streak" style="top:838px"></div>
+  <div class="abs center sub" style="top:900px; font-size:40px; padding:0 130px">Your own AI tools and generation credits are needed.</div>
   <div class="vig"></div><div class="grain"></div>
 </div>
 
@@ -144,12 +148,10 @@
 
 <div class="frame h dark" id="h2">
   <div class="haze" style="left:52%; top:520px; width:2200px; height:1100px; opacity:.6"></div>
-  <div class="persp" style="left:66px; top:96px; width:1788px; height:760px; perspective:3200px">
+  <div class="persp" style="left:66px; top:160px; width:1788px; height:760px; perspective:3200px">
     <div class="plate" style="transform: rotateX(4deg) rotateY(-4deg); background-image:url(assets/d-affi.png); background-size:2726px auto; background-position:-468px -78px">
-      <div class="focus" style="top:288px; height:158px; left:880px"></div>
     </div>
   </div>
-  <div class="abs center caption" style="top:916px; font-size:58px">Ikaw ang pipili ng scenes at language.</div>
   <div class="vig"></div><div class="grain"></div>
 </div>
 
@@ -163,20 +165,20 @@
 </div>
 
 <div class="frame h dark" id="h4">
-  <div class="shot" id="h4shot" style="left:15px; top:84px; width:1890px; height:700px; background-image:url(assets/d-workflow-verify.png); background-size:2880px auto; background-position:-495px -367px"></div>
-  <div class="fade-b" style="top:724px; height:62px"></div>
+  <div class="shot" id="h4shot" style="left:15px; top:116px; width:1890px; height:700px; background-image:url(assets/d-workflow-verify.png); background-size:2880px auto; background-position:-495px -367px"></div>
+  <div class="fade-b" style="top:756px; height:62px"></div>
   <svg class="marks" id="h4marks" viewBox="0 0 1920 1080"></svg>
-  <div class="abs center display" style="top:842px; font-size:132px">You <em>review</em> each stage.</div>
+  <div class="brackets" style="left:40px; top:36px; width:1840px; height:1008px"><i></i><i></i><i></i><i></i></div>
+  <div class="pause" style="left:70px; top:64px"><b></b><b></b>Paused</div>
+  <div class="abs center display" style="top:866px; font-size:132px">You <em>review</em> each stage.</div>
   <div class="vig"></div><div class="grain"></div>
 </div>
 
 <div class="frame h dark" id="h5">
   <div class="haze" style="left:50%; top:450px; width:2100px; height:760px"></div>
-  <div class="abs center eyebrow" style="top:238px; font-size:34px; color:var(--accent)">Start with the free bundle</div>
-  <div class="abs center url" style="top:318px; font-size:226px">aizero.pages.dev</div>
-  <div class="streak" style="top:578px"></div>
-  <div class="abs center sub" style="top:640px; font-size:46px; color:var(--text)">Angle Zero and the Faceless Video Kit in one free download.</div>
-  <div class="abs center sub" style="top:900px; font-size:32px">Your own AI tools and generation credits are needed.</div>
+  <div class="abs center url" style="top:330px; font-size:226px">aizero.pages.dev</div>
+  <div class="streak" style="top:590px"></div>
+  <div class="abs center sub" style="top:654px; font-size:40px">Your own AI tools and generation credits are needed.</div>
   <div class="vig"></div><div class="grain"></div>
 </div>
 
@@ -202,9 +204,9 @@
       });
     };
     // 9:16: phone capture shown at 2x, section offset 205 CSS px, plate top 296
-    draw('v4marks', layout.m.workflow.words, (b) => [b.x * 2, (b.y - 205) * 2 + 296, b.w * 2, b.h * 2]);
-    // 16:9: desktop capture shown at 1.5x, crop origin (330, 245), plate at (15, 84)
-    draw('h4marks', layout.d.workflow.words, (b) => [(b.x - 330) * 1.5 + 15, (b.y - 245) * 1.5 + 84, b.w * 1.5, b.h * 1.5]);
+    draw('v4marks', layout.m.workflow.words, (b) => [b.x * 2, (b.y - 205) * 2 + 316, b.w * 2, b.h * 2]);
+    // 16:9: desktop capture shown at 1.5x, crop origin (330, 245), plate at (15, 116)
+    draw('h4marks', layout.d.workflow.words, (b) => [(b.x - 330) * 1.5 + 15, (b.y - 245) * 1.5 + 116, b.w * 1.5, b.h * 1.5]);
   };
 </script>
 </body>
