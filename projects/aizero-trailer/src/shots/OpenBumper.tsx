@@ -43,7 +43,7 @@ export const OpenBumper: React.FC = () => {
     if (frame < CUT_2) {
       // 1: the Proof-first angle card, close
       const w = 880;
-      const h = (w * layout.v.angleProof.h) / layout.v.angleProof.w;
+      const h = (w * layout.v.angle.proof.h) / layout.v.angle.proof.w;
       return (
         <Cut s={push(frame, 0)} bg={AZ.bg}>
           <DarkStage haze={{ x: 540, y: 760, w: 1500, h: 1500, o: 0.7 }} />

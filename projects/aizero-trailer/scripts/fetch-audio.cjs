@@ -1,8 +1,19 @@
-// Download the film's sound effects from Mixkit into public/audio/sfx/.
-// They are not committed: see public/audio/ATTRIBUTION.md for the licence.
-// Usage: node scripts/fetch-audio.cjs
+// Download the film's music and sound effects from Mixkit into public/audio/, and cut
+// the music excerpt the film plays. Nothing here is committed: see
+// public/audio/ATTRIBUTION.md for the licences.
+// Usage: node scripts/fetch-audio.cjs   (needs ffmpeg for the excerpt)
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
+
+// "Epical Drums 02" (Mixkit 677), 120.00 BPM. Its beat 4 is at 6.015 s in the source
+// and is the film's frame 33 (1.1 s), so the film's frame 0 is 4.915 s into the source.
+// MUSIC_LEAD moves the cut later by the render pipeline's audio delay (measured on a
+// rendered file: see ATTRIBUTION.md), so beats land on their frames in the output.
+const MUSIC_ID = 677;
+const MUSIC_FILM_ZERO = 4.915;
+const MUSIC_LEAD = 0.0;
+const MUSIC_SECONDS = 63;
 
 const IDS = [2299, 563, 772, 1492, 1143, 1486, 546];
 const OUT = path.resolve(__dirname, '../public/audio/sfx');
@@ -22,6 +33,22 @@ const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
     fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
     console.log('saved', path.basename(file));
   }
+
+  const musicDir = path.resolve(__dirname, '../public/audio/music');
+  fs.mkdirSync(musicDir, { recursive: true });
+  const track = path.join(musicDir, `mixkit-${MUSIC_ID}.mp3`);
+  if (!(fs.existsSync(track) && fs.statSync(track).size > 100000)) {
+    const res = await fetch(`https://assets.mixkit.co/music/${MUSIC_ID}/${MUSIC_ID}.mp3`, { headers: { 'user-agent': UA } });
+    const type = res.headers.get('content-type') || '';
+    if (!res.ok || !type.startsWith('audio/')) throw new Error(`mixkit music ${MUSIC_ID}: HTTP ${res.status} ${type}`);
+    fs.writeFileSync(track, Buffer.from(await res.arrayBuffer()));
+    console.log('saved', path.basename(track));
+  } else {
+    console.log('have', path.basename(track));
+  }
+  const bed = path.join(musicDir, 'bed.wav');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(MUSIC_FILM_ZERO + MUSIC_LEAD), '-t', String(MUSIC_SECONDS), '-i', track, '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', bed]);
+  console.log('cut', path.basename(bed), `from ${(MUSIC_FILM_ZERO + MUSIC_LEAD).toFixed(3)} s`);
 })().catch((e) => {
   console.error('ERR', e.message);
   process.exit(1);

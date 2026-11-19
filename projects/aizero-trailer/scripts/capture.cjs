@@ -75,15 +75,98 @@ async function shot(p, sel, file) {
   layout.v.dpr = 4;
   await p.close();
 
-  // the centred angle card, larger (it is shown close up)
+  // ---- the three angle cards, each captured while it is the centred card ----
+  // (animations stay on here: the carousel needs them to move)
+  p = await browser.newPage({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 6 });
+  await p.goto(URL, { waitUntil: 'networkidle', timeout: 60000 });
+  await p.addStyleTag({ content: 'header.animated-top-dock-wrapper { visibility: hidden !important; } .reveal { opacity: 1 !important; transform: none !important; }' });
+  await p.evaluate(() => document.querySelector('#featured-product').scrollIntoView({ block: 'center' }));
+  await p.waitForTimeout(1200);
+  const findCard = (label) => p.evaluateHandle((l) => [...document.querySelectorAll('#featured-product button.angle-carousel-card')].find((b) => b.textContent.includes(l)), label);
+  layout.v.angle = { dpr: 6 };
+  for (const [key, label] of [['problem', 'Problem-first'], ['proof', 'Proof-first'], ['question', 'Question-first']]) {
+    let centred = false;
+    for (let tries = 0; tries < 6 && !centred; tries++) {
+      const off = await p.evaluate((l) => {
+        const el = [...document.querySelectorAll('#featured-product button.angle-carousel-card')].find((b) => b.textContent.includes(l));
+        const r = el.getBoundingClientRect();
+        return Math.abs(r.left + r.width / 2 - window.innerWidth / 2);
+      }, label);
+      if (off < 12) {
+        centred = true;
+        break;
+      }
+      const next = await p.evaluateHandle(() => [...document.querySelectorAll('#featured-product button')].find((b) => b.querySelector('img[src*="chevron-right"]')));
+      await next.asElement().click();
+      await p.waitForTimeout(900);
+    }
+    if (!centred) throw new Error('could not centre the card: ' + label);
+    const el = await findCard(label);
+    await p.waitForTimeout(400);
+    await el.asElement().screenshot({ path: path.join(OUT, 'v/angle-' + key + '.png'), timeout: 60000 });
+    const cb = await el.asElement().boundingBox();
+    layout.v.angle[key] = { w: +cb.width.toFixed(1), h: +cb.height.toFixed(1) };
+    console.log('saved v/angle-' + key + '.png');
+  }
+  await p.close();
+
+  // ---- workflow: each tab (resting and selected) and each step panel ----
   p = await open(browser, 430, 932, 6);
-  const card = await p.evaluateHandle(() => [...document.querySelectorAll('#featured-product button.angle-carousel-card')].find((b) => /Proof-first/.test(b.textContent)));
-  await card.asElement().scrollIntoViewIfNeeded();
-  await p.waitForTimeout(300);
-  await card.asElement().screenshot({ path: path.join(OUT, 'v/angle-proof.png'), timeout: 60000 });
-  const cb = await card.asElement().boundingBox();
-  layout.v.angleProof = { w: +cb.width.toFixed(1), h: +cb.height.toFixed(1), dpr: 6 };
-  console.log('saved v/angle-proof.png');
+  const NAMES = ['product', 'plan', 'generate', 'verify', 'post'];
+  const tabs = await p.$$('#workflow .workflow-tab');
+  layout.v.tabs = [];
+  layout.v.panels = {};
+  // resting look: tabs 2 to 5 while tab 1 is selected; tab 1 is taken while tab 2 is selected
+  for (let i = 1; i < 5; i++) {
+    await tabs[i].scrollIntoViewIfNeeded();
+    await tabs[i].screenshot({ path: path.join(OUT, 'v/tab-' + NAMES[i] + '.png'), timeout: 60000 });
+  }
+  for (let i = 0; i < 5; i++) {
+    await tabs[i].scrollIntoViewIfNeeded();
+    await tabs[i].click();
+    await p.waitForTimeout(500);
+    if (i === 1) {
+      await tabs[0].scrollIntoViewIfNeeded();
+      await tabs[0].screenshot({ path: path.join(OUT, 'v/tab-product.png'), timeout: 60000 });
+      await tabs[1].scrollIntoViewIfNeeded();
+    }
+    await tabs[i].screenshot({ path: path.join(OUT, 'v/tab-' + NAMES[i] + '-on.png'), timeout: 60000 });
+    const tb = await tabs[i].boundingBox();
+    layout.v.tabs.push({ name: NAMES[i], w: +tb.width.toFixed(1), h: +tb.height.toFixed(1) });
+    // the visible box is .workflow-panels (border, padding); the article inside it has none
+    const panel = await p.$('#workflow .workflow-panels');
+    await panel.scrollIntoViewIfNeeded();
+    await p.waitForTimeout(200);
+    await panel.screenshot({ path: path.join(OUT, 'v/panel-' + NAMES[i] + '.png'), timeout: 60000 });
+    const pb = await panel.boundingBox();
+    layout.v.panels[NAMES[i]] = { w: +pb.width.toFixed(1), h: +pb.height.toFixed(1) };
+    if (NAMES[i] === 'verify') {
+      // where the three things to check sit inside the panel, in CSS px
+      layout.v.verifyWords = await p.evaluate(() => {
+        const el = document.getElementById('workflow-verify');
+        const pr = document.querySelector('#workflow .workflow-panels').getBoundingClientRect();
+        const out = {};
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node) {
+          for (const w of ['product', 'claims', 'audio']) {
+            const at = node.textContent.indexOf(' ' + w);
+            if (at >= 0 && !out[w]) {
+              const r = document.createRange();
+              r.setStart(node, at + 1);
+              r.setEnd(node, at + 1 + w.length);
+              const b = r.getBoundingClientRect();
+              out[w] = { x: +(b.left - pr.left).toFixed(1), y: +(b.top - pr.top).toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1) };
+            }
+          }
+          node = walker.nextNode();
+        }
+        return out;
+      });
+    }
+    console.log('saved tab and panel: ' + NAMES[i]);
+  }
+  layout.v.workflowDpr = 6;
   await p.close();
 
   await browser.close();
