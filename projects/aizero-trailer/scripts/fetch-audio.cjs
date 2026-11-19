@@ -20,7 +20,8 @@ const MUSIC_SECONDS = 63;
 const MUSIC_ENTER = 1.0833;
 const MUSIC_ENTER_FADE = 0.006;
 
-const IDS = [2299, 563, 772, 1492, 1143, 1486, 546, 1430, 2998, 1119, 1387, 1465, 1490, 168, 1489, 2608, 2637, 1464, 1471, 1448];
+// Each effect is the sound of an action on screen; src/audio.tsx says which.
+const IDS = [1434, 1113, 1104, 2579, 3201, 2625, 1119, 1125, 1168, 1576, 386, 2380, 1105, 1062, 1167, 2386, 2384, 2001, 2002, 1439, 1530, 2580, 2627, 3096, 1387, 2181, 1433, 1830, 2857, 1523, 1442, 1430, 2998, 2367, 3196, 2369, 1096, 1493, 1494, 2494, 2854];
 const OUT = path.resolve(__dirname, '../public/audio/sfx');
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
@@ -55,21 +56,21 @@ const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(MUSIC_FILM_ZERO + MUSIC_LEAD), '-t', String(MUSIC_SECONDS), '-i', track, '-af', `afade=t=in:st=${MUSIC_ENTER}:d=${MUSIC_ENTER_FADE}`, '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', bed]);
   console.log('cut', path.basename(bed), `from ${(MUSIC_FILM_ZERO + MUSIC_LEAD).toFixed(3)} s`);
 
-  // Pitched copies of two effects, so repeated sounds are not identical. asetrate plays the
-  // file faster or slower, like tape: pitch and length change together (Remotion's own
-  // playbackRate keeps the pitch). Derived from Mixkit files, so not committed either.
-  const VARIANTS = { 1119: [1.07, 1.14], 2299: [0.86, 0.94, 1.04, 1.1] };
+  // Derived copies, made here because the Mixkit files cannot be committed. asetrate plays a
+  // file faster, like tape: pitch and length change together (Remotion's own playbackRate
+  // keeps the pitch). areverse plays it backwards.
   const varDir = path.join(OUT, 'var');
   fs.mkdirSync(varDir, { recursive: true });
-  for (const [id, factors] of Object.entries(VARIANTS)) {
-    const src = path.join(OUT, `mixkit-${id}.mp3`);
-    const rate = Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'default=nw=1:nk=1', src]).toString().trim());
-    for (const f of factors) {
-      const out = path.join(varDir, `mixkit-${id}-p${Math.round(f * 100)}.wav`);
-      execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-af', `asetrate=${Math.round(rate * f)},aresample=48000`, '-c:a', 'pcm_s16le', out]);
-      console.log('made', path.relative(OUT, out));
-    }
-  }
+  const derive = (id, name, filter) => {
+    const out = path.join(varDir, `mixkit-${id}-${name}.wav`);
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', path.join(OUT, `mixkit-${id}.mp3`), '-af', filter, '-c:a', 'pcm_s16le', out]);
+    console.log('made', path.relative(OUT, out));
+  };
+  const rateOf = (id) => Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'default=nw=1:nk=1', path.join(OUT, `mixkit-${id}.mp3`)]).toString().trim());
+  // the language knob: the second and third clicks a little higher
+  for (const f of [1.06, 1.12]) derive(1062, `p${Math.round(f * 100)}`, `asetrate=${Math.round(rateOf(1062) * f)},aresample=48000`);
+  // the sand swish backwards: the grains drawn back into the URL
+  derive(1494, 'rev', 'areverse,aresample=48000');
 })().catch((e) => {
   console.error('ERR', e.message);
   process.exit(1);

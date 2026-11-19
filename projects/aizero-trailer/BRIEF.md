@@ -295,13 +295,20 @@ y 770, not on the middle of the frame. The lower part of the frame is stage only
   near-silent bar (beats 104 to 107) and its biggest hit (beat 108) are used as they
   are. Fade out over the last 45 frames. Lowered about 4 dB while the frame is frozen and
   lifted about 3 dB for the end card, so the finale is the loudest stretch.
-- **Effects.** Twenty files from Mixkit under its Sound Effects Free License (the library
-  asks for Freesound, which refused every request from this environment). Film
-  vocabulary only: hits, whooshes, a rising vacuum sound for the letter burst, and
-  real-object sounds for the shutter, the keyboard, the marker and its ticks. No
-  game-style sounds. Every zoom and transition gets its own sound, pinned to its
-  fastest frame. The list rows land without a sound each: their ten-frame spacing
-  would fight the beat.
+- **Effects.** The owner, after the first cut: "I do not want those generic sfx ... use a
+  sfx depending on the action that happened on that specific time." So there are no
+  trailer hits, booms or generic whooshes; the music carries the beat, and every effect
+  is the sound of what is on screen at that moment: a shutter on the camera card, a mouse
+  click on the tabs, a light switch as the title lights up, typewriter keys as AFFI and
+  ZERO land, wind and a descending jet for the rise and the dive, paper landing on the
+  page, a selector knob for each language, card flicks for the carousel, a lens motor for
+  the crash zoom, a tape-deck switch, typing, microphone thumps and a shutter in the
+  Video Kit panels, a latch and a sliding door for the doors, a film projector running
+  until the freeze's shutter, a marker and pen strokes, a reel fast-forwarding to POST,
+  a swirl for the spin, and sand blown out and drawn back into the URL with a lock click.
+  41 files from Mixkit under its Sound Effects Free License (the library asks for
+  Freesound, which refused every request from this environment); the full list with
+  each cue's frame is in `public/audio/ATTRIBUTION.md`.
 - **Not heard.** This environment cannot play audio. The track and the effects were
   chosen by title, tags and measurement (tempo, steadiness, loudness shape, where the
   hits are). The owner should listen before publishing.
