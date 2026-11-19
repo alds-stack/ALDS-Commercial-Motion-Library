@@ -27,19 +27,18 @@ import { BEAT, FREEZE_AT, SHOTS, THAW_AT } from '../timeline';
 export const STEPS_DURATION = SHOTS.steps.duration; // 315
 
 // ---------- text the film adds (BRIEF.md section 6, shot 9) ----------
-const REST_LINE = '5 steps, product to post.';
+const REST_LINE = 'You review each stage.'; // the site's own line (Affi Zero section); the freeze then shows it
 const PAUSE_WORD = 'PAUSED';
-const FREEZE_LINE = ['YOU ', 'REVIEW', ' EACH STAGE.']; // the middle word takes the accent
 
 // ---------- timing, in frames of this shot (locked to the music) ----------
 const FREEZE = FREEZE_AT - SHOTS.steps.from; // 150, beat 97: the rail stops dead
-const THAW = THAW_AT - SHOTS.steps.from; // 255, beat 104: un-pause
+const THAW = THAW_AT - SHOTS.steps.from; // 240, beat 103: un-pause, one beat before the music drops out
 const FLOW = FREEZE - 3 * BEAT; // 105, beat 94: the rail starts to flow
 const FLOW_EASE = 10; // frames of ease-in; after that the flow runs at constant speed
 const THAW_FRAMES = 22; // one tab's travel after the un-pause
-const LAND = THAW + THAW_FRAMES; // 277
-const POST_ON = THAW + BEAT; // 270, beat 105: 05 takes the selected look and its panel opens
-const POST_OPEN = 14; // ... complete by 284
+const LAND = THAW + THAW_FRAMES; // 262
+const POST_ON = THAW + BEAT; // 255, beat 104: 05 takes the selected look and its panel opens
+const POST_OPEN = 14; // ... complete by 269, then still for 36 frames
 
 const REST_LINE_OUT = 8; // the rest caption fades as the flow starts
 const HOP = 4; // frames for the selected look to pass from one tab to the next
@@ -47,14 +46,12 @@ const FLASH_FRAMES = 3; // 150–152
 const FLASH_PEAK = 0.7;
 const BRACKETS_IN = 8;
 const PICK_FRAMES = 10; // 150–160: the tab is picked up, the others dim
-const DROP_FRAMES = 8; // 255–263: and put back
+const DROP_FRAMES = 8; // 240–248: and put back
 const PANEL_OPEN = 9; // counted from the freeze frame: first seen on 151, complete on 159
 const LOOP_AT = FREEZE + 13; // 163
 const LOOP_FRAMES = 12; // one loop, done by 175
 const TICKS_AT = [FREEZE + 27, FREEZE + 33, FREEZE + 39]; // 177, 183, 189: each is complete one frame later
-const NOTE_AT = FREEZE + 20; // 170
-const NOTE_FRAMES = 14; // the freeze caption is in by 184
-const INK_OUT = 7; // 255–262: marker, ticks, brackets, chip, caption and panel leave
+const INK_OUT = 7; // 240–247: marker, ticks, brackets, chip and panel leave
 
 // ---------- layout, 9:16 (a 16:9 pass can branch on these) ----------
 const W = 1080;
@@ -127,7 +124,6 @@ const INK_BOX = {
 
 // the two captions
 const REST_CAPTION = { y: 692, size: 64 };
-const FREEZE_CAPTION = { y: 1246, size: 84, rise: 24 };
 
 // the pause signal
 const BRACKETS = { x0: 36, y0: 204, x1: 1044, y1: 1336, arm: 64, line: 4, travel: 40, color: 'rgba(247,247,245,0.9)' };
@@ -309,7 +305,6 @@ export const Steps: React.FC = () => {
 
   // ---- captions ----
   const restLine = 1 - ramp(frame, FLOW, REST_LINE_OUT, EASE.out);
-  const note = ramp(frame, NOTE_AT, NOTE_FRAMES, EASE.out);
 
   return (
     <AbsoluteFill style={{ background: AZ.bg, overflow: 'hidden' }}>
@@ -376,31 +371,6 @@ export const Steps: React.FC = () => {
 
       {/* after the un-pause: the top of the real Post panel */}
       {postOpen > 0 && <Panel name="post" crop={POST_CROP} open={postOpen} />}
-
-      {/* frozen: the caption */}
-      {frame >= NOTE_AT && fade > 0.001 && (
-        <div
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            top: FREEZE_CAPTION.y,
-            textAlign: 'center',
-            opacity: note * fade,
-            transform: `translateY(${((1 - note) * FREEZE_CAPTION.rise).toFixed(2)}px)`,
-            fontFamily: FONT.display,
-            fontSize: FREEZE_CAPTION.size,
-            lineHeight: 1,
-            letterSpacing: '0.012em',
-            color: AZ.text,
-            whiteSpace: 'pre',
-          }}
-        >
-          {FREEZE_LINE[0]}
-          <span style={{ color: AZ.accent }}>{FREEZE_LINE[1]}</span>
-          {FREEZE_LINE[2]}
-        </div>
-      )}
 
       {/* frozen: corner brackets and the PAUSED chip */}
       {bracket > 0.001 && (

@@ -31,7 +31,7 @@ import { ANGLE_CARD, ANGLE_CENTRE, ANGLE_PITCH, ANGLE_SIDE_OPACITY, ANGLE_SIDE_S
 export const LIST_DURATION = SHOTS.list.duration;
 
 // ---- text (BRIEF.md section 6, shot 6) ----
-const HEADING = ['EACH DIRECTION', 'GIVES YOU'];
+const HEADING = ['EACH DIRECTION', 'INCLUDES']; // the FAQ: "What does each direction include?"
 const ROWS = ['A premise', 'A hook', 'A buyer concern', 'A video structure', 'Supporting evidence', '+ A comparison'];
 const LIT_ROW = ROWS.length - 1;
 
@@ -54,7 +54,7 @@ const STILL = STEP + 80; // 96: from here to the end nothing moves
 
 // ---- the crash zoom ----
 const WIND_ZOOM = 0.96; // pull-back before the push
-const REST_ZOOM = 1.58; // where the zoom settles: the card is 980 px wide
+const REST_ZOOM = 980 / ANGLE_CARD.w; // where the zoom settles: the card is 980 px wide
 const PEAK_ZOOM = REST_ZOOM * 1.04; // it overshoots by 4% (1019 px wide) and comes back once
 const HIT_Y = 722; // the card's centre rises from 770: its own text ends at 93.3% of its height and so stays above y 1340, at the peak too
 const SIDE_SPREAD = 0.1; // the neighbour is carried 10% further out, so it clears the frame edge
@@ -69,13 +69,14 @@ const THUMB = { x: 80, y: 218, w: 300 }; // the card as a thumbnail: 300 x 420
 const THUMB_SCALE = THUMB.w / ANGLE_CARD.w;
 const THUMB_CENTRE = { x: THUMB.x + THUMB.w / 2, y: THUMB.y + (ANGLE_CARD.h * THUMB_SCALE) / 2 };
 // the card's lines that fall under 32 px in the thumbnail, as fractions of its height: [top, bottom]
-const THUMB_SMALL_PRINT: [number, number][] = [
-  [0.757, 0.797],
-  [0.893, 0.945],
-];
+// (label, title and line: the thumbnail is a picture of the card, not something to read)
+const THUMB_SMALL_PRINT: [number, number][] = [[0.757, 0.945]];
 const THUMB_DIM = 0.6;
 const HEAD = { x: 424, y: 454, size: 112, leading: 0.9 }; // the second line's baseline sits on the thumbnail's bottom edge
-const LIST = { x: 80, y: 700, w: 920, rowH: 92, gap: 14, radius: 24, pad: 36, font: 56 }; // six rows, ending at y 1322
+const LIST = { x: 80, y: 684, w: 920, rowH: 92, gap: 14, radius: 24, pad: 36, font: 56 }; // six rows, ending at y 1332
+// The site lists the comparison apart from what each direction includes ("You also get a
+// comparison"), so its row is set apart from the five.
+const APART = 26;
 const ROW_FROM = { scale: 0.82, rise: 44, blur: 8 }; // where a row starts from
 
 const softBack = bezier(0.3, 1.18, 0.5, 1); // the card's soft back: about 1% past the mark, then home
@@ -206,7 +207,7 @@ export const ListShot: React.FC = () => {
                 style={{
                   position: 'absolute',
                   left: 0,
-                  top: i * (LIST.rowH + LIST.gap),
+                  top: i * (LIST.rowH + LIST.gap) + (lit ? APART : 0),
                   width: LIST.w,
                   height: LIST.rowH,
                   borderRadius: LIST.radius,

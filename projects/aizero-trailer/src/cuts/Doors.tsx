@@ -14,18 +14,20 @@ import { AbsoluteFill } from 'remotion';
 import { EASE, SpeedBlur, bezier, mix, ramp, velocity } from '../lib/Polish';
 import { DOORS_AT } from '../timeline';
 
-const CRACK_AT = DOORS_AT - 20; // the hairline starts
-const GAP_AT = DOORS_AT - 10; // the gap starts to open
+// The demo gives the hairline and the gap 10 frames each; 8 here, so the four panels
+// stay whole for the 132 frames their 88 characters need.
+const CRACK_AT = DOORS_AT - 16; // the hairline starts
+const GAP_AT = DOORS_AT - 8; // the gap starts to open
 const SLIDE_F = 24;
 const SLIDE_EASE = bezier(0.42, 0, 0.8, 0.25);
 const TRAVEL = 584; // each door is 540 wide; it has to clear the frame with its blur
 const HALF = 540;
 
-export const DOORS_FROM = CRACK_AT; // 1258: from here the poster is drawn as two doors
-export const DOORS_GAP_AT = GAP_AT; // 1268: from here the next shot shows through the gap
+export const DOORS_FROM = CRACK_AT; // 1262: from here the poster is drawn as two doors
+export const DOORS_GAP_AT = GAP_AT; // 1270: from here the next shot shows through the gap
 export const DOORS_OPEN = DOORS_AT + SLIDE_F; // 1302: both doors are out of frame
 
-const gapAt = (f: number) => 16 * ramp(f, GAP_AT, 10, EASE.exit);
+const gapAt = (f: number) => 16 * ramp(f, GAP_AT, 8, EASE.exit);
 const slideAt = (f: number) => TRAVEL * ramp(f, DOORS_AT, SLIDE_F, SLIDE_EASE);
 const doorAt = (f: number) => gapAt(f) / 2 + slideAt(f); // how far one door has moved
 
@@ -98,7 +100,7 @@ export const Doors: React.FC<{ frame: number; poster: React.ReactNode }> = ({ fr
   if (frame < DOORS_FROM || frame >= DOORS_OPEN) return null;
   const door = doorAt(frame);
   const vx = velocity(doorAt, frame);
-  const crack = ramp(frame, CRACK_AT, 10, EASE.snappy);
+  const crack = ramp(frame, CRACK_AT, 8, EASE.snappy);
   const seamLight = ramp(frame, CRACK_AT, 12, EASE.out);
   const doorLight = seamLight * (1 - ramp(frame, DOORS_AT, 14, EASE.out) * 0.6);
   const edge = frame >= GAP_AT ? 1 : 0;

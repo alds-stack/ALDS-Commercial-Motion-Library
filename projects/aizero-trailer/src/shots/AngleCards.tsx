@@ -12,28 +12,44 @@ export const ANGLE_KEYS = ['problem', 'proof', 'question'] as const;
 export type AngleKey = (typeof ANGLE_KEYS)[number];
 
 const CSS = layout.v.angle.proof; // every card is 300 x 420 css px
-export const ANGLE_CARD = { w: 620, h: (620 * CSS.h) / CSS.w }; // size of the centred card on screen
+// The centred card is 300 css px wide on the site; at 720 px its line (14 css px) is set at
+// 33.6 px, so it can be read. Its label (11 css px) stays under 32 px and is dimmed below.
+export const ANGLE_CARD = { w: 720, h: (720 * CSS.h) / CSS.w }; // size of the centred card on screen
 export const ANGLE_CENTRE = { x: SAFE_V.cx, y: SAFE_V.cy }; // where the centred card sits
-export const ANGLE_PITCH = 566; // distance between neighbouring cards
+export const ANGLE_PITCH = 690; // distance between neighbouring cards: they peek in at the frame edges
 export const ANGLE_SIDE_SCALE = 0.84;
 export const ANGLE_SIDE_OPACITY = 0.42;
 
-/** One card image at the centred size, positioned by its centre. */
+// The "01 / ANGLE" label, as fractions of the card's height (measured on the captures).
+const LABEL_BAND = { top: 0.758, bottom: 0.795, left: 0.06, right: 0.94, dim: 0.6 };
+
+/** One card image at the centred size, positioned by its centre. Its small label is dimmed to texture. */
 export const AngleCard: React.FC<{ name: AngleKey; x: number; y: number; scale?: number; opacity?: number; style?: React.CSSProperties }> = ({ name, x, y, scale = 1, opacity = 1, style }) => (
-  <Img
-    src={staticFile(`textures/v/angle-${name}.png`)}
+  <div
     style={{
       position: 'absolute',
       left: x - ANGLE_CARD.w / 2,
       top: y - ANGLE_CARD.h / 2,
       width: ANGLE_CARD.w,
       height: ANGLE_CARD.h,
-      borderRadius: 38,
       transform: scale === 1 ? undefined : `scale(${scale.toFixed(4)})`,
       opacity,
       ...style,
     }}
-  />
+  >
+    <Img src={staticFile(`textures/v/angle-${name}.png`)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: 38 }} />
+    <div
+      style={{
+        position: 'absolute',
+        left: `${LABEL_BAND.left * 100}%`,
+        right: `${(1 - LABEL_BAND.right) * 100}%`,
+        top: `${LABEL_BAND.top * 100}%`,
+        bottom: `${(1 - LABEL_BAND.bottom) * 100}%`,
+        background: '#050505',
+        opacity: LABEL_BAND.dim,
+      }}
+    />
+  </div>
 );
 
 /**

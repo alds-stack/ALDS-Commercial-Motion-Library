@@ -28,7 +28,7 @@ export const ANGLE_TITLE_DURATION = SHOTS.angleTitle.duration; // 195
 const W = 1080;
 const H = 1920;
 const LETTERS = { cx: SAFE_V.cx, cy: SAFE_V.cy, w: 960, gap: 50 }; // ink width of each line; space between the lines
-const EYEBROW = { text: 'FREE CLAUDE SKILL', top: 412, size: 40, track: 0.3 };
+const EYEBROW = { text: 'FREE CLAUDE SKILL', top: 396, size: 56, track: 0.2 }; // a title-card line: 56 px
 const SUB = { lines: ['Three filmable directions', 'for one product.'], top: 1082, size: 58, leading: 1.3, rise: 16 };
 
 // Montserrat 900 at -0.035 em, in em, measured as it is drawn here (SVG text in the
@@ -82,7 +82,7 @@ const COVER: [number, number] = [0.86, 0.95]; // when the unmasked cover fades i
 const SHADOW_OUT = 0.25; // the shadow is gone by this point of the burst's progress
 // The picture inside: larger than life, and lower, so the cards' pictures (which sit
 // above the middle of each card) fill the letters instead of the cards' empty halves.
-const SCENE_S0 = 1.32;
+const SCENE_S0 = (1.32 * 620) / ANGLE_CARD.w; // the cards inside the letters stay 818 px wide, as tuned
 const DRIFT_X: [number, number] = [150, -150];
 const SCENE_DY = ANGLE_CARD.h * 0.185 * SCENE_S0; // 212
 const DRIFT_EASE = bezier(0.3, 0, 0.7, 1);

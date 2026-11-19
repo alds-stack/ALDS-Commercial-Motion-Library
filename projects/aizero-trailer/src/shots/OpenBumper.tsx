@@ -27,6 +27,8 @@ const TITLE_TOP = SAFE_V.cy - 160; // two lines of 178 px at 0.9 leading, centre
 const K = 1080 / 430; // phone capture → frame width
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const push = (frame: number, start: number) => interpolate(frame, [start, start + 9], [1, 1.04], clamp);
+// the workflow crop melts into the stage at its foot instead of ending on a hard line
+const CUT2_FADE = 'linear-gradient(180deg, #000 0px, #000 960px, transparent 1240px)';
 
 const Cut: React.FC<{ s: number; bg: string; children: React.ReactNode }> = ({ s, bg, children }) => (
   <AbsoluteFill style={{ background: bg, overflow: 'hidden' }}>
@@ -59,7 +61,7 @@ export const OpenBumper: React.FC = () => {
       return (
         <Cut s={push(frame, CUT_2)} bg={AZ.bg}>
           <DarkStage />
-          <div style={{ position: 'absolute', left: 0, top: 240, width: 1080, height: 1240, overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', left: 0, top: 240, width: 1080, height: 1240, overflow: 'hidden', maskImage: CUT2_FADE, WebkitMaskImage: CUT2_FADE }}>
             <Img src={staticFile('textures/v/workflow-01.png')} style={{ position: 'absolute', left: 0, top: -fromY * K, width: 1080, height: layout.v.workflow.section.h * K }} />
           </div>
         </Cut>

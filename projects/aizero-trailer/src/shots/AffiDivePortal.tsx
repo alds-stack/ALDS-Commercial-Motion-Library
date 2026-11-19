@@ -37,6 +37,7 @@ const K = 1080 / 430;
 const LAND = 0.955; // landed scale: the page sits just inside the frame edges
 const AFFI = layout.v.affi;
 const PLATE = { w: 1080, h: AFFI.section.h * K };
+const PLATE_VISIBLE_H = 870 * K; // the section's light card ends 870 css px down; the capture runs on into black
 const LIST = AFFI.list[0];
 const TARGET = { x: (LIST.x + LIST.w / 2) * K, y: (LIST.y + LIST.h / 2) * K }; // middle of the three steps
 const START_SCALE = LAND * 0.311; // the demo's 0.42 : 1.35
@@ -171,7 +172,7 @@ const DiveScene: React.FC = () => {
               height: PLATE.h + spill * 2,
               opacity: glowOp,
               background: 'radial-gradient(closest-side, rgba(138,243,232,0.95) 0%, rgba(138,243,232,0.55) 48%, rgba(138,243,232,0) 100%)',
-              transform: 'translateZ(1px)',
+              transform: 'translateZ(-1px)', // behind the page, so it lights the floor and never tints the page
             }}
           />
           <div
@@ -180,7 +181,7 @@ const DiveScene: React.FC = () => {
               left: 0,
               top: 0,
               width: PLATE.w,
-              height: PLATE.h,
+              height: PLATE_VISIBLE_H, // the capture's last 38 css px are the page's black background
               borderRadius: 28,
               overflow: 'hidden',
               transform: `translateZ(${lift.toFixed(2)}px)`,
@@ -288,7 +289,10 @@ export const AffiDivePortal: React.FC = () => {
 
   // arrival: the second half of the pull-back from the title card
   const arrive = ramp(frame, 0, ARRIVE, EASE.out);
-  const blurring = frame >= DIVE_START - 2 && frame <= LAND_END + 2;
+  // motion blur on the dive itself only: through the slow cushion its layered samples tint the page
+  const blurring = frame >= DIVE_START - 2 && frame <= DIVE_END + 3;
+  // the page's paragraph above the steps ends up against the top edge: shade it once landed
+  const topShade = ramp(frame, LAND_END - 12, 12, EASE.out);
 
   const hover = ramp(frame, HOVER, HOVER_F, EASE.snappy);
   const t = interpolate(frame, [WINDOW, WINDOW + WINDOW_F], [0, 1], { ...clamp, easing: Easing.bezier(0.7, 0, 0.3, 1) });
@@ -321,6 +325,7 @@ export const AffiDivePortal: React.FC = () => {
             <DiveScene />
           )}
           {neighbours > 0.002 && <AbsoluteFill style={{ background: `rgba(5,5,5,${neighbours.toFixed(3)})` }} />}
+          {topShade > 0.002 && <AbsoluteFill style={{ opacity: topShade, background: 'linear-gradient(180deg, rgba(5,5,5,0.9) 0px, rgba(5,5,5,0.6) 110px, rgba(5,5,5,0) 250px)' }} />}
         </AbsoluteFill>
       )}
 

@@ -39,7 +39,8 @@ type Sfx = keyof typeof SFX;
 // (ATTRIBUTION.md, "Timing"): none.
 const DELAY = 0;
 
-type Cue = { at: number; sfx: Sfx; volume: number; dur: number; fadeOut?: number; fadeIn?: number; skip?: number; note: string };
+// `rate` plays the file faster (higher) or slower (lower), so repeated sounds are not identical.
+type Cue = { at: number; sfx: Sfx; volume: number; dur: number; fadeOut?: number; fadeIn?: number; skip?: number; rate?: number; note: string };
 /** A cue whose anchor lands on `action`. */
 const on = (action: number, sfx: Sfx, volume: number, dur: number, note: string, extra: Partial<Cue> = {}): Cue => ({
   at: Math.max(0, action - SFX[sfx].anchor - DELAY),
@@ -61,16 +62,16 @@ export const CUES: Cue[] = [
   on(TITLE_FRAME, 'deep', 0.7, 105, 'title comes up out of the black, with the first beat of the music', { fadeOut: 24 }),
   // 1 → 2 push-through, then the type zoom
   on(S.affiTitle.from + 3, 'zoom', 0.75, 37, 'push-through; AFFI lands big'),
-  on(S.affiTitle.from + 32, 'hit', 0.4, 30, 'ZERO is pushed into place'),
+  on(S.affiTitle.from + 23, 'hit', 0.4, 30, 'ZERO is pushed into place (src/shots/AffiTitle.tsx: it slides in from local 18)'),
   // 2 → 3 pull-back, then the dive
   on(S.affiSteps.from, 'whoosh', 0.5, 41, 'pull-back to the high view'),
   on(DIVE_LAND_AT, 'dive', 0.75, 110, 'the dive, landing on beat 20', { fadeOut: 30 }),
   on(WINDOW_AT - 7, 'hit', 0.25, 26, 'step 2 lifts'),
   // 3 → 4 portal
   on(WINDOW_AT + 23, 'tunnel', 0.55, 78, 'the row grows into the window', { fadeOut: 22 }),
-  on(LANGUAGE_BEATS[0], 'hit', 0.5, 30, 'ENGLISH.'),
-  on(LANGUAGE_BEATS[1], 'hit', 0.6, 30, 'TAGALOG.'),
-  on(LANGUAGE_BEATS[2], 'drum', 0.7, 70, 'TAGLISH.', { fadeOut: 26 }),
+  on(LANGUAGE_BEATS[0], 'hit', 0.45, 30, 'ENGLISH.'),
+  on(LANGUAGE_BEATS[1], 'hit', 0.5, 30, 'TAGALOG.', { rate: 1.06 }),
+  on(LANGUAGE_BEATS[2], 'drum', 0.5, 70, 'TAGLISH.', { fadeOut: 26 }),
   // 4 → 5a sweep
   on(SWEEP_AT, 'sweep', 0.7, 26, 'the dark shape passes the lens'),
   // 5a letters: the breath, then the burst
@@ -87,29 +88,30 @@ export const CUES: Cue[] = [
   // 8 four panels
   on(S.panels.from, 'hit', 0.6, 30, 'hard cut into the four panels'),
   // the file is played from 8.87 s, where six even key presses fall in 0.6 s; the first lands with the first letter
-  { at: S.panels.from + 2 - DELAY, sfx: 'keys', volume: 0.7, dur: 16, fadeOut: 3, skip: 266, note: 'STARTING IMAGES types on' },
+  { at: S.panels.from + 2 - DELAY, sfx: 'keys', volume: 1.8, dur: 16, fadeOut: 3, skip: 266, note: 'STARTING IMAGES types on (loud enough to be heard over the music)' },
   // the music is quiet under this shot, so each heavy move in the panels gets a light hit
   // (src/shots/Panels.tsx, stagger table: the drops are in place 3 frames after they start)
-  on(S.panels.from + 15, 'hit', 0.32, 24, 'SHORT drops in'),
-  on(S.panels.from + 30, 'hit', 0.32, 24, 'TAGLISH drops in'),
-  on(S.panels.from + 45, 'hit', 0.42, 28, 'the panel punches in on the 8'),
-  on(S.panels.from + 55, 'hit', 0.36, 24, 'VOICEOVERS drops in'),
+  on(S.panels.from + 15, 'hit', 0.32, 24, 'SHORT drops in', { rate: 0.94 }),
+  on(S.panels.from + 30, 'hit', 0.32, 24, 'TAGLISH drops in', { rate: 1.04 }),
+  on(S.panels.from + 45, 'hit', 0.42, 28, 'the panel punches in on the 8', { rate: 0.86 }),
+  on(S.panels.from + 55, 'hit', 0.36, 24, 'VOICEOVERS drops in', { rate: 1.1 }),
   // 8 → 9 doors
   on(DOORS_AT + 20, 'air', 0.6, 46, 'the poster splits open', { fadeOut: 10 }),
   // 9 rail: flow, dead stop, marker, un-pause
   { at: FREEZE_AT - 31, sfx: 'air', volume: 0.45, dur: 31, fadeOut: 1, note: 'the rail flows, cut dead at the freeze' },
   on(FREEZE_AT, 'shutter', 0.8, 19, 'freeze: shutter'),
   { at: FREEZE_AT + 13 - DELAY, sfx: 'marker', volume: 0.45, dur: 12, fadeOut: 2, note: 'the marker loops the phrase' },
-  on(FREEZE_AT + 27, 'tick', 0.4, 10, 'tick: product'),
-  on(FREEZE_AT + 33, 'tick', 0.4, 10, 'tick: claims'),
-  on(FREEZE_AT + 39, 'tick', 0.4, 10, 'tick: audio'),
+  on(FREEZE_AT + 27, 'tick', 0.36, 10, 'tick: product'),
+  on(FREEZE_AT + 33, 'tick', 0.4, 10, 'tick: claims', { rate: 1.07 }),
+  on(FREEZE_AT + 39, 'tick', 0.44, 10, 'tick: audio', { rate: 1.14 }),
   on(THAW_AT + 11, 'wind', 0.4, 40, 'the rail moves on to POST', { fadeOut: 12 }),
   // 9 → 10 spin zoom
   on(SPIN_AT, 'airZoom', 0.7, 20, 'spin zoom, into the biggest hit of the music'),
+  on(SPIN_AT, 'deep', 0.75, 120, 'the end card turns out on the biggest hit', { fadeOut: 40 }),
   // 10 end card: the line breaks into grain and re-forms as the URL
   // src/shots/EndCard.tsx: the title breaks up from local frame 74, the cloud condenses from 102
   { at: S.end.from + 74, sfx: 'grain', volume: 0.32, dur: URL_AT - (S.end.from + 74), fadeIn: 4, fadeOut: 14, skip: 60, note: 'grain, while the line is broken up' },
-  on(URL_AT, 'drum', 0.75, 110, 'the URL forms', { fadeOut: 40 }),
+  on(URL_AT, 'drum', 1.0, 110, 'the URL forms: the loudest hit of the film', { fadeOut: 40 }),
 ];
 
 // ---- music ----
@@ -139,7 +141,7 @@ export const FilmAudio: React.FC<{ music?: boolean }> = ({ music = true }) => (
     {music && <Audio src={staticFile('audio/music/bed.wav')} volume={musicVolume} />}
     {CUES.map((c, i) => (
       <Sequence key={`${c.sfx}-${c.at}-${i}`} from={c.at} durationInFrames={c.dur} layout="none">
-        <Audio src={staticFile(`audio/sfx/mixkit-${SFX[c.sfx].file}.mp3`)} volume={cueVolume(c)} trimBefore={c.skip ?? 0} />
+        <Audio src={staticFile(`audio/sfx/mixkit-${SFX[c.sfx].file}.mp3`)} volume={cueVolume(c)} trimBefore={c.skip ?? 0} playbackRate={c.rate ?? 1} />
       </Sequence>
     ))}
   </>

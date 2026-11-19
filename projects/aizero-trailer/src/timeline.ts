@@ -42,6 +42,6 @@ export const CRASH_AT = beatF(58); // 843: the crash zoom lands
 export const WHIP_AT = beatF(70); // 1023: the whip pan brakes
 export const DOORS_AT = beatF(87); // 1278: the four-panel poster splits open
 export const FREEZE_AT = beatF(97); // 1428: the rail stops dead
-export const THAW_AT = beatF(104); // 1533: the music drops out and the rail moves on
+export const THAW_AT = beatF(103); // 1518: the rail moves on, one beat before the music drops out
 export const SPIN_AT = beatF(108); // 1593: the end card turns out of the spin
 export const URL_AT = beatF(116); // 1713: the URL has formed

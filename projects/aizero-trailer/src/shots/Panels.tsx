@@ -20,10 +20,10 @@
 //   f      top-left          top-right              bottom-left         bottom-right
 //   0      hard cut: the board, four backgrounds, the caret
 //   1-16   types, 1 char/f
-//   4                                                                   PROMPTS   4-14
+//   4                                                                   IN       4-14
 //   8                        -SECOND        8-13
 //   13                                              SHORT      13-21
-//   17                                                                  FOR      17-27
+//   17                       PROMPTS FOR    17-22
 //   21     slot 1    21-29
 //   24                       VERTICAL CLIPS 24-29
 //   28                                              TAGLISH    28-36
@@ -34,6 +34,9 @@
 //   52                                              VOICEOVERS 52-60
 //   56     slot 3    56-62
 //   62     the poster; still from here on
+//
+// The right-hand column reads as the site's phrase, "prompts for 8-second vertical clips
+// in Google Flow": the kit makes the prompts, the clips are made in Flow.
 //
 // Starts are 3 to 5 frames apart (8 across the punch) and never twice running in one
 // panel. The heavy hits sit on the beats: SHORT is in place on 15, TAGLISH on 30, the
@@ -84,6 +87,9 @@ const INK: Record<string, [number, number]> = {
   PROMPTS: [41, 2788],
   'FOR GOOGLE': [41, 3533],
   FLOW: [41, 1585],
+  // measured in the browser and brought onto this table's scale (the browser reads about 10 units wider each side)
+  'PROMPTS FOR': [41, 4095],
+  'IN GOOGLE': [41, 2998],
 };
 const TRACK = 12; // the site's display tracking, 0.012 em
 const CAP = 0.7;
@@ -135,8 +141,11 @@ const FOOT_BASE = PH - PAD; // 506
 const TR_SIZE = fit('VERTICAL', WIDE_R); // 138
 const TR_GAP = [20, 16]; // under the 8, between the two lines
 const TR_BASE = [FOOT_BASE - CAP * TR_SIZE - TR_GAP[1], FOOT_BASE];
-const EIGHT = (TR_BASE[0] - CAP * TR_SIZE - TR_GAP[0] - TOP) / CAP; // 320
-const HEAD_BASE = TOP + CAP * EIGHT; // 276
+const PF = { size: 72, gap: 18 }; // "PROMPTS FOR", a lead-in line above the 8
+const PF_BASE = TOP + CAP * PF.size; // 102
+const EIGHT_TOP = PF_BASE + PF.gap;
+const EIGHT = (TR_BASE[0] - CAP * TR_SIZE - TR_GAP[0] - EIGHT_TOP) / CAP; // 223
+const HEAD_BASE = EIGHT_TOP + CAP * EIGHT; // 276, the row IMAGES shares
 
 // ---------- top-left: STARTING IMAGES types on ----------
 const TYPE_LINES = ['STARTING', 'IMAGES'];
@@ -198,12 +207,12 @@ const SceneTL: React.FC<{ f: number }> = ({ f }) => {
   );
 };
 
-// ---------- top-right: 8-SECOND VERTICAL CLIPS, the panel punches in on the 8 ----------
+// ---------- top-right: PROMPTS FOR 8-SECOND VERTICAL CLIPS, the panel punches in on the 8 ----------
 const EIGHT_ADVANCE = 400; // the 8's advance width, 1/1000 em
 const EIGHT_RUN = ((EIGHT_ADVANCE + TRACK - INK['8'][0]) * EIGHT) / 1000; // from the 8's ink to where the next glyph starts
 const SECOND_SIZE = ((WIDE_R - EIGHT_RUN) * 1000) / (INK['-SECOND'][0] + INK['-SECOND'][1] + 6 * TRACK); // 104: "8-SECOND" fills the text width
 const SECOND_X = PAD + EIGHT_RUN + (INK['-SECOND'][0] * SECOND_SIZE) / 1000; // set straight after the 8, as one word
-const LINE_AT = [8, 23]; // -SECOND, then VERTICAL CLIPS
+const LINE_AT = [8, 23, 16]; // -SECOND, then VERTICAL CLIPS; PROMPTS FOR
 const LINE_IN = 5;
 const PUNCH = { at: 35, frames: 10, zoom: 1.85, blur: 5 };
 const EIGHT_MID = HEAD_BASE - (CAP * EIGHT) / 2;
@@ -244,6 +253,7 @@ const SceneTR: React.FC<{ f: number }> = ({ f }) => {
           }}
         />
         <Line of="8" x={PAD} base={HEAD_BASE} size={EIGHT} color={AZ.accent} style={{ opacity: ramp(f, PUNCH.at, LINE_IN, EASE.out), textShadow: '0 0 70px rgba(32,214,199,0.45)' }} />
+        <Line of="PROMPTS FOR" x={PAD} base={PF_BASE} size={PF.size} color={AZ.text} style={stepIn(LINE_AT[2])} />
         <Line of="-SECOND" x={SECOND_X} base={HEAD_BASE} size={SECOND_SIZE} color={AZ.text} style={stepIn(LINE_AT[0])} />
         <Line of="VERTICAL" x={PAD} base={TR_BASE[0]} size={TR_SIZE} color={AZ.text} style={stepIn(LINE_AT[1])} />
         <Line of="CLIPS" x={PAD} base={TR_BASE[1]} size={TR_SIZE} color={AZ.text} style={stepIn(LINE_AT[1])} />
@@ -288,11 +298,11 @@ const SceneBL: React.FC<{ f: number }> = ({ f }) => (
   </div>
 );
 
-// ---------- bottom-right: PROMPTS FOR GOOGLE FLOW slides in a word at a time ----------
-const SLIDE_AT = { PROMPTS: 4, FOR: 17, GOOGLE: 31, FLOW: 48 };
+// ---------- bottom-right: IN GOOGLE FLOW slides in a word at a time ----------
+const SLIDE_AT = { IN: 4, GOOGLE: 31, FLOW: 48 };
 const SLIDE = { frames: 10, from: -60 };
-const BR_LINES = ['PROMPTS', 'FOR GOOGLE', 'FLOW'];
-const BR_SIZE = BR_LINES.map((w) => fit(w, WIDE_R)); // 140, 110, 247: each line fills the width
+const BR_LINES = ['IN GOOGLE', 'FLOW'];
+const BR_SIZE = BR_LINES.map((w) => fit(w, WIDE_R)); // 129, 247: each line fills the width
 const BR_BASE = stack(BR_SIZE, STACK_GAP);
 
 const SceneBR: React.FC<{ f: number }> = ({ f }) => {
@@ -303,13 +313,10 @@ const SceneBR: React.FC<{ f: number }> = ({ f }) => {
   return (
     <div style={{ position: 'absolute', inset: 0, background: TEAL }}>
       <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 90% 80% at 24% 14%, rgba(138,243,232,0.6), rgba(138,243,232,0) 70%)' }} />
-      <Line of="PROMPTS" x={PAD} base={BR_BASE[0]} size={BR_SIZE[0]} color={AZ.ink}>
-        <span style={slideIn(SLIDE_AT.PROMPTS)}>PROMPTS</span>
+      <Line of="IN GOOGLE" x={PAD} base={BR_BASE[0]} size={BR_SIZE[0]} color={AZ.ink}>
+        <span style={slideIn(SLIDE_AT.IN)}>IN</span> <span style={slideIn(SLIDE_AT.GOOGLE)}>GOOGLE</span>
       </Line>
-      <Line of="FOR GOOGLE" x={PAD} base={BR_BASE[1]} size={BR_SIZE[1]} color={AZ.ink}>
-        <span style={slideIn(SLIDE_AT.FOR)}>FOR</span> <span style={slideIn(SLIDE_AT.GOOGLE)}>GOOGLE</span>
-      </Line>
-      <Line of="FLOW" x={PAD} base={BR_BASE[2]} size={BR_SIZE[2]} color={AZ.ink}>
+      <Line of="FLOW" x={PAD} base={BR_BASE[1]} size={BR_SIZE[1]} color={AZ.ink}>
         <span style={slideIn(SLIDE_AT.FLOW)}>FLOW</span>
       </Line>
     </div>
