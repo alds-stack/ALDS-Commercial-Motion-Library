@@ -3,7 +3,8 @@
 Status: **approved by the owner on 2026-11-19, with two changes folded in below:
 a different kind of zoom on each cut, and music.** During the build one line of copy
 was taken out of shot 1 and shots 1 to 4 were re-cut on the same music, so that every
-line can be read (section 14, first item). The 9:16 film is built first; the 16:9
+line can be read (section 14, first item). After the independent review, three lines were
+corrected against the live site and shot 9's captions changed (section 14, second item). The 9:16 film is built first; the 16:9
 version follows once the owner has seen it.
 Look frames: `design/styleframes/out/` (five key frames per format).
 
@@ -131,10 +132,10 @@ Site lines in Taglish stay in Taglish. "Timed" means the reading rule applies.
 | 5a | FREE CLAUDE SKILL · ANGLE ZERO · Three filmable directions for one product. | Yes | FAQ "What is Angle Zero?" |
 | 5b | Problem-first · Proof-first · Question-first | Yes | Angle carousel (real captures) |
 | 5b | The line on each card | No, legible while its card is centred | Same captures |
-| 6 | EACH DIRECTION GIVES YOU · A premise · A hook · A buyer concern · A video structure · Supporting evidence · + A comparison | Yes | FAQ "What does each direction include?" |
+| 6 | EACH DIRECTION INCLUDES · A premise · A hook · A buyer concern · A video structure · Supporting evidence · + A comparison (set apart from the five) | Yes | FAQ "What does each direction include?" The answer lists the five, then "You also get a comparison", so the comparison is extra |
 | 7 | FACELESS VIDEO KIT · Free. Hands-only videos. | Yes | FAQ "What is the Faceless Video Kit?" |
-| 8 | STARTING IMAGES · SHORT TAGLISH VOICEOVERS · 8-SECOND VERTICAL CLIPS · PROMPTS FOR GOOGLE FLOW | Yes | Same FAQ answer |
-| 9 | 5 steps, product to post. · the step tabs 01 PRODUCT to 05 POST · REVIEW THE CLIPS. · the phrase "product, claims and audio" · YOU REVIEW EACH STAGE. · EDIT AND POST. | Yes | Start-here card; workflow tabs and panels (real captures); Affi Zero paragraph |
+| 8 | STARTING IMAGES · SHORT TAGLISH VOICEOVERS · PROMPTS FOR 8-SECOND VERTICAL CLIPS · IN GOOGLE FLOW | Yes | Same FAQ answer: "starting images, short English-first Taglish voiceovers and prompts for 8-second vertical clips in Google Flow". The kit makes the prompts; the clips are made in Flow |
+| 9 | You review each stage. · the step tabs 01 PRODUCT to 05 POST · REVIEW THE CLIPS. · the phrase "product, claims and audio" · EDIT AND POST. | Yes | Affi Zero paragraph; workflow tabs and panels (real captures) |
 | 10 | START WITH THE FREE BUNDLE. · AIZERO.PAGES.DEV · Your own AI tools and generation credits are needed. | Yes | Hero link text; URL; hero note |
 
 Device text, allowed and not part of the message: the word PAUSED in shot 9.
@@ -254,8 +255,8 @@ the track's beat 4; film frame = 33 + 15 × (beat − 4). Every cut below is on 
 | 5b | 768–843 | 53–58 | The cards step on beats 53 and 55 (10 frames to move), so Proof-first and then Question-first take the centre. | Crash zoom on beat 58 |
 | 6 | 843–1023 | 58–70 | Six frames onto the centred card, a small rebound, and the card steps aside. The six items land ten frames apart while the list drifts slowly upward and comes to rest; the heading arrives once the list is half built; "+ A comparison" is the highlighted row. | Whip pan, frames 1018–1049, halfway across on beat 70 |
 | 7 | 1023–1113 | 70–76 | Title card: FACELESS VIDEO KIT and its line, arriving on the whip's glide. Still for 64 frames. | Hard cut on beat 76, a strong hit |
-| 8 | 1113–1278 | 76–87 | Four panels working at once: STARTING IMAGES types on; 8-SECOND VERTICAL CLIPS punches in on the 8; SHORT, TAGLISH, VOICEOVERS drop in; PROMPTS FOR GOOGLE FLOW slides in word by word. No two panels move on the same frame. After 62 frames all four rest as one poster. | The poster splits down its middle seam from beat 87; the doors are open by frame 1302 |
-| 9 | 1278–1593 | 87–108 | Behind the doors: a rail of the five real step tabs with "5 steps, product to post." The rail flows from beat 94 and stops dead on beat 97 (frame 1428): shutter flash, corner brackets, PAUSED. The tab lifts, the others dim, its real panel opens under it. A marker loops "product, claims and audio" and ticks each word; YOU REVIEW EACH STAGE. comes in. Frozen 105 frames. On beat 104 the music drops out and the rail moves one tab on, settling on 05 POST with its headline, held 38 frames in the quiet. | Spin zoom, frames 1583–1593 |
+| 8 | 1113–1278 | 76–87 | Four panels working at once: STARTING IMAGES types on; PROMPTS FOR 8-SECOND VERTICAL CLIPS punches in on the 8; SHORT, TAGLISH, VOICEOVERS drop in; IN GOOGLE FLOW slides in word by word, so the right-hand column reads as the site's phrase. No two panels start on the same frame. After 62 frames all four rest as one poster. | The poster splits down its middle seam: a hairline from 1262, the gap from 1270, the doors from beat 87; open by frame 1302 |
+| 9 | 1278–1593 | 87–108 | Behind the doors: a rail of the five real step tabs with "You review each stage." The rail flows from beat 94 and stops dead on beat 97 (frame 1428): shutter flash, corner brackets, PAUSED. The tab lifts, the others dim, its real panel opens under it. A marker loops "product, claims and audio" and ticks each word. Frozen 90 frames. On beat 103 the rail moves one tab on, as the music falls away, and settles on 05 POST with its headline, still for 36 frames in the quiet. | Spin zoom, frames 1583–1593 |
 | 10 | 1593–1833 | 108–124 | The end card turns out of the spin on beat 108, the track's biggest hit. START WITH THE FREE BUNDLE. holds until frame 1670. It breaks into grain and re-forms as AIZERO.PAGES.DEV on beat 116 (frame 1713), another strong hit. The note fades in by frame 1745 and holds to the end. | Music fades over the last 45 frames |
 
 Total 1833 frames, 61.1 seconds.
@@ -293,7 +294,8 @@ y 770, not on the middle of the frame. The lower part of the frame is stage only
   silent until that beat, so the cold open runs on effects alone. The track's own
   near-silent bar (beats 104 to 107) and its biggest hit (beat 108) are used as they
   are. Fade out over the last 45 frames. Lowered about 4 dB while the frame is frozen.
-- **Effects.** Twenty files from Mixkit under its Sound Effects Free License. Film
+- **Effects.** Twenty files from Mixkit under its Sound Effects Free License (the library
+  asks for Freesound, which refused every request from this environment). Film
   vocabulary only: hits, whooshes, a rising vacuum sound for the letter burst, and
   real-object sounds for the shutter, the keyboard, the marker and its ticks. No
   game-style sounds. Every zoom and transition gets its own sound, pinned to its
@@ -365,6 +367,24 @@ independent reviewer with a clean context (`references/final-review.md`):
   the line the opening is 4.1 seconds instead of 5.6, and the time saved went to shots
   3 and 4, where the same point is made in detail. Putting the line back needs about
   two more seconds of film and a re-cut of the music.
+- **Copy corrected after the independent review, against the live site:**
+  - Four panels: the kit makes *prompts* for 8-second vertical clips; the clips themselves
+    are made in Google Flow. The approved panels read "8-SECOND VERTICAL CLIPS" and
+    "PROMPTS FOR GOOGLE FLOW" as two separate things the kit gives you, which overstates
+    it. They now read PROMPTS FOR 8-SECOND VERTICAL CLIPS and IN GOOGLE FLOW.
+  - List heading: EACH DIRECTION INCLUDES (the FAQ asks "What does each direction
+    include?"); "GIVES YOU" was not the site's wording. The comparison row is set apart,
+    because the site lists it as extra ("You also get a comparison").
+  - Shot 9: "5 steps, product to post." is not on the site (it says "Five steps" and "from
+    product research to posting"). The rail now opens with the site's own "You review each
+    stage.", and the frozen frame has no caption: with the tab, the headline and the marked
+    phrase, a caption made the freeze too long to read in the time the music gives it.
+  - "Short Taglish voiceovers" drops the site's "English-first" for length. It is not
+    wrong, only shorter.
+- **Affi Zero is a paid workflow on the site.** The film shows no price (owner's
+  instruction) and never calls Affi Zero free; its "FREE" labels sit on Angle Zero and the
+  Video Kit, and the end card says "START WITH THE FREE BUNDLE." A viewer could still
+  assume all three tools are free. Owner to decide whether that needs a line.
 - "No watermark" is read as: no logo stamp, no corner labels and no brand-name title
   shots.
 - "Different kinds of zoom" is read as: no kind of zoom twice, eight kinds in all. The
@@ -377,6 +397,21 @@ independent reviewer with a clean context (`references/final-review.md`):
 - Phone-layout captures for 9:16, desktop-layout captures for 16:9.
 - The four resource-topic cards and the FAQ limits are left out.
 - The word PAUSED shows for about three seconds in shot 9.
+- Departures from the cards, kept on purpose (found by the independent review):
+  - Crash zoom (shot 6): the card asks for a 45-frame hold on the close-up. Here the
+    close-up is a hand-off into the list, and the card was read while it was centred just
+    before; the card starts to step aside 4 frames after the landing, during the rebound.
+  - The two whole-frame impacts land on beats 51 and 97, not on bar downbeats: the
+    letter burst has to leave Problem-first 30 frames to be read before the cards step,
+    and the freeze is placed by the rail's reading time.
+  - Shot 8 types one character a frame (the card's demo types half as fast), so the four
+    panels are complete early enough to be read.
+  - The cards step sideways in shot 5b and the rail flows sideways in shot 9. The rail's
+    flow leads the freeze; the step is a 10-frame link, not a lead technique.
+  - No finale that gathers the features: the film ends on the free bundle and the URL, and
+    the end card carries the film's loudest hits.
+  - The effects-only version is at the same gain as the version with music, so its
+    effects are identical; it measures −15.5 LUFS.
 
 ## 15. Left to the builder
 

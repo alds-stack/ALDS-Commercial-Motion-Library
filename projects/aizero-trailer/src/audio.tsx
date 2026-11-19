@@ -61,11 +61,11 @@ export const CUES: Cue[] = [
   on(18, 'hit', 0.7, BLACK_FROM - 16, 'cut 3', { fadeOut: 3 }),
   on(TITLE_FRAME, 'deep', 0.7, 105, 'title comes up out of the black, with the first beat of the music', { fadeOut: 24 }),
   // 1 → 2 push-through, then the type zoom
-  on(S.affiTitle.from + 3, 'zoom', 0.75, 37, 'push-through; AFFI lands big'),
+  on(S.affiTitle.from + 3, 'zoom', 0.6, 37, 'push-through; AFFI lands big'),
   on(S.affiTitle.from + 23, 'hit', 0.4, 30, 'ZERO is pushed into place (src/shots/AffiTitle.tsx: it slides in from local 18)'),
   // 2 → 3 pull-back, then the dive
   on(S.affiSteps.from, 'whoosh', 0.5, 41, 'pull-back to the high view'),
-  on(DIVE_LAND_AT, 'dive', 0.75, 110, 'the dive, landing on beat 20', { fadeOut: 30 }),
+  on(DIVE_LAND_AT, 'dive', 0.58, 110, 'the dive, landing on beat 20', { fadeOut: 30 }),
   on(WINDOW_AT - 7, 'hit', 0.25, 26, 'step 2 lifts'),
   // 3 → 4 portal
   on(WINDOW_AT + 23, 'tunnel', 0.55, 78, 'the row grows into the window', { fadeOut: 22 }),
@@ -106,12 +106,12 @@ export const CUES: Cue[] = [
   on(FREEZE_AT + 39, 'tick', 0.44, 10, 'tick: audio', { rate: 1.14 }),
   on(THAW_AT + 11, 'wind', 0.4, 40, 'the rail moves on to POST', { fadeOut: 12 }),
   // 9 → 10 spin zoom
-  on(SPIN_AT, 'airZoom', 0.7, 20, 'spin zoom, into the biggest hit of the music'),
-  on(SPIN_AT, 'deep', 0.75, 120, 'the end card turns out on the biggest hit', { fadeOut: 40 }),
+  on(SPIN_AT, 'airZoom', 0.85, 20, 'spin zoom, into the biggest hit of the music'),
+  on(SPIN_AT, 'deep', 1.0, 120, 'the end card turns out on the biggest hit', { fadeOut: 40 }),
   // 10 end card: the line breaks into grain and re-forms as the URL
   // src/shots/EndCard.tsx: the title breaks up from local frame 74, the cloud condenses from 102
   { at: S.end.from + 74, sfx: 'grain', volume: 0.32, dur: URL_AT - (S.end.from + 74), fadeIn: 4, fadeOut: 14, skip: 60, note: 'grain, while the line is broken up' },
-  on(URL_AT, 'drum', 1.0, 110, 'the URL forms: the loudest hit of the film', { fadeOut: 40 }),
+  on(URL_AT, 'drum', 1.15, 110, 'the URL forms: the loudest hit of the film', { fadeOut: 40 }),
 ];
 
 // ---- music ----

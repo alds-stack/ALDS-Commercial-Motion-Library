@@ -1,0 +1,737 @@
+{
+ "source": "public/audio/music/bed.wav (Mixkit 677 from 4.915 s; see scripts/fetch-audio.cjs)",
+ "measured": "2026-11-19, librosa onset strength, hop 64 at 48 kHz",
+ "tempoBpm": 120.0,
+ "framesPerBeat": 15,
+ "beatFrame": "33 + 15 * (beat - 4)",
+ "medianOffsetFramesStrongerHalf": 0.0,
+ "note": "onsetOffsetFrames is where the strongest onset within 4 frames of each beat falls, relative to the planned frame; weak beats can pick up a neighbouring drum hit",
+ "beats": [
+  {
+   "beat": 4,
+   "frame": 33,
+   "onsetOffsetFrames": -0.12,
+   "strength": 0.991
+  },
+  {
+   "beat": 5,
+   "frame": 48,
+   "onsetOffsetFrames": -3.6,
+   "strength": 0.198
+  },
+  {
+   "beat": 6,
+   "frame": 63,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.398
+  },
+  {
+   "beat": 7,
+   "frame": 78,
+   "onsetOffsetFrames": -3.72,
+   "strength": 0.359
+  },
+  {
+   "beat": 8,
+   "frame": 93,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.459
+  },
+  {
+   "beat": 9,
+   "frame": 108,
+   "onsetOffsetFrames": -3.76,
+   "strength": 0.403
+  },
+  {
+   "beat": 10,
+   "frame": 123,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.335
+  },
+  {
+   "beat": 11,
+   "frame": 138,
+   "onsetOffsetFrames": -3.72,
+   "strength": 0.409
+  },
+  {
+   "beat": 12,
+   "frame": 153,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.252
+  },
+  {
+   "beat": 13,
+   "frame": 168,
+   "onsetOffsetFrames": -3.64,
+   "strength": 0.089
+  },
+  {
+   "beat": 14,
+   "frame": 183,
+   "onsetOffsetFrames": 0.12,
+   "strength": 0.183
+  },
+  {
+   "beat": 15,
+   "frame": 198,
+   "onsetOffsetFrames": -3.6,
+   "strength": 0.122
+  },
+  {
+   "beat": 16,
+   "frame": 213,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.277
+  },
+  {
+   "beat": 17,
+   "frame": 228,
+   "onsetOffsetFrames": -3.64,
+   "strength": 0.165
+  },
+  {
+   "beat": 18,
+   "frame": 243,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.312
+  },
+  {
+   "beat": 19,
+   "frame": 258,
+   "onsetOffsetFrames": -3.68,
+   "strength": 0.329
+  },
+  {
+   "beat": 20,
+   "frame": 273,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.446
+  },
+  {
+   "beat": 21,
+   "frame": 288,
+   "onsetOffsetFrames": -3.68,
+   "strength": 0.265
+  },
+  {
+   "beat": 22,
+   "frame": 303,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.402
+  },
+  {
+   "beat": 23,
+   "frame": 318,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.387
+  },
+  {
+   "beat": 24,
+   "frame": 333,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.419
+  },
+  {
+   "beat": 25,
+   "frame": 348,
+   "onsetOffsetFrames": -3.68,
+   "strength": 0.263
+  },
+  {
+   "beat": 26,
+   "frame": 363,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.299
+  },
+  {
+   "beat": 27,
+   "frame": 378,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.291
+  },
+  {
+   "beat": 28,
+   "frame": 393,
+   "onsetOffsetFrames": 0.08,
+   "strength": 0.194
+  },
+  {
+   "beat": 29,
+   "frame": 408,
+   "onsetOffsetFrames": 0.16,
+   "strength": 0.121
+  },
+  {
+   "beat": 30,
+   "frame": 423,
+   "onsetOffsetFrames": -3.68,
+   "strength": 0.23
+  },
+  {
+   "beat": 31,
+   "frame": 438,
+   "onsetOffsetFrames": 3.88,
+   "strength": 0.182
+  },
+  {
+   "beat": 32,
+   "frame": 453,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.289
+  },
+  {
+   "beat": 33,
+   "frame": 468,
+   "onsetOffsetFrames": 3.72,
+   "strength": 0.309
+  },
+  {
+   "beat": 34,
+   "frame": 483,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.347
+  },
+  {
+   "beat": 35,
+   "frame": 498,
+   "onsetOffsetFrames": -3.72,
+   "strength": 0.243
+  },
+  {
+   "beat": 36,
+   "frame": 513,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.442
+  },
+  {
+   "beat": 37,
+   "frame": 528,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.213
+  },
+  {
+   "beat": 38,
+   "frame": 543,
+   "onsetOffsetFrames": 0.08,
+   "strength": 0.193
+  },
+  {
+   "beat": 39,
+   "frame": 558,
+   "onsetOffsetFrames": 3.8,
+   "strength": 0.195
+  },
+  {
+   "beat": 40,
+   "frame": 573,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.276
+  },
+  {
+   "beat": 41,
+   "frame": 588,
+   "onsetOffsetFrames": -3.68,
+   "strength": 0.183
+  },
+  {
+   "beat": 42,
+   "frame": 603,
+   "onsetOffsetFrames": -0.2,
+   "strength": 0.247
+  },
+  {
+   "beat": 43,
+   "frame": 618,
+   "onsetOffsetFrames": 3.88,
+   "strength": 0.215
+  },
+  {
+   "beat": 44,
+   "frame": 633,
+   "onsetOffsetFrames": 0.08,
+   "strength": 0.306
+  },
+  {
+   "beat": 45,
+   "frame": 648,
+   "onsetOffsetFrames": -3.68,
+   "strength": 0.195
+  },
+  {
+   "beat": 46,
+   "frame": 663,
+   "onsetOffsetFrames": 3.8,
+   "strength": 0.273
+  },
+  {
+   "beat": 47,
+   "frame": 678,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.319
+  },
+  {
+   "beat": 48,
+   "frame": 693,
+   "onsetOffsetFrames": -3.72,
+   "strength": 0.337
+  },
+  {
+   "beat": 49,
+   "frame": 708,
+   "onsetOffsetFrames": 3.88,
+   "strength": 0.249
+  },
+  {
+   "beat": 50,
+   "frame": 723,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.343
+  },
+  {
+   "beat": 51,
+   "frame": 738,
+   "onsetOffsetFrames": -3.8,
+   "strength": 0.496
+  },
+  {
+   "beat": 52,
+   "frame": 753,
+   "onsetOffsetFrames": 0.08,
+   "strength": 0.37
+  },
+  {
+   "beat": 53,
+   "frame": 768,
+   "onsetOffsetFrames": -3.68,
+   "strength": 0.327
+  },
+  {
+   "beat": 54,
+   "frame": 783,
+   "onsetOffsetFrames": 3.76,
+   "strength": 0.343
+  },
+  {
+   "beat": 55,
+   "frame": 798,
+   "onsetOffsetFrames": -0.08,
+   "strength": 0.413
+  },
+  {
+   "beat": 56,
+   "frame": 813,
+   "onsetOffsetFrames": -3.76,
+   "strength": 0.326
+  },
+  {
+   "beat": 57,
+   "frame": 828,
+   "onsetOffsetFrames": 3.8,
+   "strength": 0.32
+  },
+  {
+   "beat": 58,
+   "frame": 843,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.362
+  },
+  {
+   "beat": 59,
+   "frame": 858,
+   "onsetOffsetFrames": -3.8,
+   "strength": 0.521
+  },
+  {
+   "beat": 60,
+   "frame": 873,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.432
+  },
+  {
+   "beat": 61,
+   "frame": 888,
+   "onsetOffsetFrames": 0.16,
+   "strength": 0.192
+  },
+  {
+   "beat": 62,
+   "frame": 903,
+   "onsetOffsetFrames": 0.56,
+   "strength": 0.188
+  },
+  {
+   "beat": 63,
+   "frame": 918,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.192
+  },
+  {
+   "beat": 64,
+   "frame": 933,
+   "onsetOffsetFrames": 0.08,
+   "strength": 0.293
+  },
+  {
+   "beat": 65,
+   "frame": 948,
+   "onsetOffsetFrames": 0.36,
+   "strength": 0.191
+  },
+  {
+   "beat": 66,
+   "frame": 963,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.403
+  },
+  {
+   "beat": 67,
+   "frame": 978,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.255
+  },
+  {
+   "beat": 68,
+   "frame": 993,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.332
+  },
+  {
+   "beat": 69,
+   "frame": 1008,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.345
+  },
+  {
+   "beat": 70,
+   "frame": 1023,
+   "onsetOffsetFrames": -0.08,
+   "strength": 0.379
+  },
+  {
+   "beat": 71,
+   "frame": 1038,
+   "onsetOffsetFrames": 0.32,
+   "strength": 0.169
+  },
+  {
+   "beat": 72,
+   "frame": 1053,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.476
+  },
+  {
+   "beat": 73,
+   "frame": 1068,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.317
+  },
+  {
+   "beat": 74,
+   "frame": 1083,
+   "onsetOffsetFrames": 0.24,
+   "strength": 0.291
+  },
+  {
+   "beat": 75,
+   "frame": 1098,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.273
+  },
+  {
+   "beat": 76,
+   "frame": 1113,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.476
+  },
+  {
+   "beat": 77,
+   "frame": 1128,
+   "onsetOffsetFrames": 0.52,
+   "strength": 0.123
+  },
+  {
+   "beat": 78,
+   "frame": 1143,
+   "onsetOffsetFrames": 3.36,
+   "strength": 0.098
+  },
+  {
+   "beat": 79,
+   "frame": 1158,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.117
+  },
+  {
+   "beat": 80,
+   "frame": 1173,
+   "onsetOffsetFrames": -0.32,
+   "strength": 0.176
+  },
+  {
+   "beat": 81,
+   "frame": 1188,
+   "onsetOffsetFrames": 0.44,
+   "strength": 0.251
+  },
+  {
+   "beat": 82,
+   "frame": 1203,
+   "onsetOffsetFrames": -0.48,
+   "strength": 0.16
+  },
+  {
+   "beat": 83,
+   "frame": 1218,
+   "onsetOffsetFrames": 0.2,
+   "strength": 0.125
+  },
+  {
+   "beat": 84,
+   "frame": 1233,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.222
+  },
+  {
+   "beat": 85,
+   "frame": 1248,
+   "onsetOffsetFrames": -0.32,
+   "strength": 0.274
+  },
+  {
+   "beat": 86,
+   "frame": 1263,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.233
+  },
+  {
+   "beat": 87,
+   "frame": 1278,
+   "onsetOffsetFrames": -0.4,
+   "strength": 0.333
+  },
+  {
+   "beat": 88,
+   "frame": 1293,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.405
+  },
+  {
+   "beat": 89,
+   "frame": 1308,
+   "onsetOffsetFrames": -3.32,
+   "strength": 0.172
+  },
+  {
+   "beat": 90,
+   "frame": 1323,
+   "onsetOffsetFrames": -0.2,
+   "strength": 0.302
+  },
+  {
+   "beat": 91,
+   "frame": 1338,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.489
+  },
+  {
+   "beat": 92,
+   "frame": 1353,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.267
+  },
+  {
+   "beat": 93,
+   "frame": 1368,
+   "onsetOffsetFrames": 0.08,
+   "strength": 0.178
+  },
+  {
+   "beat": 94,
+   "frame": 1383,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.34
+  },
+  {
+   "beat": 95,
+   "frame": 1398,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.254
+  },
+  {
+   "beat": 96,
+   "frame": 1413,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.397
+  },
+  {
+   "beat": 97,
+   "frame": 1428,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.363
+  },
+  {
+   "beat": 98,
+   "frame": 1443,
+   "onsetOffsetFrames": 0.08,
+   "strength": 0.191
+  },
+  {
+   "beat": 99,
+   "frame": 1458,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.417
+  },
+  {
+   "beat": 100,
+   "frame": 1473,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.441
+  },
+  {
+   "beat": 101,
+   "frame": 1488,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.341
+  },
+  {
+   "beat": 102,
+   "frame": 1503,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.488
+  },
+  {
+   "beat": 103,
+   "frame": 1518,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.16
+  },
+  {
+   "beat": 104,
+   "frame": 1533,
+   "onsetOffsetFrames": 0.68,
+   "strength": 0.067
+  },
+  {
+   "beat": 105,
+   "frame": 1548,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.201
+  },
+  {
+   "beat": 106,
+   "frame": 1563,
+   "onsetOffsetFrames": 0.76,
+   "strength": 0.081
+  },
+  {
+   "beat": 107,
+   "frame": 1578,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.259
+  },
+  {
+   "beat": 108,
+   "frame": 1593,
+   "onsetOffsetFrames": -0.08,
+   "strength": 1.0
+  },
+  {
+   "beat": 109,
+   "frame": 1608,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.221
+  },
+  {
+   "beat": 110,
+   "frame": 1623,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.305
+  },
+  {
+   "beat": 111,
+   "frame": 1638,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.284
+  },
+  {
+   "beat": 112,
+   "frame": 1653,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.279
+  },
+  {
+   "beat": 113,
+   "frame": 1668,
+   "onsetOffsetFrames": -0.08,
+   "strength": 0.253
+  },
+  {
+   "beat": 114,
+   "frame": 1683,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.375
+  },
+  {
+   "beat": 115,
+   "frame": 1698,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.307
+  },
+  {
+   "beat": 116,
+   "frame": 1713,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.585
+  },
+  {
+   "beat": 117,
+   "frame": 1728,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.371
+  },
+  {
+   "beat": 118,
+   "frame": 1743,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.326
+  },
+  {
+   "beat": 119,
+   "frame": 1758,
+   "onsetOffsetFrames": -0.04,
+   "strength": 0.257
+  },
+  {
+   "beat": 120,
+   "frame": 1773,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.331
+  },
+  {
+   "beat": 121,
+   "frame": 1788,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.345
+  },
+  {
+   "beat": 122,
+   "frame": 1803,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.243
+  },
+  {
+   "beat": 123,
+   "frame": 1818,
+   "onsetOffsetFrames": 0.0,
+   "strength": 0.351
+  },
+  {
+   "beat": 124,
+   "frame": 1833,
+   "onsetOffsetFrames": 0.04,
+   "strength": 0.316
+  }
+ ]
+}

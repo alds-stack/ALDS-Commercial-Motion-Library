@@ -90,9 +90,12 @@ if (steps.includes('master')) {
   fs.rmSync(probe, { force: true });
   console.log(`music version: ${before.I.toFixed(1)} LUFS, true peak ${before.peak.toFixed(1)} dBTP before mastering`);
 
+  // the picture is BT.709, limited range; write that into the stream's own colour tags too
+  // (Remotion leaves the transfer and the primaries unset), without re-encoding
+  const H264_TAGS = 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0';
   const join = (audio, name) => {
     const file = path.join(out, name);
-    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', picture, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', chain(gain, ceiling), '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', '-shortest', file]);
+    run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', picture, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-bsf:v', H264_TAGS, '-af', chain(gain, ceiling), '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', '-shortest', file]);
     const l = loudness(file);
     console.log(`${name}: ${l.I.toFixed(1)} LUFS, true peak ${l.peak.toFixed(1)} dBTP`);
     return l;

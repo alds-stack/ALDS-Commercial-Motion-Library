@@ -83,12 +83,42 @@ check was repeated with a longer stretch of the file, or above 2.5 kHz.
 | What | Result |
 |---|---|
 | Music bed position | +1.0 ms (0.03 frames) late, the same at 12 s, 22 s and 40 s |
-| 38 effect cues | each within +0.02 to +0.04 frames of its planned start (1 ms, the encoder) |
+| 39 effect cues | each within +0.02 to +0.04 frames of its planned start (1 ms, the encoder); cues played at a changed rate (to vary repeats) within half a frame |
 | The track's hits against the planned beat frames | median +0.03 frames |
 | Cuts and key moves against the beat grid fitted on the bed | between −0.15 and +0.89 frames |
-| Version with music | −14.1 LUFS integrated, true peak −1.1 dBTP |
-| Effects-only version (same gain) | −15.4 LUFS, true peak −1.1 dBTP |
+| Version with music | −14.1 LUFS integrated, true peak −1.2 dBTP |
+| Effects-only version (same gain) | −15.5 LUFS, true peak −1.0 dBTP |
 
 No offset correction is applied anywhere (`DELAY = 0` in `src/audio.tsx`): none was
 needed. The raw mix is kept 1.5 dB below full scale before mastering, so no sum of hits
 clips.
+
+## File hashes (SHA-256, as downloaded on 2026-11-19)
+
+Mixkit's effect pages name no author; the music page credits Grigoriy Nuzhny. If a
+re-download gives a different hash, Mixkit has changed the file: measure it again
+(`src/audio.tsx` anchors each effect on its measured attack or peak).
+
+| File | SHA-256 |
+|---|---|
+| `music/mixkit-677.mp3` | `64e5f57f3ba59c82b8f52b6b63f577ff68bc1620d1a4c5e0c1fdcfe098b1101a` |
+| `sfx/mixkit-1119.mp3` | `d34e46a6ff1c4988144cfd3c7cf29e710bbd88a6b4d4768f6325f174800f1c06` |
+| `sfx/mixkit-1143.mp3` | `9854bff8a78fcebef95350ff0ec72a41ba449ab372bbd601b55d84de13bd626d` |
+| `sfx/mixkit-1387.mp3` | `9f647e1bae38291008ac680fdc73b9049ab7ada41feafa261cead7f6ea48a21e` |
+| `sfx/mixkit-1430.mp3` | `b33152521d12edd3d6d0bdcf7e29a0b1c6fc4c4c52d613486cd2fe2bdd200692` |
+| `sfx/mixkit-1448.mp3` | `9e85b5fe960ddcc4254934c6bfc4da5e0764aebe9f1c4adc56de242692f04a33` |
+| `sfx/mixkit-1464.mp3` | `591d7273938a10f65e064a5a8577a655c72bbf7d13ef3ce625dfcffa860ec879` |
+| `sfx/mixkit-1465.mp3` | `255101fe9c148b0e52ddafbe287e2b7cc2d8928fe0f463ae30308f12631416b9` |
+| `sfx/mixkit-1471.mp3` | `8e954ccb6838372018193460d8e9e8178f379546dbf4f09941d1c8152986693c` |
+| `sfx/mixkit-1486.mp3` | `b08198fe3a699296aca18c5911fd140dded026639be294036151dbc47a317f02` |
+| `sfx/mixkit-1489.mp3` | `8af9843a636d3b4961f0c8b3545a21e674bd43d59f97d5c38d3f9a3f04674fd2` |
+| `sfx/mixkit-1490.mp3` | `b88fd5d484251930efd6eca78c4340339908ea29d1e69bd24fb5191a10da4f78` |
+| `sfx/mixkit-1492.mp3` | `5a20424fb50af5c0eda1c8aecfa2836fd347f5072391c0b3c685dc03dab7ed0d` |
+| `sfx/mixkit-168.mp3` | `1d0f17dfc2baebd9a8d58aa326551b520ffe6fcf6eed3832fa8372b8dcac025d` |
+| `sfx/mixkit-2299.mp3` | `8bd0c7fd63fbb8a4442ffe1176aa41b260d1fafbcf728e3c63648eb5bcd4e16b` |
+| `sfx/mixkit-2608.mp3` | `0e25921648c66e30924892ee17110ae621243de770b2944496526845a15a9998` |
+| `sfx/mixkit-2637.mp3` | `555a2b1230083fd3761c58cc258e129cd35198b9929e6b5e50b9dc697ef7130b` |
+| `sfx/mixkit-2998.mp3` | `ae15103bc9f247c52255ea424a7c1e19e642f2eb95d2dd4e7f398e0cb7967cf4` |
+| `sfx/mixkit-546.mp3` | `10dfacc620382cb13b9fbeb289f951d51a973eab14ddf0b973ab839fda93ae26` |
+| `sfx/mixkit-563.mp3` | `a8497fc2f1afd4b09bf7c9d91e0017bb91483e54c6a0ddf683b77a216269a1f8` |
+| `sfx/mixkit-772.mp3` | `c5eba091c94b5292d9a545576bbbee1c21dd5cbc2539822fb61ac2aec69836d0` |
