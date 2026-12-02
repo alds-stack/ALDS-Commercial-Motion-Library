@@ -85,6 +85,9 @@ export const SpotlightReveal: React.FC<Record<string, unknown>> = (p) => {
   const nq = prog(t, lock + 0.7, 0.8, EASE.arrive);
   const sq = prog(t, lock + 1.05, 0.6, EASE.arrive);
   const name = str(p.name, "The Everyday Tote");
+  // R3: size the one-line name for the centred safe box it is drawn in (narrower in portrait)
+  const nameBox = textInsets(safe, "center");
+  const nameW = Math.min(width * 0.86, width - nameBox.left - nameBox.right);
   const rx = pw * 0.52;
   const ry = pw * 0.09;
   const baseY = pcy + ph / 2 - 8 * u;
@@ -158,7 +161,7 @@ export const SpotlightReveal: React.FC<Record<string, unknown>> = (p) => {
       )}
 
       {/* copy: lit text above the house-lights layer */}
-      <div style={{ position: "absolute", ...textInsets(safe, "center"), top: textTop, textAlign: "center" }}>
+      <div style={{ position: "absolute", ...nameBox, top: textTop, textAlign: "center" }}>
         <div
           {...field("kicker")}
           style={{
@@ -176,7 +179,7 @@ export const SpotlightReveal: React.FC<Record<string, unknown>> = (p) => {
           <div
             {...field("name")}
             style={{
-              font: `700 ${Math.min(96 * u, (width * 0.86) / Math.max(6, name.length * 0.52))}px/1.05 ${F.display}`,
+              font: `700 ${Math.min(96 * u, nameW / Math.max(6, name.length * 0.52))}px/1.05 ${F.display}`,
               letterSpacing: "-0.03em",
               color: resolveColor(p.textColor, brand, "text"),
               transform: `translateY(${lerp(110, 0, nq)}%)`,

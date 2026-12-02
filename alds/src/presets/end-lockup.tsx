@@ -55,7 +55,10 @@ export const EndLockup: React.FC<Record<string, unknown>> = (p) => {
   const urlQ = prog(t, letterStart + letters.length * letterGap + 0.7, 0.55, EASE.arrive);
 
   const L = 260 * u * num(p.size, 1);
-  const wmSize = Math.min(150 * u, (width * (landscape ? 0.5 : 0.84)) / Math.max(4, letters.length * 0.56)) * num(p.size, 1);
+  // R3: in portrait the centred wordmark is sized for the centred safe box (clear of the action rail)
+  const centred = textInsets(safe, "center");
+  const wmWidth = landscape ? width * 0.5 : Math.min(width * 0.84, width - centred.left - centred.right);
+  const wmSize = Math.min(150 * u, wmWidth / Math.max(4, letters.length * 0.56)) * num(p.size, 1);
   const product = p.product;
   const hasProduct = isLocalAsset(product);
   // with a product shot above, the lockup moves down to keep clear of it

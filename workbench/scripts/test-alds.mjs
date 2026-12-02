@@ -491,6 +491,36 @@ test("R10/R4: a failed export's ALDS stop message is shown as text", () => {
   for (const other of [undefined, "", "Error: spawn ENOENT", "Rendered 3/150"]) assert.equal(bridge.aldsExportError(other), null, String(other));
 });
 
+// Found in the 4:5 / 9:16 render comparison: Spotlight Reveal and End Card shrink their name to fit one
+// line, but sized it for 86 % / 84 % of the frame. In portrait the centred safe box is 74 % wide, so the
+// Spotlight name wrapped (pushing its detail line into the caption zone) and the End Card wordmark ran
+// into the right margin. The sizing must target the box the text is drawn in.
+test("R3: auto-sized names fit the centred safe box in portrait (Spotlight name, End Card wordmark)", () => {
+  const layout = load(path.join(wb, "alds-lib/src/layout.ts"));
+  const fontPx = (html, key) => {
+    const m = html.match(new RegExp(`data-alds-field="${key}"[^>]*style="[^"]*font:\\s*\\d+\\s+([\\d.]+)px`));
+    assert.ok(m, `${key} font size found`);
+    return Number(m[1]);
+  };
+  const cases = [
+    { file: "spotlight-reveal.tsx", comp: "SpotlightReveal", key: "name", text: "The Everyday Tote", perChar: 0.52, frame: 149, dur: 165 },
+    { file: "end-lockup.tsx", comp: "EndLockup", key: "wordmark", text: "ALDS Studio", perChar: 0.56, frame: 135, dur: 150 },
+  ];
+  for (const [w, h] of [[1080, 1920], [1080, 1350]]) {
+    const safe = layout.safeInsets(w, h);
+    const box = w - 2 * Math.max(safe.left, safe.right);
+    for (const c of cases) {
+      const { stub } = remotionStub(false); // live preview: an empty product image is a slot, not a stop
+      Object.assign(stub, { useCurrentFrame: () => c.frame, useVideoConfig: () => ({ width: w, height: h, fps: 30, durationInFrames: c.dur, id: "t", defaultProps: {}, props: {} }) });
+      const mod = makeLoader({ mocks: { remotion: stub } })(path.join(wb, `alds-lib/src/presets/${c.file}`));
+      const html = renderToStaticMarkup(React.createElement(mod[c.comp], {}));
+      assert.ok(html.replace(/<[^>]+>/g, "").includes(c.text), `${c.comp} draws its default text`);
+      const est = fontPx(html, c.key) * c.text.length * c.perChar;
+      assert.ok(est <= box + 0.5, `${c.comp} ${w}x${h}: ${c.key} sized for ${est.toFixed(0)} px, centred safe box is ${box.toFixed(0)} px`);
+    }
+  }
+});
+
 test("R8/D8: every render-verified entry records the machine it was checked on", () => {
   const verification = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/verification.json"), "utf8"));
   assert.match(verification.$comment, /does not check layout, other aspect ratios or other machines/);
