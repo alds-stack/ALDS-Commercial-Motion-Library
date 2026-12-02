@@ -164,8 +164,10 @@ If an export stops on a missing image or mask, the top bar shows the message nex
 For any other failure, hover over that button to see the renderer's error line.
 
 Each render copies `workbench/public/` into its own folder under `workbench/.render-tmp/` and deletes it when
-done, so a Workbench export, `render-commercials.mjs` and `verify-presets.mjs` can run at the same time. Folders
-left behind by a killed render are removed after 24 hours.
+done, so a Workbench export, `render-commercials.mjs` and `verify-presets.mjs` can run at the same time. Start
+the second one after the first shows render progress: each script first refreshes the generated card index and the
+links in `public/`, which a render reads while it starts. Folders left behind by a killed render are removed after
+24 hours.
 
 **Upstream cards in another frame size** (for example a 16:9 shot in a 9:16 project) are drawn exactly as before
 this library was added. To letterbox or crop one, select the clip and set **Fit in frame** to *Fit inside*,
