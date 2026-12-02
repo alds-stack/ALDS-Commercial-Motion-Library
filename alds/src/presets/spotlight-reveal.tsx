@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill } from "remotion";
 import type { AldsCardDef } from "../types";
 import { ALDS_FPS, EASE, easeOf, exitOut, exitStyle, lerp, prog } from "../motion";
-import { byShape, useFrameBox } from "../layout";
+import { byShape, useFrameBox, textInsets } from "../layout";
 import { alpha, resolveColor } from "../brand";
 import { AssetImg, Grain, bool, field, fonts, num, str, useBrand, useSeconds } from "../ui";
 import { animationFields } from "../schema";
@@ -158,7 +158,7 @@ export const SpotlightReveal: React.FC<Record<string, unknown>> = (p) => {
       )}
 
       {/* copy: lit text above the house-lights layer */}
-      <div style={{ position: "absolute", left: safe.left, right: safe.left, top: textTop, textAlign: "center" }}>
+      <div style={{ position: "absolute", ...textInsets(safe, "center"), top: textTop, textAlign: "center" }}>
         <div
           {...field("kicker")}
           style={{

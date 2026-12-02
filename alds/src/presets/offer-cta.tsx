@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill } from "remotion";
 import type { AldsCardDef } from "../types";
 import { ALDS_FPS, EASE, easeOf, exitOut, exitStyle, lerp, prog, sp } from "../motion";
-import { useFrameBox } from "../layout";
+import { useFrameBox, textInsets } from "../layout";
 import { alpha, resolveColor } from "../brand";
 import { AssetImg, Stage, bool, field, fonts, num, str, useBrand, useSeconds } from "../ui";
 import { animationFields } from "../schema";
@@ -65,7 +65,7 @@ export const OfferCta: React.FC<Record<string, unknown>> = (p) => {
   return (
     <AbsoluteFill style={{ background: brand.background, overflow: "hidden", ...exitStyle(k, exit, u) }}>
       <Stage brand={brand} u={u} glowY={(pcy / height) * 100} glowStrength={0.28} />
-      <div style={{ position: "absolute", left: safe.left, right: safe.left, top: safe.top - 20 * u, overflow: "hidden", textAlign: portrait ? "center" : "left" }}>
+      <div style={{ position: "absolute", ...textInsets(safe, portrait ? "center" : "left"), top: safe.top - 20 * u, overflow: "hidden", textAlign: portrait ? "center" : "left" }}>
         <div {...field("headline")} style={{ font: `700 ${72 * u}px/1.05 ${F.display}`, letterSpacing: "-0.03em", color: textColor, transform: `translateY(${lerp(110, 0, head)}%)`, paddingBottom: 8 * u }}>
           {str(p.headline, "Launch week only.")}
         </div>

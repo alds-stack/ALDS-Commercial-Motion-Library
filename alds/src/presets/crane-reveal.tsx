@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill } from "remotion";
 import type { AldsCardDef } from "../types";
 import { ALDS_FPS, EASE, easeOf, exitOut, exitStyle, lerp, prog, sp } from "../motion";
-import { byShape, useFrameBox } from "../layout";
+import { byShape, useFrameBox, textInsets } from "../layout";
 import { alpha, resolveColor } from "../brand";
 import { AssetImg, Stage, field, fonts, num, str, useBrand, useSeconds } from "../ui";
 import { animationFields } from "../schema";
@@ -137,7 +137,7 @@ export const CraneReveal: React.FC<Record<string, unknown>> = (p) => {
       )}
 
       {/* headline above, stat chip below */}
-      <div style={{ position: "absolute", left: safe.left, right: safe.left, top: safe.top + 10 * u, textAlign: "center", overflow: "hidden" }}>
+      <div style={{ position: "absolute", ...textInsets(safe, "center"), top: safe.top + 10 * u, textAlign: "center", overflow: "hidden" }}>
         <div
           {...field("headline")}
           style={{

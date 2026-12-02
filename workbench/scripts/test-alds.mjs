@@ -404,3 +404,32 @@ test("R2: with no saved project (or an empty one) the demo opens without a promp
     assert.ok(store.useStore.getState().project.tracks.some((t) => t.clips.some((c) => c.cardId === "alds-end-lockup")), "the demo is open");
   }
 });
+
+// —— R3: text boxes stay inside the vertical safe zone (right-hand action rail) ——
+test("R3: no preset text box uses the left margin on its right side", () => {
+  const offenders = [];
+  for (const f of fs.readdirSync(path.join(repo, "alds/src/presets"))) {
+    const src = fs.readFileSync(path.join(repo, "alds/src/presets", f), "utf8");
+    src.split("\n").forEach((line, i) => {
+      if (/right:\s*safe\.left\b/.test(line)) offenders.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test("R3: text insets keep the right edge inside the safe margin; centred text is symmetric", () => {
+  const layout = load(path.join(wb, "alds-lib/src/layout.ts"));
+  assert.equal(typeof layout.textInsets, "function", "layout.ts exports textInsets");
+  for (const [w, h] of [[1080, 1920], [1080, 1350], [1080, 1080], [1920, 1080]]) {
+    const safe = layout.safeInsets(w, h);
+    for (const align of ["center", "left"]) {
+      const box = layout.textInsets(safe, align);
+      assert.ok(box.right >= safe.right, `${w}x${h} ${align}: right inset ${box.right} ≥ safe ${safe.right}`);
+      assert.ok(box.left >= safe.left, `${w}x${h} ${align}: left inset ${box.left} ≥ safe ${safe.left}`);
+      if (align === "center") assert.equal(box.left, box.right, `${w}x${h}: centred text stays centred`);
+      else assert.deepEqual(box, { left: safe.left, right: safe.right }, `${w}x${h}: other alignments keep the asymmetric margins`);
+    }
+  }
+  const portrait = layout.safeInsets(1080, 1920);
+  assert.ok(portrait.right > portrait.left, "portrait frames reserve more space on the right");
+});

@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill } from "remotion";
 import type { AldsCardDef } from "../types";
 import { ALDS_FPS, EASE, easeOf, exitOut, exitStyle, lerp, prog } from "../motion";
-import { useFrameBox } from "../layout";
+import { useFrameBox, textInsets } from "../layout";
 import { alpha, isLocalAsset, resolveColor } from "../brand";
 import { AssetImg, BrandLogo, Stage, bool, field, fonts, num, str, useBrand, useSeconds } from "../ui";
 import { animationFields } from "../schema";
@@ -128,7 +128,7 @@ export const EndLockup: React.FC<Record<string, unknown>> = (p) => {
           })}
         </div>
       </div>
-      <div style={{ position: "absolute", left: safe.left, right: safe.left, top: cy + (landscape ? L * 0.7 : L * 0.06 + wmSize * 1.35), textAlign: "center" }}>
+      <div style={{ position: "absolute", ...textInsets(safe, "center"), top: cy + (landscape ? L * 0.7 : L * 0.06 + wmSize * 1.35), textAlign: "center" }}>
         <div {...field("tagline")} style={{ font: `500 ${38 * u}px/1.3 ${F.body}`, color: ringColor, letterSpacing: "0.01em", opacity: tagQ, transform: `translateY(${lerp(14 * u, 0, tagQ)}px)` }}>
           {tagline}
         </div>

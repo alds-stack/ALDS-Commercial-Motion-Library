@@ -27,6 +27,17 @@ export const safeInsets = (width: number, height: number) => {
   return { top: m, bottom: m, left: m, right: m };
 };
 
+/**
+ * Horizontal insets for a text box (R3). Centred text uses the larger side margin on both sides, so
+ * in portrait frames it stays centred over the product and clear of the right-hand action rail.
+ * Other alignments keep the asymmetric safe margins.
+ */
+export const textInsets = (safe: { left: number; right: number }, align: "center" | "left" = "left") => {
+  if (align !== "center") return { left: safe.left, right: safe.right };
+  const m = Math.max(safe.left, safe.right);
+  return { left: m, right: m };
+};
+
 /** Pick a value by frame shape. */
 export const byShape = <T,>(box: FrameBox, portrait: T, landscape: T, square: T = portrait) =>
   box.portrait ? portrait : box.landscape ? landscape : square;

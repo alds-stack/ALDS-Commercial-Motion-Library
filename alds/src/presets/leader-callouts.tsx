@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill } from "remotion";
 import type { AldsCardDef, PropField } from "../types";
 import { ALDS_FPS, EASE, exitOut, exitStyle, lerp, prog, sp } from "../motion";
-import { useFrameBox } from "../layout";
+import { useFrameBox, textInsets } from "../layout";
 import { alpha, resolveColor } from "../brand";
 import { AssetImg, Stage, bool, field, fonts, num, str, useBrand, useSeconds } from "../ui";
 import { animationFields } from "../schema";
@@ -97,7 +97,7 @@ export const LeaderCallouts: React.FC<Record<string, unknown>> = (p) => {
   return (
     <AbsoluteFill style={{ background: brand.background, overflow: "hidden", ...exitStyle(k, exit, u) }}>
       <Stage brand={brand} u={u} glowY={(pcy / height) * 100} />
-      <div style={{ position: "absolute", left: safe.left, right: safe.left, top: safe.top + 6 * u, overflow: "hidden" }}>
+      <div style={{ position: "absolute", ...textInsets(safe, "left"), top: safe.top + 6 * u, overflow: "hidden" }}>
         <div
           {...field("title")}
           style={{
