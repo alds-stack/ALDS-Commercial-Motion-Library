@@ -11,12 +11,15 @@ import ts from "typescript";
 
 const wb = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.join(wb, "..");
-const cache = new Map();
 const stubs = {
   window: { location: { search: "" }, addEventListener() {}, history: { replaceState() {} } },
   document: { addEventListener() {} },
   localStorage: { getItem: () => null, setItem() {} },
 };
+// makeLoader({ mocks }) gives a loader with its own module cache; `mocks` replaces bare imports
+// (e.g. "remotion") for every module it loads. `load` is the plain loader used by most tests.
+const makeLoader = ({ mocks = {} } = {}) => {
+const cache = new Map();
 const load = (filename) => {
   if (cache.has(filename)) return cache.get(filename).exports;
   const mod = { exports: {} };
@@ -31,6 +34,7 @@ const load = (filename) => {
     return null;
   };
   const localRequire = (spec) => {
+    if (Object.hasOwn(mocks, spec)) return mocks[spec];
     const base = resolve(spec);
     if (!base) return require(spec);
     const file = [base, base + ".ts", base + ".tsx", base + ".json"].find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
@@ -43,6 +47,9 @@ const load = (filename) => {
   new Function("require", "module", "exports", "window", "document", "localStorage", code)(localRequire, mod, mod.exports, stubs.window, stubs.document, stubs.localStorage);
   return mod.exports;
 };
+return load;
+};
+const load = makeLoader();
 
 const { CARDS } = load(path.join(wb, "src/cards/registry.ts"));
 const alds = load(path.join(wb, "alds-lib/src/index.ts"));
@@ -195,4 +202,68 @@ test("R5: local image paths accept public/-relative files only, and every accept
   // the brand resolver and profile import use the same check
   assert.equal(alds.resolveBrand({ logo: "/host.example/logo.png" }).logo, alds.DEFAULT_BRAND.logo);
   assert.equal(alds.resolveBrand({ logo: "uploads/logo-1a2b3c4d.png" }).logo, "uploads/logo-1a2b3c4d.png");
+});
+
+// —— R10: editor placeholders never reach an export ——
+// AssetImg rendered with react-dom/server and a stubbed "remotion" module (isRendering switched per case).
+const realRemotion = createRequire(path.join(wb, "package.json"))("remotion");
+const { renderToStaticMarkup } = createRequire(path.join(wb, "package.json"))("react-dom/server");
+const React = createRequire(path.join(wb, "package.json"))("react");
+const remotionStub = (rendering) => {
+  const calls = { cancel: [], delay: [], cont: [] };
+  let next = 1;
+  const stub = {
+    ...realRemotion,
+    getRemotionEnvironment: () => ({ isRendering: rendering, isStudio: false, isPlayer: !rendering, isReadOnlyStudio: false, isClientSideRendering: false }),
+    cancelRender: (err) => {
+      calls.cancel.push(err instanceof Error ? err.message : String(err));
+      throw err instanceof Error ? err : new Error(String(err));
+    },
+    delayRender: (label) => {
+      calls.delay.push(label);
+      return next++;
+    },
+    continueRender: (h) => calls.cont.push(h),
+    Img: (props) => React.createElement("img", { src: props.src, style: props.style, "data-alds-field": props["data-alds-field"] }),
+  };
+  return { stub, calls };
+};
+const renderAsset = (rendering, props) => {
+  const { stub, calls } = remotionStub(rendering);
+  const ui = makeLoader({ mocks: { remotion: stub } })(path.join(wb, "alds-lib/src/ui.tsx"));
+  let html = "";
+  let thrown = null;
+  try {
+    html = renderToStaticMarkup(React.createElement(ui.AssetImg, props));
+  } catch (e) {
+    thrown = e;
+  }
+  return { html, thrown, calls };
+};
+
+test("R10: an empty or non-local image stops a render with a message naming the field", () => {
+  const empty = renderAsset(true, { src: "", fieldKey: "product", emptyLabel: "Add a product image" });
+  assert.equal(empty.calls.cancel.length, 1, "cancelRender is called while rendering");
+  assert.match(empty.calls.cancel[0], /"product"/);
+  assert.match(empty.calls.cancel[0], /empty/i);
+  assert.doesNotMatch(empty.html, /Add a product image|Add image/, "no placeholder text in the frame");
+
+  const remote = renderAsset(true, { src: "https://cdn.example/p.png", fieldKey: "product" });
+  assert.equal(remote.calls.cancel.length, 1);
+  assert.match(remote.calls.cancel[0], /"product"/);
+  assert.match(remote.calls.cancel[0], /not a local image/i);
+  assert.doesNotMatch(remote.html, /Use a local image/);
+
+  const ok = renderAsset(true, { src: "uploads/p-1a2b3c4d.png", fieldKey: "product" });
+  assert.deepEqual(ok.calls.cancel, []);
+  assert.match(ok.html, /src="\/uploads\/p-1a2b3c4d.png"/);
+});
+
+test("R10: the live preview keeps the placeholder as an editing guide", () => {
+  const empty = renderAsset(false, { src: "", fieldKey: "product", emptyLabel: "Add a product image" });
+  assert.deepEqual(empty.calls.cancel, []);
+  assert.equal(empty.thrown, null);
+  assert.match(empty.html, /Add a product image/);
+  const remote = renderAsset(false, { src: "https://cdn.example/p.png", fieldKey: "product" });
+  assert.match(remote.html, /Use a local image/);
 });

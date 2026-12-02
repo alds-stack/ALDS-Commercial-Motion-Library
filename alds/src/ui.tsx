@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { AbsoluteFill, Img, getRemotionEnvironment, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, cancelRender, getRemotionEnvironment, staticFile, useCurrentFrame } from "remotion";
 import { ALDS_FPS } from "./motion";
 import { alpha, isLocalAsset, resolveBrand, type BrandKit } from "./brand";
 import { loadAldsFonts, fontStack, useAldsFonts } from "./fonts";
@@ -85,9 +85,11 @@ const emptySlot = (label: string, style: React.CSSProperties | undefined, attrs:
 );
 
 /**
- * Local image (relative to the Workbench public/ folder). Remote URLs render a labelled empty slot.
- * A missing file degrades to a "Missing image" slot in the live preview, but cancels a real
- * render (Remotion's default) so a broken asset can never slip into an export.
+ * Local image (relative to the Workbench public/ folder).
+ * Live preview: an empty field, a non-local value or a missing file shows a labelled slot (an editing
+ * guide). Render: each of these stops the export with a message naming the field, so neither a
+ * placeholder nor a blank slot can reach an exported file. Optional images (End Card product,
+ * Behind-Subject mask) are skipped by their presets before they get here.
  */
 export const AssetImg: React.FC<{
   src: unknown;
@@ -99,9 +101,22 @@ export const AssetImg: React.FC<{
 }> = ({ src, fit = "contain", style, emptyLabel = "Add image", fieldKey, maskSrc }) => {
   const [broken, setBroken] = useState<string | null>(null);
   const attrs: Record<string, string> = fieldKey ? field(fieldKey) : {};
-  if (!isLocalAsset(src)) return emptySlot(src ? "Use a local image (upload it in the Workbench)" : emptyLabel, style, attrs);
-  if (broken === src) return emptySlot(`Missing image: ${src}`, style, attrs);
   const rendering = getRemotionEnvironment().isRendering;
+  if (!isLocalAsset(src)) {
+    if (rendering) {
+      // R10: never draw the editor slot into an export
+      const name = `"${fieldKey ?? "image"}"`;
+      cancelRender(
+        new Error(
+          src
+            ? `ALDS: image field ${name} is set to ${JSON.stringify(String(src).slice(0, 120))}, which is not a local image. Upload it in the Workbench (Inspector → Upload) and export again.`
+            : `ALDS: image field ${name} is empty (${emptyLabel}). Choose or upload an image in the Inspector, then export again.`,
+        ),
+      );
+    }
+    return emptySlot(src ? "Use a local image (upload it in the Workbench)" : emptyLabel, style, attrs);
+  }
+  if (broken === src) return emptySlot(`Missing image: ${src}`, style, attrs);
   const mask = isLocalAsset(maskSrc) ? `url("${staticFile(maskSrc)}")` : undefined;
   return (
     <Img
