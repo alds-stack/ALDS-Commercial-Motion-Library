@@ -10,12 +10,16 @@ complete demo commercials, on-canvas editing and more export formats.
 - [What you get](#what-you-get) · [Install and launch](#install-and-launch) · [Edit a commercial](#edit-a-commercial)
 - [Brand profiles](#brand-profiles) · [Replace images and logos](#replace-the-product-image-and-logo)
 - [Behind-subject type](#behind-subject-type-needs-your-cutout) · [Export](#export) · [Use exports in other editors](#use-exports-in-other-editors)
-- [Status labels](#status-labels) · [Command line](#command-line) · [Limitations](#limitations) · [Licenses](#licenses)
+- [Status labels](#status-labels) · [Command line](#command-line) · [Windows](#windows) ·
+  [Move a project to another machine](#move-a-project-to-another-machine) · [Limitations](#limitations) ·
+  [Licenses](#licenses)
 
 ## What you get
 
 **11 ALDS presets** (in `alds/src/presets/`), each a Remotion component whose text, images, colours, timing,
-easing and position are inspector fields. They lay themselves out for 9:16, 16:9 and 1:1.
+easing and position are inspector fields. They lay themselves out for 9:16, 16:9 and 1:1, and 8 of them also
+for 4:5. [docs/FORMATS.md](docs/FORMATS.md) shows what each frame size looked like when checked, including
+known layout issues.
 
 | Preset | Category | What it does | Ported from (upstream recipe) |
 |---|---|---|---|
@@ -70,6 +74,12 @@ Plain http://localhost:5198 opens your last saved project; the ALDS tab is the f
 The editor saves your project in the browser automatically. Use **Export JSON / Import** in the top bar to keep
 project files.
 
+If the browser already holds a project with clips, a `?alds=` link (and the ALDS tab's **Open** button) asks
+before replacing it. Press Cancel and use **Export JSON** first to keep a copy. Undo (Ctrl+Z) also brings it back
+until you reload the page. With an empty project the demo opens without asking.
+
+On Windows, read [Windows](#windows) before cloning.
+
 ## Edit a commercial
 
 1. **Pick a frame size** in the top bar (`9:16 · 1080×1920` is the default for ALDS demos).
@@ -107,6 +117,16 @@ Select the clip, then use the image field's **Upload…** button (or pick an exi
 copied to `workbench/public/uploads/` on your machine; nothing is sent anywhere else. Remote URLs are refused on
 purpose. Logos are replaced the same way in **Brand → Logo**. Transparent PNG or SVG works best for products.
 
+If you edit a project file by hand, an image value must be a path relative to `workbench/public/` with forward
+slashes, such as `uploads/tote-1a2b3c4d.png`. Spaces and non-English file names are fine. Not accepted: URLs,
+drive letters (`C:`), backslashes, a leading `/`, a `public/` prefix, and `.` or `..` in the path.
+
+**Exports never draw the editor's "Add an image" or "Missing image" placeholders.** If a required image field is
+empty or not a local image, the export stops and the top bar names the field, for example
+`image field "product" is empty`. Choose or upload the image and export again. Optional image fields can stay
+empty: the End Card's product, the logo (the brand name is shown instead), and Behind-Subject's foreground and
+mask.
+
 ## Behind-subject type needs your cutout
 
 Behind-Subject Type does **not** segment images. Provide either:
@@ -119,6 +139,10 @@ Behind-Subject Type does **not** segment images. Provide either:
 
 Without either, the word simply sits on top of the plate. The tote demo uses a plate/cutout pair drawn from the
 same vector (`alds/public/products/tote-plate.svg`, `tote-cutout.svg`).
+
+Every exported frame waits until the mask image has loaded. If the mask file cannot be loaded, the export stops
+with a message naming it (`mask image "…" could not be loaded`) instead of drawing frames without the cut-out; the
+preview shows a *Missing mask* slot.
 
 ## Export
 
@@ -133,7 +157,18 @@ to `workbench/exports/`; **⇣ Download** fetches single-file exports in the bro
 | MOV · ProRes 4444 alpha | `yuva444p12le` ProRes 4444 | Real export inspected: alpha 0–255, decoded frame matches the PNG sequence |
 
 For transparent exports, **hide background tracks and turn off *Draw background*** on presets that have it, so
-only the overlay is drawn. After an alpha export the top bar shows the server's alpha inspection (requires ffmpeg).
+only the overlay is drawn. After an alpha export the top bar shows the server's alpha inspection (requires ffmpeg;
+without ffmpeg it says the alpha was not inspected).
+
+If an export fails, the top bar shows the renderer's error line, such as the empty image field it stopped on.
+
+Each render copies `workbench/public/` into its own folder under `workbench/.render-tmp/` and deletes it when
+done, so a Workbench export, `render-commercials.mjs` and `verify-presets.mjs` can run at the same time. Folders
+left behind by a killed render are removed after 24 hours.
+
+**Upstream cards in another frame size** (for example a 16:9 shot in a 9:16 project) are drawn exactly as before
+this library was added. To letterbox or crop one, select the clip and set **Fit in frame** to *Fit inside*,
+*Fill* or *Stretch*. *Original (as before)* is the default.
 
 ## Use exports in other editors
 
@@ -191,10 +226,93 @@ point it at a local `chrome-headless-shell` (used by the CLI, Studio and the edi
 export REMOTION_BROWSER_EXECUTABLE=/path/to/chrome-headless-shell
 ```
 
+## Windows
+
+**Not yet verified on Windows.** Everything in this README was run on Linux. The Workbench relies on symbolic
+links (`workbench/alds-lib`, `workbench/demosrc` in Git, and five links `npm ci` creates under
+`workbench/public/`), so Windows needs a one-time setup first:
+
+1. Turn on **Developer Mode** (Settings → System → For developers; on older Windows 11 builds, Privacy & security →
+   For developers). It lets Git and Node create symbolic links without administrator rights.
+2. Install Git for Windows, Node.js 22 and ffmpeg.
+3. Clone into a plain local folder such as `C:\dev`. Avoid folders synced by OneDrive (Desktop, Documents).
+4. Clone with links turned on:
+
+```powershell
+git clone -c core.symlinks=true https://github.com/alds-stack/ALDS-Commercial-Motion-Library.git C:\dev\ALDS-Commercial-Motion-Library
+```
+
+To check the links after `npm ci` in `workbench`, this should list five `SymbolicLink` rows (`cardpreviews`,
+`bgmlib`, `alds`, `legacy-textures`, `textures\live`):
+
+```powershell
+Get-ChildItem public, public\textures -Force | Where-Object LinkType | Select-Object FullName, LinkType, Target
+```
+
+**Caution:** in Windows PowerShell 5.1, do not delete a single link folder with `Remove-Item -Recurse`; it can
+delete the contents of the folder the link points to. To start over, delete the whole clone folder in File
+Explorer. All links point inside the clone.
+
+## Move a project to another machine
+
+A project file (**Export JSON**) holds no absolute paths or drive letters, and it carries its own brand settings.
+Three things do not travel inside it:
+
+| What | Where it lives | How to move it |
+|---|---|---|
+| Uploaded images | `workbench/public/uploads/` | Copy the folder (below) |
+| Saved client profiles | This browser | Brand panel → **Export JSON** / **Import JSON**. Only needed to reuse a profile in new projects |
+| Cards from a linked film project | The machine's `proj` link | Link the same film project on both machines. A clip whose card is missing is skipped without a warning |
+
+1. On both machines, be on the same commit (`git rev-parse --short HEAD`); pull and run `npm ci` in `workbench`
+   if needed.
+2. In the Workbench, **Export JSON** (top bar).
+3. Zip the uploads from the repository folder. Windows (built-in `tar`; it writes forward slashes, unlike
+   `Compress-Archive` in PowerShell 5.1):
+
+```powershell
+tar -a -cf $HOME\Desktop\alds-uploads.zip -C workbench\public uploads
+```
+
+   macOS (`COPYFILE_DISABLE=1` keeps hidden `._` files out of the zip):
+
+```bash
+COPYFILE_DISABLE=1 tar -a -cf ~/Desktop/alds-uploads.zip -C workbench/public uploads
+```
+
+4. On the other machine, from the repository folder. macOS:
+
+```bash
+tar -xf ~/Downloads/alds-uploads.zip -C workbench/public
+```
+
+   Windows:
+
+```powershell
+tar -xf $HOME\Downloads\alds-uploads.zip -C workbench\public
+```
+
+5. In the Workbench, export the current project first if you need it, then **Import** the JSON file. Import
+   replaces the current project (Ctrl+Z restores it until you reload).
+6. Play it through: there should be no *Missing image* slots and no empty stretches. Delete any `__MACOSX` folder
+   or `._` files that appear in `workbench/public`.
+
+These archive commands were not run on Windows or macOS for this guide.
+
 ## Limitations
 
-- **Upstream shots are 16:9 and fixed-content.** In a 9:16 project they are letterboxed or cropped (clip *Fit*);
-  their text and images cannot be edited without porting them like the ALDS presets.
+- **Upstream shots are 16:9 and fixed-content.** In a 9:16 project they are drawn as before unless you choose a
+  clip *Fit*; their text and images cannot be edited without porting them like the ALDS presets.
+- **Layout issues at some frame sizes** (all predate the PR #1 fixes): Offer + CTA is not usable at 4:5, and
+  several presets put a line of text in the bottom caption zone at some sizes. See
+  [docs/FORMATS.md](docs/FORMATS.md).
+- **Centred text in Kinetic Headline and Behind-Subject's kicker** is centred between the asymmetric vertical
+  safe margins, so it sits about 3.5 % left of the frame centre in 9:16. Other centred text boxes use equal
+  margins.
+- **Click to play** (deferred): while *Edit on canvas* is on (the default), clicking the preview selects an
+  element instead of playing. Space and the Play button still play. No effect on projects or exports.
+- **Translations** (deferred): the Chinese and Russian interfaces show some ALDS labels in English. No effect on
+  exports.
 - **No automatic segmentation** for behind-subject type; a cutout or mask is required.
 - **No music or SFX in the demos.** Add licensed audio from the Sound tab; check `assets/audio/ATTRIBUTION.md`
   before using upstream BGM in client work.
@@ -206,7 +324,10 @@ export REMOTION_BROWSER_EXECUTABLE=/path/to/chrome-headless-shell
   Playback looked correct in the frames checked here; it was not tested in third-party editors.
 - **Editors**: imports into Premiere, Resolve, Final Cut and CapCut were not tested in this environment.
 - **Remotion license**: companies above Remotion's size threshold need a Remotion company license.
-- Tested on Linux (headless Chromium) only. The upstream project is primarily tested on macOS.
+- Tested on Linux (headless Chromium, software WebGL) only. Windows and macOS have not been checked for this
+  library; the upstream project is primarily tested on macOS. See [Windows](#windows).
+- `verify-presets.mjs` rewrites `alds/catalog/verification.json`; use `--no-write` for a check that changes no
+  files.
 
 ## Licenses
 
