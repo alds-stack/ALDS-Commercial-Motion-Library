@@ -3,6 +3,8 @@ dist/
 *.tsbuildinfo
 exports/
 .render-public/
+# ALDS: one public/ copy per render (scripts/render-public.mjs)
+.render-tmp/
 .dev.pid
 .dev.log
 

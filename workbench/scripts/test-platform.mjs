@@ -33,7 +33,7 @@ function fixture(t) {
   return dir;
 }
 
-test("failed asset copy ends the export response, cleans props and permits a retry", t => {
+test("failed asset copy ends the export response, cleans props and permits a retry", async t => {
   const dir = fixture(t);
   const broken = path.join(dir, "public/broken.png");
   fs.symlinkSync(path.join(dir, "missing.png"), broken);
@@ -48,6 +48,8 @@ test("failed asset copy ends the export response, cleans props and permits a ret
       child.stderr = new EventEmitter();
       return child;
     } },
+    // ALDS R7: the export's public/ copy comes from this helper (real code, fixture folders)
+    "./scripts/render-public.mjs": await import(pathToFileURL(path.join(wb, "scripts/render-public.mjs")).href),
   };
   const mod = { exports: {} };
   new Function("require", "module", "exports", compile("vite.config.ts", dir))(
@@ -231,4 +233,111 @@ test("REMOTION_CONCURRENCY overrides the default, clamped to the CPUs Remotion a
   }
   assert.deepEqual(pick({ REMOTION_CONCURRENCY: "" }, 4), { value: 4, warnings: [] });
   assert.equal(remotionResolve(2)(pick({ REMOTION_CONCURRENCY: "6" }, 2).value), 2);
+});
+
+// —— ALDS R7: every render gets its own public/ copy (scripts/render-public.mjs) ——
+// Before this fix the Workbench export, verify-presets and render-commercials all deleted and
+// refilled the one shared workbench/.render-public, so a terminal render could delete the files of
+// an export that was still running.
+const loadRenderPublic = () => import(pathToFileURL(path.join(wb, "scripts/render-public.mjs")).href);
+
+test("R7: prepared render folders are separate, links resolved, cleanup and sweep touch only their own", async t => {
+  const { prepareRenderPublic } = await loadRenderPublic();
+  const dir = fixture(t);
+  fs.mkdirSync(path.join(dir, "assets"));
+  fs.writeFileSync(path.join(dir, "assets/logo.png"), "png");
+  fs.symlinkSync(path.join(dir, "assets"), path.join(dir, "public/alds"));
+  fs.mkdirSync(path.join(dir, "public/cardpreviews"));
+  fs.writeFileSync(path.join(dir, "public/top.txt"), "top");
+
+  const a = prepareRenderPublic(dir, "export");
+  const b = prepareRenderPublic(dir, "verify-presets");
+  assert.notEqual(a.dir, b.dir);
+  for (const p of [a, b]) {
+    assert.ok(p.dir.startsWith(path.join(dir, ".render-tmp") + path.sep), p.dir);
+    assert.equal(fs.readFileSync(path.join(p.dir, "alds/logo.png"), "utf8"), "png");
+    assert.equal(fs.lstatSync(path.join(p.dir, "alds")).isSymbolicLink(), false, "links are resolved into real files");
+    assert.equal(fs.existsSync(path.join(p.dir, "cardpreviews")), false, "UI-only previews are not copied");
+  }
+  a.cleanup();
+  assert.equal(fs.existsSync(a.dir), false);
+  assert.equal(fs.readFileSync(path.join(b.dir, "top.txt"), "utf8"), "top", "cleaning one leaves the other intact");
+  assert.equal(fs.existsSync(path.join(dir, "assets/logo.png")), true, "cleanup never follows links back to the source");
+
+  // the sweep at the next start removes only folders older than 24 h
+  const stale = path.join(dir, ".render-tmp", "export-stale");
+  fs.mkdirSync(stale);
+  const old = new Date(Date.now() - 25 * 3600 * 1000);
+  fs.utimesSync(stale, old, old);
+  const c = prepareRenderPublic(dir, "export");
+  assert.equal(fs.existsSync(stale), false, "stale folder swept");
+  assert.equal(fs.existsSync(b.dir), true, "fresh folder spared");
+  b.cleanup();
+  c.cleanup();
+});
+
+test("R7: a terminal render-commercials run does not delete the folder of a running Workbench export", async t => {
+  const helper = await loadRenderPublic().catch(() => null);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "shotcraft-r7-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const w = path.join(root, "workbench");
+  fs.mkdirSync(path.join(w, "public/alds"), { recursive: true });
+  fs.writeFileSync(path.join(w, "public/alds/tote.svg"), "<svg/>");
+  fs.mkdirSync(path.join(w, "node_modules/@remotion/cli"), { recursive: true });
+  fs.writeFileSync(path.join(w, "proj-stub.ts"), "");
+
+  // 1. A Workbench export whose render never finishes
+  let exportArgs;
+  const exportMocks = {
+    vite: { defineConfig: config => config },
+    "@vitejs/plugin-react": () => ({}),
+    "node:child_process": { spawn: (_cmd, args) => {
+      exportArgs = args;
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      return child; // never emits close
+    }, spawnSync: () => ({ status: 1, stdout: "" }) },
+    ...(helper ? { "./scripts/render-public.mjs": helper } : {}),
+  };
+  const mod = { exports: {} };
+  new Function("require", "module", "exports", compile("vite.config.ts", w))(
+    id => Object.hasOwn(exportMocks, id) ? exportMocks[id] : require(id), mod, mod.exports,
+  );
+  let middleware;
+  mod.exports.default.plugins.find(p => p.name === "wb-render-export")
+    .configureServer({ middlewares: { use: (route, handler) => { if (route === "/api/export") middleware = handler; } } });
+  const req = Object.assign(new EventEmitter(), { method: "POST", url: "/" });
+  const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(body) { this.body = JSON.parse(body); } };
+  middleware(req, res);
+  req.emit("data", JSON.stringify({ project: { name: "Running export" } }));
+  req.emit("end");
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+  const publicDir = exportArgs.find(a => a.startsWith("--public-dir=")).slice("--public-dir=".length);
+  assert.ok(fs.existsSync(path.join(publicDir, "alds/tote.svg")), "export has its assets");
+
+  // 2. Meanwhile, the ALDS commercial script runs in a terminal (renders mocked as instant successes)
+  const scriptFile = path.join(root, "alds/scripts/render-commercials.mjs");
+  const source = fs.readFileSync(path.join(repoRoot, "alds/scripts/render-commercials.mjs"), "utf8")
+    .replace(/^#![^\n]*\n/, "")
+    .replaceAll("import.meta.url", JSON.stringify(pathToFileURL(scriptFile).href));
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const scriptMocks = {
+    "node:child_process": { spawnSync: () => ({ status: 0, stdout: "duration=1\n", stderr: "" }) },
+    ...(helper ? { "../../workbench/scripts/render-public.mjs": helper } : {}),
+  };
+  class Exit extends Error { constructor(c) { super(); this.code = c; } }
+  let exitCode;
+  const onExit = [];
+  try {
+    new Function("require", "module", "exports", "process", "console", code)(
+      id => Object.hasOwn(scriptMocks, id) ? scriptMocks[id] : require(id), { exports: {} }, {},
+      { argv: ["node", "render-commercials.mjs", "power-puck"], execPath: process.execPath, env: {}, platform: process.platform,
+        on: (ev, fn) => { if (ev === "exit") onExit.push(fn); },
+        exit: c => { for (const fn of onExit) fn(c); throw new Exit(c); } },
+      { log() {}, error() {} },
+    );
+  } catch (e) { if (!(e instanceof Exit)) throw e; exitCode = e.code; }
+  assert.equal(exitCode, 0, "the script itself succeeded");
+  assert.ok(fs.existsSync(path.join(publicDir, "alds/tote.svg")), "the running export's public folder must survive the script");
 });

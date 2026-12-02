@@ -1,10 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, cpSync, createReadStream, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, createReadStream, statSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+// ALDS: each export renders from its own copy of public/ (shared with alds/scripts render tools)
+import { prepareRenderPublic } from "./scripts/render-public.mjs";
 
 // @proj = 外部成片工程源码（本机经 workbench/proj 符号链接接入，不进库；scripts/open.mjs 负责链接）。
 // 未链接时自动落到 proj-stub 降级实现：工程可构建可运行，素材 tab 显示接入提示。
@@ -146,17 +148,22 @@ const renderExportPlugin = (): Plugin => {
             // Remotion 静态服务器默认拒绝服务符号链接（lstat 到 symlink 一律 404），
             // 而 public/ 下全是指向成片工程 / 仓库素材库的符号链接——渲染前先解引用同步成
             // 真实文件目录，再用 --public-dir 指过去。cardpreviews 仅 UI 用，排除。
-            const renderPublic = path.join(root, ".render-public");
+            // ALDS: the copy is private to this export (workbench/.render-tmp/export-*), so a render
+            // started from a terminal cannot delete it mid-export; it is removed when the job ends.
             // Windows 无 rsync：改用 fs.cpSync 做同等的「解引用同步」（dereference 展开符号链接）
+            let renderPublic = "";
+            let dropRenderPublic = () => {};
             const syncErr = (() => {
               try {
-                rmSync(renderPublic, { recursive: true, force: true });
-                mkdirSync(renderPublic, { recursive: true });
-                cpSync(path.join(root, "public"), renderPublic, {
-                  recursive: true,
-                  dereference: true,
-                  filter: (src: string) => path.basename(src) !== "cardpreviews",
-                });
+                const prepared = prepareRenderPublic(root, "export");
+                renderPublic = prepared.dir;
+                dropRenderPublic = () => {
+                  try {
+                    prepared.cleanup();
+                  } catch {
+                    // a locked file on Windows: the next start's 24 h sweep removes it
+                  }
+                };
                 return null;
               } catch (e) {
                 return e instanceof Error ? e.message : String(e);
@@ -189,6 +196,7 @@ const renderExportPlugin = (): Plugin => {
               );
               child.on("error", (e: Error) => {
                 dropProps();
+                dropRenderPublic();
                 job.status = "error";
                 job.lastLine = `渲染进程启动失败：${e.message}`;
               });
@@ -196,6 +204,7 @@ const renderExportPlugin = (): Plugin => {
               child.stderr.on("data", onChunk);
               child.on("close", (code) => {
                 dropProps(); // Remotion CLI 启动时已读完 props，成功失败都不再需要
+                dropRenderPublic();
                 job.status = code === 0 ? "done" : "error";
                 if (code === 0) job.progress = 1;
                 if (code === 0 && plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");

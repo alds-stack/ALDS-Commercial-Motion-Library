@@ -14,9 +14,11 @@
 // Needs: workbench dependencies installed (cd workbench && npm install), ffmpeg/ffprobe.
 // Offline / sandboxed machines: set REMOTION_BROWSER_EXECUTABLE to a chrome-headless-shell.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+// One public/ copy per render (shared with the Workbench export), so parallel renders never delete each other's files
+import { prepareRenderPublic } from "../../workbench/scripts/render-public.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const wb = join(repo, "workbench");
@@ -57,9 +59,8 @@ if (!targets.length) fail("no matching presets");
 
 // Same public/ preparation as the Workbench export: links resolved into real files.
 run(process.execPath, [join(wb, "scripts", "gen-index.mjs")], { cwd: wb });
-const renderPublic = join(wb, ".render-public");
-rmSync(renderPublic, { recursive: true, force: true });
-cpSync(join(wb, "public"), renderPublic, { recursive: true, dereference: true, filter: (s) => !s.endsWith("cardpreviews") });
+const { dir: renderPublic, cleanup: dropRenderPublic } = prepareRenderPublic(wb, "verify-presets");
+process.on("exit", dropRenderPublic); // every exit path removes the copy; a killed process leaves it for the 24 h sweep
 mkdirSync(outDir, { recursive: true });
 
 const cli = join(wb, "node_modules", "@remotion", "cli", "remotion-cli.js");
@@ -102,7 +103,7 @@ for (const id of targets) {
     ? { ok, width: st.width, height: st.height, fps, frames, durationSec: Number(Number(probe.format.duration).toFixed(2)), codec: st.codec_name, sampledFrames: picks }
     : { ok, reason: checks.join("; ") };
 }
-rmSync(renderPublic, { recursive: true, force: true });
+dropRenderPublic();
 
 if (write) {
   const prev = existsSync(verificationFile) ? JSON.parse(readFileSync(verificationFile, "utf8")) : { presets: {} };

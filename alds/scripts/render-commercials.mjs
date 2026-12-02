@@ -10,9 +10,11 @@
 // Needs workbench dependencies (cd workbench && npm install) and ffmpeg/ffprobe.
 // Offline / sandboxed machines: set REMOTION_BROWSER_EXECUTABLE to a chrome-headless-shell.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+// One public/ copy per render (shared with the Workbench export), so parallel renders never delete each other's files
+import { prepareRenderPublic } from "../../workbench/scripts/render-public.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const wb = join(repo, "workbench");
@@ -34,9 +36,8 @@ if (!existsSync(join(wb, "node_modules", "@remotion", "cli"))) {
 }
 
 run(process.execPath, [join(wb, "scripts", "gen-index.mjs")], { cwd: wb });
-const renderPublic = join(wb, ".render-public");
-rmSync(renderPublic, { recursive: true, force: true });
-cpSync(join(wb, "public"), renderPublic, { recursive: true, dereference: true, filter: (s) => !s.endsWith("cardpreviews") });
+const { dir: renderPublic, cleanup: dropRenderPublic } = prepareRenderPublic(wb, "render-commercials");
+process.on("exit", dropRenderPublic); // every exit path removes the copy; a killed process leaves it for the 24 h sweep
 mkdirSync(out, { recursive: true });
 
 const cli = join(wb, "node_modules", "@remotion", "cli", "remotion-cli.js");
@@ -53,5 +54,5 @@ for (const id of targets) {
   console.log(probe.split("\n").map((l) => `    ${l}`).join("\n"));
   run("ffmpeg", ["-v", "error", "-y", "-i", mp4, "-vf", "fps=8/${duration},scale=270:-1,tile=8x1".replace("${duration}", /duration=([\d.]+)/.exec(probe)?.[1] ?? "20"), "-frames:v", "1", "-q:v", "4", join(out, `${id}-sheet.jpg`)]);
 }
-rmSync(renderPublic, { recursive: true, force: true });
+dropRenderPublic();
 process.exit(failed ? 1 : 0);
