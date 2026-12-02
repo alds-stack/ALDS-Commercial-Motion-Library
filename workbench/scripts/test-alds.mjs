@@ -302,6 +302,34 @@ test("R4: the mask hold is released only after the image decodes, and a failed m
   assert.deepEqual(calls.cont, [7], "a failed mask is never released into a frame");
 });
 
+// The server renderer above never runs effects, so this drives AssetImg's own effect: React's
+// useState / useEffect are captured, everything else is the real component and the real waitForMask.
+test("R4: AssetImg's effect releases the mask hold once the mask image decodes", async () => {
+  const { stub, calls } = remotionStub(true);
+  const effects = [];
+  const react = { ...React, default: React, useState: (init) => [typeof init === "function" ? init() : init, () => {}], useEffect: (fn) => effects.push(fn) };
+  const requested = [];
+  let decoded;
+  globalThis.Image = class { set src(url) { requested.push(url); } decode() { return new Promise((res) => (decoded = res)); } };
+  try {
+    const ui = makeLoader({ mocks: { remotion: stub, react } })(path.join(wb, "alds-lib/src/ui.tsx"));
+    ui.AssetImg({ src: "alds/products/tote-plate.svg", maskSrc: "alds/products/tote-cutout.svg", fieldKey: "mask" });
+    const holds = calls.delay.filter((l) => /mask/i.test(l));
+    assert.equal(holds.length, 1, "one hold for the mask");
+    const handle = calls.delay.indexOf(holds[0]) + 1;
+    for (const fn of effects) fn();
+    await new Promise((r) => setImmediate(r));
+    assert.ok(requested.some((u) => /tote-cutout\.svg$/.test(u)), `the effect loads the mask (requested: ${JSON.stringify(requested)})`);
+    assert.deepEqual(calls.cont, [], "held while the mask decodes");
+    assert.equal(typeof decoded, "function", "the mask is being decoded");
+    decoded();
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(calls.cont, [handle], "the effect releases exactly that hold after decode");
+  } finally {
+    delete globalThis.Image;
+  }
+});
+
 // —— R1: upstream cards render as before unless a fit mode is chosen ——
 // Before the PR every card rendered at the project frame size. The PR wrapped every non-ALDS card
 // whose declared size differs (no declared size = 1920×1080) in a "contain" fit box by default.
