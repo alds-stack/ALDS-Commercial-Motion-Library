@@ -39,7 +39,8 @@ const sweep = (tmp) => {
  * belongs to this render alone.
  * @param {string} workbenchRoot absolute path of the workbench folder
  * @param {string} label short name for the folder, e.g. "export"
- * @returns {{ dir: string, cleanup: () => void }} throws if the copy fails (the folder is removed first)
+ * @returns {{ dir: string, cleanup: () => void }} throws if the copy fails (the folder is removed first);
+ *   cleanup() never throws
  */
 export function prepareRenderPublic(workbenchRoot, label) {
   const tmp = path.join(workbenchRoot, ".render-tmp");
@@ -47,7 +48,15 @@ export function prepareRenderPublic(workbenchRoot, label) {
   sweep(tmp);
   const safe = String(label).replace(/[^\w-]+/g, "-").slice(0, 32) || "render";
   const dir = mkdtempSync(path.join(tmp, `${safe}-`));
-  const cleanup = () => rmSync(dir, RM);
+  // Never throws: a folder that is still locked after the retries is left for the 24 h sweep, so it
+  // can neither fail a finished render nor replace the error of a failed copy.
+  const cleanup = () => {
+    try {
+      rmSync(dir, RM);
+    } catch (e) {
+      console.warn(`Could not remove ${dir} (${e?.code ?? e?.message ?? e}). It is removed automatically after 24 hours.`);
+    }
+  };
   try {
     cpSync(path.join(workbenchRoot, "public"), dir, {
       recursive: true,

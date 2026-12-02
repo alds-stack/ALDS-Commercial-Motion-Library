@@ -276,6 +276,36 @@ test("R7: prepared render folders are separate, links resolved, cleanup and swee
   c.cleanup();
 });
 
+// Windows: antivirus or the indexer can hold a freshly copied file open for seconds. Removing the
+// render's own copy must then not fail a render that succeeded, nor hide the error of a failed copy.
+test("R7: a render folder that cannot be removed yet does not fail the render", async t => {
+  const code = ts.transpileModule(fs.readFileSync(path.join(wb, "scripts/render-public.mjs"), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const realFs = await import("node:fs");
+  const busy = () => { throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" }); };
+  const warnings = [];
+  const helperWith = fsOverrides => {
+    const mod = { exports: {} };
+    new Function("require", "module", "exports", "console", code)(
+      id => id === "node:fs" ? { ...realFs, ...fsOverrides } : require(id), mod, mod.exports, { warn: m => warnings.push(String(m)) },
+    );
+    return mod.exports;
+  };
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "shotcraft-r7-busy-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, "public/alds"), { recursive: true });
+  fs.writeFileSync(path.join(root, "public/alds/tote.svg"), "<svg/>");
+
+  const { dir, cleanup } = helperWith({ rmSync: busy }).prepareRenderPublic(root, "busy");
+  assert.doesNotThrow(cleanup, "a locked copy is left for the 24 h sweep");
+  assert.equal(warnings.length, 1, "and the user is told");
+  assert.ok(warnings[0].includes(dir));
+
+  const failingCopy = helperWith({ rmSync: busy, cpSync: () => { throw new Error("ENOSPC: no space left on device"); } });
+  assert.throws(() => failingCopy.prepareRenderPublic(root, "nospace"), /ENOSPC/, "the copy error is reported, not the cleanup error");
+});
+
 test("R7: a terminal render-commercials run does not delete the folder of a running Workbench export", async t => {
   const helper = await loadRenderPublic().catch(() => null);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "shotcraft-r7-"));
