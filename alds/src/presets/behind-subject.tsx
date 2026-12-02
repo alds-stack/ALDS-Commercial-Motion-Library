@@ -140,7 +140,7 @@ export const behindSubjectCard: AldsCardDef = {
     category: "typography",
     tags: ["behind subject", "depth", "cutout", "alpha", "mask", "magazine", "hero word"],
     basedOn: ["opening/text-as-mask"],
-    formats: ["9:16", "16:9", "1:1"],
+    formats: ["9:16", "4:5", "16:9", "1:1"],
   },
   schema: [
     { type: "text", key: "text", label: "Word", default: "CARRY", group: "Content" },

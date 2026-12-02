@@ -86,7 +86,7 @@ export const IrisPunch: React.FC<Record<string, unknown>> = (p) => {
 const transitionMeta = (tags: string[]) => ({
   category: "transition" as const,
   tags,
-  formats: ["9:16", "16:9", "1:1"] as ("9:16" | "16:9" | "1:1")[],
+  formats: ["9:16", "4:5", "16:9", "1:1"] as ("9:16" | "4:5" | "16:9" | "1:1")[],
   overlay: true,
 });
 

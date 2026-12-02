@@ -171,7 +171,7 @@ export const endLockupCard: AldsCardDef = {
     category: "endcard",
     tags: ["end card", "outro", "logo", "lockup", "wordmark", "url", "brand"],
     basedOn: ["outro/logo-shrink-wordmark-lockup"],
-    formats: ["9:16", "16:9", "1:1"],
+    formats: ["9:16", "4:5", "16:9", "1:1"],
   },
   schema: [
     { type: "text", key: "wordmark", label: "Wordmark (empty = brand name)", default: "", group: "Content" },

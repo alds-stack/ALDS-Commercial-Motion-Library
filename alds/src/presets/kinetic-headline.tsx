@@ -176,7 +176,7 @@ export const kineticHeadlineCard: AldsCardDef = {
     category: "typography",
     tags: ["headline", "hook", "kinetic", "mask", "marker", "title"],
     basedOn: ["typography/type-entrance-moves", "opening/spotlight-hero-card"],
-    formats: ["9:16", "16:9", "1:1"],
+    formats: ["9:16", "4:5", "16:9", "1:1"],
   },
   schema: [
     { type: "text", key: "kicker", label: "Kicker", default: "NEW · EVERYDAY CARRY", group: "Content" },

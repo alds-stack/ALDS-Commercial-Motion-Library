@@ -195,7 +195,7 @@ export const craneRevealCard: AldsCardDef = {
     category: "reveal",
     tags: ["product", "detail", "camera pull", "crane", "stat", "counter"],
     basedOn: ["opening/crane-rise-reveal"],
-    formats: ["9:16", "16:9", "1:1"],
+    formats: ["9:16", "4:5", "16:9", "1:1"],
   },
   schema: [
     { type: "text", key: "headline", label: "Headline", default: "Built for the long haul.", group: "Content" },

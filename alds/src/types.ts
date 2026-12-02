@@ -30,8 +30,9 @@ export interface AldsMeta {
   tags: string[];
   /** Upstream video-shotcraft recipe this preset ports, e.g. "opening/spotlight-hero-card". */
   basedOn?: string[];
-  /** Frame formats the layout is designed for. */
-  formats: ("9:16" | "16:9" | "1:1")[];
+  /** Frame formats the layout is designed for. "4:5" is listed only where a Linux render check at
+   *  default content found no 4:5-specific layout problem (alds/docs/FORMATS.md). */
+  formats: ("9:16" | "4:5" | "16:9" | "1:1")[];
   /** Transparent background (overlay / transition presets). */
   overlay?: boolean;
 }

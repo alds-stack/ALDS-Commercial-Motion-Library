@@ -33,7 +33,7 @@ export const stageBackgroundCard: AldsCardDef = {
   component: StageBackground,
   accent: "#2BAEB0",
   summary: "Brand background with a soft accent glow, drifting dot grid, vignette and grain. Put it on the bottom track under overlays.",
-  alds: { category: "background", tags: ["background", "stage", "grain", "glow", "texture"], formats: ["9:16", "16:9", "1:1"] },
+  alds: { category: "background", tags: ["background", "stage", "grain", "glow", "texture"], formats: ["9:16", "4:5", "16:9", "1:1"] },
   schema: [
     { type: "brandColor", key: "base", label: "Base", default: "background", group: "Style" },
     { type: "brandColor", key: "glow", label: "Glow", default: "accent", group: "Style" },
