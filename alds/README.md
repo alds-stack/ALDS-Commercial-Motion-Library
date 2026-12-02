@@ -156,7 +156,7 @@ These are plain media files; no editor project format is produced.
 | `recipe` | A documented recipe card exists in `references/shots/` |
 | `preview` | Plays live in the Workbench viewer |
 | `editable` | Text, images, colours, timing, easing and position are inspector fields |
-| `render-verified` | `alds/scripts/verify-presets.mjs` rendered it at 1080×1920 H.264 through the CLI and checked codec, size, fps and three non-blank frames. Recorded in `alds/catalog/verification.json` with the date; never set by hand |
+| `render-verified` | `alds/scripts/verify-presets.mjs` rendered it without error at default settings (1080×1920 H.264, through the CLI), the codec, size and fps probe as expected, and three sampled frames are not blank. It does **not** check layout, other aspect ratios or other machines. Recorded in `alds/catalog/verification.json` with the date and the machine (OS, CPU, graphics, Node, Remotion); never set by hand |
 
 ## Command line
 

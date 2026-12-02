@@ -433,3 +433,19 @@ test("R3: text insets keep the right edge inside the safe margin; centred text i
   const portrait = layout.safeInsets(1080, 1920);
   assert.ok(portrait.right > portrait.left, "portrait frames reserve more space on the right");
 });
+
+// —— R8 / D8: "render-verified" says what it checked, and on which machine ——
+test("R8/D8: every render-verified entry records the machine it was checked on", () => {
+  const verification = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/verification.json"), "utf8"));
+  assert.match(verification.$comment, /does not check layout, other aspect ratios or other machines/);
+  assert.equal(Object.keys(verification.presets).length, aldsCards.length, "all presets are verified");
+  for (const [id, v] of Object.entries(verification.presets)) {
+    const env = v.environment;
+    assert.ok(env && typeof env === "object", `${id}: environment recorded`);
+    for (const k of ["os", "cpu", "node", "remotion"]) assert.equal(typeof env[k], "string", `${id}: environment.${k}`);
+    assert.equal(typeof env.graphics?.webglRenderer, "string", `${id}: environment.graphics.webglRenderer`);
+    assert.equal(env.graphics.chromiumGl, "angle", `${id}: GL backend`);
+  }
+  const { EN } = { EN: load(path.join(wb, "src/i18n.ts")).STRINGS.en };
+  assert.match(EN["alds.status.render-verified.title"], /does not check layout/);
+});

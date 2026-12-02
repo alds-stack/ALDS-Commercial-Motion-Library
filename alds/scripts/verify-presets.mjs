@@ -11,10 +11,16 @@
 // recorded as "render-verified" in alds/catalog/verification.json, which the Workbench reads
 // for its status badges. A render error (for example a missing image) fails that preset.
 //
+// "render-verified" means: renders without error at default settings, 1080×1920 H.264, sampled
+// frames not blank. It does not check layout, other aspect ratios or other machines. Each entry
+// records the machine it was checked on (OS, CPU, graphics, Node and Remotion versions).
+//
 // Needs: workbench dependencies installed (cd workbench && npm install), ffmpeg/ffprobe.
 // Offline / sandboxed machines: set REMOTION_BROWSER_EXECUTABLE to a chrome-headless-shell.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 // One public/ copy per render (shared with the Workbench export), so parallel renders never delete each other's files
@@ -63,6 +69,44 @@ const { dir: renderPublic, cleanup: dropRenderPublic } = prepareRenderPublic(wb,
 process.on("exit", dropRenderPublic); // every exit path removes the copy; a killed process leaves it for the 24 h sweep
 mkdirSync(outDir, { recursive: true });
 
+/** The machine this run renders on (decision D8). The WebGL renderer is read from the same headless
+ *  browser and GL backend (angle, as in workbench/remotion.config.ts) that the renders use. */
+const renderEnvironment = async () => {
+  const wbRequire = createRequire(join(wb, "package.json"));
+  const cpus = os.cpus();
+  const env = {
+    os: `${os.type()} ${os.release()} (${process.platform} ${process.arch})`,
+    cpu: `${cpus[0]?.model?.trim() || "unknown"} × ${os.availableParallelism?.() ?? cpus.length}`,
+    node: process.version,
+    remotion: wbRequire("remotion/package.json").version,
+    graphics: {
+      chromiumGl: "angle",
+      browserExecutable: process.env.REMOTION_BROWSER_EXECUTABLE ? "REMOTION_BROWSER_EXECUTABLE" : "Remotion-managed chrome-headless-shell",
+    },
+  };
+  let browser;
+  try {
+    const { openBrowser } = wbRequire("@remotion/renderer");
+    browser = await openBrowser("chrome", { browserExecutable: process.env.REMOTION_BROWSER_EXECUTABLE ?? null, chromiumOptions: { gl: "angle" }, logLevel: "error" });
+    const page = await browser.newPage({ context: () => null, logLevel: "error", indent: false, pageIndex: 0, onBrowserLog: null, onLog: () => {} });
+    await page.goto({ url: "about:blank", timeout: 10000 });
+    const { webgl, ua } = await page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+      return { webgl: gl ? String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : "WebGL unavailable", ua: navigator.userAgent };
+    });
+    env.graphics.webglRenderer = webgl;
+    env.graphics.browser = /(?:Headless)?Chrome\/[\d.]+/.exec(ua)?.[0] ?? ua;
+  } catch (e) {
+    env.graphics.webglRenderer = `not detected (${e instanceof Error ? e.message.split("\n")[0] : String(e)})`;
+  } finally {
+    await browser?.close({ silent: true }).catch(() => undefined);
+  }
+  return env;
+};
+const environment = await renderEnvironment();
+console.log(`environment: ${environment.os} · ${environment.cpu} · ${environment.graphics.webglRenderer} · Node ${environment.node} · Remotion ${environment.remotion}`);
+
 const cli = join(wb, "node_modules", "@remotion", "cli", "remotion-cli.js");
 const results = {};
 for (const id of targets) {
@@ -110,7 +154,7 @@ if (write) {
   const presets = { ...prev.presets };
   const now = new Date().toISOString();
   for (const [id, r] of Object.entries(results)) {
-    if (r.ok) presets[id] = { status: "render-verified", checkedAt: now, ...r, ok: undefined };
+    if (r.ok) presets[id] = { status: "render-verified", checkedAt: now, ...r, ok: undefined, environment };
     else delete presets[id];
   }
   for (const id of Object.keys(presets)) if (!ids.includes(id)) delete presets[id];
@@ -119,7 +163,8 @@ if (write) {
     verificationFile,
     JSON.stringify(
       {
-        $comment: "Written by alds/scripts/verify-presets.mjs. A preset is listed only after a real 1080x1920 H.264 render passed codec/size/fps probes and non-blank frame checks. Do not edit by hand.",
+        $comment:
+          "Written by alds/scripts/verify-presets.mjs. render-verified = rendered without error at default settings, 1080x1920 H.264, sampled frames not blank (codec/size/fps probed). It does not check layout, other aspect ratios or other machines. `environment` is the machine of that run. Do not edit by hand.",
         presets: Object.fromEntries(Object.entries(presets).sort(([a], [b]) => a.localeCompare(b))),
       },
       null,
