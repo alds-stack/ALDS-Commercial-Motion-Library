@@ -43,10 +43,18 @@ export const DEFAULT_BRAND: BrandKit = Object.freeze(
   Object.fromEntries(BRAND_KEYS.map((k) => [k, (defaults as Record<string, unknown>)[k]])) as unknown as BrandKit,
 );
 
-/** A local asset path: relative, no scheme, no parent traversal. Remote URLs are refused on purpose
- *  (client media stays on the machine; renders never fetch from third-party servers). */
-export const isLocalAsset = (p: unknown): p is string =>
-  typeof p === "string" && p.length > 0 && !/^[a-z][a-z0-9+.-]*:/i.test(p) && !p.startsWith("//") && !p.split(/[\\/]/).includes("..");
+/** A local asset path: a forward-slash path relative to the Workbench public/ folder, such as
+ *  `uploads/logo-1a2b3c4d.png`. Remote URLs are refused on purpose (client media stays on the machine;
+ *  renders never fetch from third-party servers). Also refused: a leading `/` or `\` (the editor would
+ *  request `//host/...`), any backslash, a `public/` prefix, drive letters and URL schemes, Vite's
+ *  `@fs/` prefix, `.`/`..`/empty segments and control characters. Spaces and non-English names are fine. */
+export const isLocalAsset = (p: unknown): p is string => {
+  if (typeof p !== "string" || p.length === 0 || p.length > 1024) return false;
+  if (/[\\\u0000-\u001f\u007f]/.test(p)) return false;
+  if (p.startsWith("/") || p.startsWith("@") || p.startsWith("public/")) return false;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(p)) return false; // URL schemes and drive letters (C:)
+  return p.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..");
+};
 
 /** Merge overrides onto the default profile, dropping invalid values field by field. */
 export const resolveBrand = (overrides?: Partial<BrandKit> | null): BrandKit => {

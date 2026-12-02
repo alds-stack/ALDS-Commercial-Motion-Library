@@ -146,3 +146,53 @@ test("catalog files reference real upstream demos and only verified presets", ()
     assert.equal(v.codec, "h264");
   }
 });
+
+// —— R5: one strict local-path check (thumbnails, brand resolver, profile import, render) ——
+test("R5: local image paths accept public/-relative files only, and every accepted path works with staticFile()", () => {
+  const { staticFile } = createRequire(path.join(wb, "package.json"))("remotion");
+  const accept = [
+    "uploads/logo-1a2b3c4d.png",
+    "alds/products/tote.svg",
+    "textures/live/paper.jpg",
+    "uploads/my product shot.png",
+    "uploads/产品图-1a2b3c4d.png",
+    "bgmlib/cover.webp",
+  ];
+  const reject = [
+    "",
+    "/uploads/a.png", // leading slash: the editor thumbnail would request //uploads/a.png
+    "/host.example/a.png", // becomes a protocol-relative request to host.example
+    "\\uploads\\a.png",
+    "uploads\\a.png",
+    "./uploads/a.png",
+    "public/uploads/a.png",
+    "C:/Users/me/a.png",
+    "c:\\Users\\me\\a.png",
+    "D:a.png",
+    "@fs/etc/passwd",
+    "http://x/a.png",
+    "https://x/a.png",
+    "//x/a.png",
+    "data:image/png;base64,AA",
+    "file:///etc/passwd",
+    "javascript:alert(1)",
+    "../etc/passwd",
+    "a/../../b.png",
+    "uploads//a.png",
+    "uploads/a.png/",
+    "uploads/./a.png",
+    "uploads/a\u0000.png",
+    "uploads/a\n.png",
+    "uploads/\u007fa.png",
+  ];
+  for (const p of accept) {
+    assert.equal(alds.isLocalAsset(p), true, `accept ${JSON.stringify(p)}`);
+    assert.doesNotThrow(() => staticFile(p), `staticFile accepts ${JSON.stringify(p)}`);
+  }
+  const wronglyAccepted = reject.filter((p) => alds.isLocalAsset(p));
+  assert.deepEqual(wronglyAccepted, [], "paths that must be rejected");
+  for (const p of [null, undefined, 42, {}]) assert.equal(alds.isLocalAsset(p), false);
+  // the brand resolver and profile import use the same check
+  assert.equal(alds.resolveBrand({ logo: "/host.example/logo.png" }).logo, alds.DEFAULT_BRAND.logo);
+  assert.equal(alds.resolveBrand({ logo: "uploads/logo-1a2b3c4d.png" }).logo, "uploads/logo-1a2b3c4d.png");
+});
