@@ -160,7 +160,8 @@ For transparent exports, **hide background tracks and turn off *Draw background*
 only the overlay is drawn. After an alpha export the top bar shows the server's alpha inspection (requires ffmpeg;
 without ffmpeg it says the alpha was not inspected).
 
-If an export fails, the top bar shows the renderer's error line, such as the empty image field it stopped on.
+If an export stops on a missing image or mask, the top bar shows the message next to **Export failed · Retry**.
+For any other failure, hover over that button to see the renderer's error line.
 
 Each render copies `workbench/public/` into its own folder under `workbench/.render-tmp/` and deletes it when
 done, so a Workbench export, `render-commercials.mjs` and `verify-presets.mjs` can run at the same time. Folders

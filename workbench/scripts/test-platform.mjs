@@ -411,6 +411,26 @@ test("R6a: a successful MP4 export keeps its status even when the log contains '
   assert.equal(h.status(id2).lastLine, "Error: Missing image: product");
 });
 
+// Found in a real Workbench export with a missing mask: Remotion prints a code frame before the
+// error, and the frame's source line contains "new Error(", so it was promoted instead of the message.
+test("R6a: a failed export promotes the error message, not a source line from Remotion's code frame", async t => {
+  const h = await exportHarness(t);
+  const id = h.post({ project: { name: "R6a-frame" } });
+  const log = [
+    "Rendered 0/150",
+    "An error occurred:",
+    "at alds-lib/src/ui.tsx:103",
+    "102 │ } catch (err) {",
+    "103 │   const error = new Error(`ALDS: mask image \"${src}\" could not be loaded`);",
+    "104 │   if (getRemotionEnvironment().isRendering) cancelRender(error);",
+    "CancelledError  Error: ALDS: mask image \"uploads/x.png\" could not be loaded (The source image cannot be decoded.). Choose another mask or clear the field.",
+    "    at waitForMask (alds-lib/src/ui.tsx:104)",
+  ];
+  h.children[0].stderr.emit("data", Buffer.from(log.join("\n") + "\n"));
+  h.children[0].emit("close", 1);
+  assert.equal(h.status(id).lastLine, log[6]);
+});
+
 test("R6b: a download stream error answers 500 instead of crashing the Workbench server", async t => {
   const { PassThrough, Writable } = await import("node:stream");
   const h = await exportHarness(t, { fsOverrides: { createReadStream: () => {

@@ -50,6 +50,13 @@ export const fitBox = (card: CardDef, project: Pick<ProjectData, "width" | "heig
 export const clipFitBox = (card: CardDef, project: Pick<ProjectData, "width" | "height">, fit: ClipData["fit"]) =>
   fit && fit !== "original" && needsFit(card, project) ? fitBox(card, project, fit) : null;
 
+/** The user-facing part of an ALDS stop message (missing image, missing mask) in a failed export's
+ *  error line, or null for any other error. Shown as text in the top bar. */
+export const aldsExportError = (line: string | undefined): string | null => {
+  const i = line ? line.indexOf("ALDS: ") : -1;
+  return i < 0 ? null : line!.slice(i + 6).trim() || null;
+};
+
 // —— catalog ——
 export interface CatalogItem {
   cardId: string;

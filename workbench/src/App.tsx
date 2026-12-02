@@ -4,6 +4,7 @@ import { Inspector } from "./panels/Inspector";
 import { PreviewPanel } from "./preview/PreviewPanel";
 import { Timeline } from "./timeline/Timeline";
 import { resetProject, resolveAldsLink, useStore } from "./store";
+import { aldsExportError } from "./alds/bridge";
 import { seekTo, togglePlay } from "./playerRef";
 import type { ProjectData } from "./types";
 import { projectEndFrame } from "./types";
@@ -133,15 +134,19 @@ const ExportButton: React.FC = () => {
         </button>
       </>
     );
-  if (job?.status === "error")
+  if (job?.status === "error") {
+    // ALDS: a missing image or mask stops the export; say which field instead of only in the tooltip
+    const aldsError = aldsExportError(job.lastLine);
     return (
       <>
         {options}
         <button className="btn danger" title={job.lastLine} onClick={start}>
           {t("export.failedRetry")}
         </button>
+        {aldsError && <span className="alds-export-note error" title={aldsError}>{aldsError}</span>}
       </>
     );
+  }
   return (
     <>
       {options}

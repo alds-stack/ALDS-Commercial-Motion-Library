@@ -216,7 +216,8 @@ const renderExportPlugin = (): Plugin => {
                   if (plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");
                 } else {
                   // 把最有信息量的错误行顶到 UI（否则 lastLine 常是堆栈尾行）
-                  const err = job.logTail.find((l) => l.includes("Error"));
+                  // ALDS: skip Remotion's code-frame lines ("103 │ … new Error(…)"), which precede the message
+                  const err = job.logTail.find((l) => l.includes("Error") && !/^>?\s*\d+\s*[│|]/.test(l));
                   if (err) job.lastLine = err;
                 }
               });

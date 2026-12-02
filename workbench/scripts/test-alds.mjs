@@ -435,6 +435,21 @@ test("R3: text insets keep the right edge inside the safe margin; centred text i
 });
 
 // —— R8 / D8: "render-verified" says what it checked, and on which machine ——
+// —— R10/R4: the stop message is visible in the top bar, not only in the failed button's tooltip ——
+test("R10/R4: a failed export's ALDS stop message is shown as text", () => {
+  const bridge = load(path.join(wb, "src/alds/bridge.ts"));
+  assert.equal(typeof bridge.aldsExportError, "function", "bridge.ts exports aldsExportError");
+  assert.equal(
+    bridge.aldsExportError('Error  ALDS: image field "product" is empty (Add a product image). Choose or upload an image in the Inspector, then export again.'),
+    'image field "product" is empty (Add a product image). Choose or upload an image in the Inspector, then export again.',
+  );
+  assert.equal(
+    bridge.aldsExportError('CancelledError  Error: ALDS: mask image "uploads/x.png" could not be loaded (404). Choose another mask or clear the field.'),
+    'mask image "uploads/x.png" could not be loaded (404). Choose another mask or clear the field.',
+  );
+  for (const other of [undefined, "", "Error: spawn ENOENT", "Rendered 3/150"]) assert.equal(bridge.aldsExportError(other), null, String(other));
+});
+
 test("R8/D8: every render-verified entry records the machine it was checked on", () => {
   const verification = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/verification.json"), "utf8"));
   assert.match(verification.$comment, /does not check layout, other aspect ratios or other machines/);
