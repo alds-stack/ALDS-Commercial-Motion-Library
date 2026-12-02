@@ -55,13 +55,16 @@ const inspectAlpha = (abs: string, isDir: boolean): string => {
       if (!pngs.length) return "no PNG frames found";
       target = path.join(abs, pngs[Math.floor(pngs.length / 2)]);
     }
-    const probe = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt:format=duration", "-of", "default=nw=1", target], { encoding: "utf8" });
-    if (probe.status !== 0) return "ffprobe not available: alpha not inspected";
+    // R6: both probes have timeouts, so a large or damaged file cannot freeze the dev server
+    const probe = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt:format=duration", "-of", "default=nw=1", target], { encoding: "utf8", timeout: 30_000 });
+    if (probe.status !== 0) return probe.error ? `ffprobe not available: alpha not inspected` : "ffprobe failed: alpha not inspected";
     const pix = /pix_fmt=(\S+)/.exec(probe.stdout)?.[1] ?? "?";
     // sample the middle of a video file (PNG: the middle frame chosen above); convert to RGBA first so
     // alphaextract sees 8-bit alpha whatever the source depth (ProRes 4444 decodes as 12-bit)
     const mid = isDir ? 0 : Number(/duration=([\d.]+)/.exec(probe.stdout)?.[1] ?? 0) / 2;
-    const stats = spawnSync("ffmpeg", ["-v", "error", ...(mid > 0 ? ["-ss", mid.toFixed(2)] : []), "-i", target, "-frames:v", "1", "-vf", "format=rgba,alphaextract,signalstats,metadata=print:file=-", "-f", "null", "-"], { encoding: "utf8" });
+    const stats = spawnSync("ffmpeg", ["-v", "error", ...(mid > 0 ? ["-ss", mid.toFixed(2)] : []), "-i", target, "-frames:v", "1", "-vf", "format=rgba,alphaextract,signalstats,metadata=print:file=-", "-f", "null", "-"], { encoding: "utf8", timeout: 60_000 });
+    // R6: a failed, missing or timed-out ffmpeg says nothing about the file's alpha channel
+    if (stats.status !== 0) return `${pix}: alpha not inspected (ffmpeg ${stats.error ? "could not run" : "failed"})`;
     const min = /YMIN=(\d+)/.exec(stats.stdout)?.[1];
     const max = /YMAX=(\d+)/.exec(stats.stdout)?.[1];
     if (min === undefined) return `${pix}: no alpha channel`;
@@ -207,8 +210,11 @@ const renderExportPlugin = (): Plugin => {
                 dropRenderPublic();
                 job.status = code === 0 ? "done" : "error";
                 if (code === 0) job.progress = 1;
-                if (code === 0 && plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");
-                else {
+                // R6: inspect alpha only after a successful transparent export, and promote an error line
+                // only on failure (a successful export used to be reported with any log line containing "Error")
+                if (code === 0) {
+                  if (plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");
+                } else {
                   // 把最有信息量的错误行顶到 UI（否则 lastLine 常是堆栈尾行）
                   const err = job.logTail.find((l) => l.includes("Error"));
                   if (err) job.lastLine = err;
@@ -237,7 +243,15 @@ const renderExportPlugin = (): Plugin => {
           res.statusCode = 200;
           res.setHeader("Content-Type", job.output.endsWith(".png") ? "image/png" : job.output.endsWith(".mov") ? "video/quicktime" : "video/mp4");
           res.setHeader("Content-Disposition", `attachment; filename="${path.basename(job.output).replace(/[^\w.-]/g, "_")}"`);
-          createReadStream(abs).pipe(res);
+          // R6: a read error must not become an unhandled stream error, which stops the dev server
+          const stream = createReadStream(abs);
+          stream.on("error", (e: Error) => {
+            if (!res.headersSent) {
+              res.removeHeader("Content-Disposition");
+              send(500, { error: `download failed: ${e.message}` });
+            } else res.destroy(e);
+          });
+          stream.pipe(res);
           return;
         }
         // POST /api/export/:id/reveal —— Finder 里显示成片

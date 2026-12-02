@@ -341,3 +341,126 @@ test("R7: a terminal render-commercials run does not delete the folder of a runn
   assert.equal(exitCode, 0, "the script itself succeeded");
   assert.ok(fs.existsSync(path.join(publicDir, "alds/tote.svg")), "the running export's public folder must survive the script");
 });
+
+// —— ALDS R6: export endpoint reliability ——
+// The real vite.config.ts export middleware with mocked renderer processes and streams.
+async function exportHarness(t, { spawnSync = () => ({ status: 1, stdout: "", stderr: "" }), fsOverrides = {} } = {}) {
+  const dir = fixture(t);
+  fs.writeFileSync(path.join(dir, "public/asset.txt"), "asset");
+  const children = [];
+  const realFs = await import("node:fs");
+  const mocks = {
+    vite: { defineConfig: config => config },
+    "@vitejs/plugin-react": () => ({}),
+    "node:fs": { ...realFs, ...fsOverrides },
+    "node:child_process": {
+      spawn: () => {
+        const child = new EventEmitter();
+        child.stdout = new EventEmitter();
+        child.stderr = new EventEmitter();
+        children.push(child);
+        return child;
+      },
+      spawnSync,
+    },
+    "./scripts/render-public.mjs": await import(pathToFileURL(path.join(wb, "scripts/render-public.mjs")).href),
+  };
+  const mod = { exports: {} };
+  new Function("require", "module", "exports", compile("vite.config.ts", dir))(
+    id => Object.hasOwn(mocks, id) ? mocks[id] : require(id), mod, mod.exports,
+  );
+  let middleware;
+  mod.exports.default.plugins.find(p => p.name === "wb-render-export")
+    .configureServer({ middlewares: { use: (route, handler) => { if (route === "/api/export") middleware = handler; } } });
+  const jsonRes = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(body) { this.body = JSON.parse(body); } });
+  return {
+    dir,
+    children,
+    post(body) {
+      const req = Object.assign(new EventEmitter(), { method: "POST", url: "/" });
+      const res = jsonRes();
+      middleware(req, res);
+      req.emit("data", JSON.stringify(body));
+      req.emit("end");
+      assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+      return res.body.id;
+    },
+    status(id) {
+      const res = jsonRes();
+      middleware({ method: "GET", url: `/${id}` }, res);
+      return res.body;
+    },
+    request(req, res) { middleware(req, res); },
+  };
+}
+
+test("R6a: a successful MP4 export keeps its status even when the log contains 'Error'", async t => {
+  const h = await exportHarness(t);
+  const id = h.post({ project: { name: "R6a" } });
+  const child = h.children[0];
+  child.stderr.emit("data", Buffer.from("Error: harmless warning printed by a card\n"));
+  child.stdout.emit("data", Buffer.from("Rendered 45/45\n"));
+  child.emit("close", 0);
+  const job = h.status(id);
+  assert.equal(job.status, "done");
+  assert.equal(job.lastLine, "Rendered 45/45", "a success must not be reported with an error line");
+  // a failed export still promotes the informative error line
+  const id2 = h.post({ project: { name: "R6a-fail" } });
+  h.children[1].stderr.emit("data", Buffer.from("Error: Missing image: product\n    at stack frame\n"));
+  h.children[1].emit("close", 1);
+  assert.equal(h.status(id2).lastLine, "Error: Missing image: product");
+});
+
+test("R6b: a download stream error answers 500 instead of crashing the Workbench server", async t => {
+  const { PassThrough, Writable } = await import("node:stream");
+  const h = await exportHarness(t, { fsOverrides: { createReadStream: () => {
+    const s = new PassThrough();
+    setImmediate(() => s.destroy(Object.assign(new Error("EIO: i/o error, read"), { code: "EIO" })));
+    return s;
+  } } });
+  const id = h.post({ project: { name: "R6b" } });
+  h.children[0].emit("close", 0);
+  const output = h.status(id).output;
+  fs.mkdirSync(path.dirname(path.join(h.dir, output)), { recursive: true });
+  fs.writeFileSync(path.join(h.dir, output), "mp4");
+
+  const uncaught = [];
+  const onUncaught = e => uncaught.push(e);
+  process.prependListener("uncaughtException", onUncaught);
+  t.after(() => process.removeListener("uncaughtException", onUncaught));
+  const chunks = [];
+  const res = new Writable({ write(c, _e, cb) { chunks.push(c); cb(); } });
+  Object.assign(res, { statusCode: 200, headersSent: false, _h: {},
+    setHeader(k, v) { this._h[k.toLowerCase()] = v; }, removeHeader(k) { delete this._h[k.toLowerCase()]; } });
+  const ended = new Promise(resolve => res.on("finish", resolve).on("close", resolve));
+  h.request({ method: "GET", url: `/${id}/file` }, res);
+  await Promise.race([ended, new Promise(r => setTimeout(r, 500))]);
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(uncaught.map(e => e.message), [], "no unhandled stream error");
+  assert.equal(res.statusCode, 500);
+  assert.match(Buffer.concat(chunks).toString(), /download failed/);
+});
+
+test("R6c: when ffmpeg fails the alpha result says 'not inspected', and both probes have timeouts", async t => {
+  const calls = [];
+  const h = await exportHarness(t, { spawnSync: (cmd, args, opts) => {
+    calls.push({ cmd, timeout: opts?.timeout });
+    if (cmd === "ffprobe") return { status: 0, stdout: "pix_fmt=yuva444p12le\nduration=1.50\n", stderr: "" };
+    return { status: 1, stdout: "", stderr: "ffmpeg: decoder failure" };
+  } });
+  const id = h.post({ project: { name: "R6c" }, format: "prores" });
+  h.children[0].emit("close", 0);
+  const job = h.status(id);
+  assert.equal(job.status, "done");
+  assert.match(job.alpha, /not inspected/, `got "${job.alpha}"`);
+  assert.doesNotMatch(job.alpha, /no alpha channel/);
+  assert.deepEqual(calls.map(c => [c.cmd, c.timeout]), [["ffprobe", 30000], ["ffmpeg", 60000]]);
+
+  // ffmpeg missing entirely (spawnSync reports an error, no status)
+  const h2 = await exportHarness(t, { spawnSync: cmd => cmd === "ffprobe"
+    ? { status: 0, stdout: "pix_fmt=rgba\n", stderr: "" }
+    : { status: null, error: Object.assign(new Error("spawnSync ffmpeg ENOENT"), { code: "ENOENT" }), stdout: "", stderr: "" } });
+  const id2 = h2.post({ project: { name: "R6c-missing" }, format: "prores" });
+  h2.children[0].emit("close", 0);
+  assert.match(h2.status(id2).alpha, /not inspected/);
+});
