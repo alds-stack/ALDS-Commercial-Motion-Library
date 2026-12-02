@@ -299,3 +299,31 @@ test("R4: the mask hold is released only after the image decodes, and a failed m
   assert.match(calls.cancel[0], /missing-mask\.png/);
   assert.deepEqual(calls.cont, [7], "a failed mask is never released into a frame");
 });
+
+// —— R1: upstream cards render as before unless a fit mode is chosen ——
+// Before the PR every card rendered at the project frame size. The PR wrapped every non-ALDS card
+// whose declared size differs (no declared size = 1920×1080) in a "contain" fit box by default.
+test("R1: an upstream card is drawn as before (no fit wrapper) unless a fit mode is picked", () => {
+  const bridge = load(path.join(wb, "src/alds/bridge.ts"));
+  // the Composition's decision; before this fix it was needsFit(card, project) ? fitBox(card, project, clip.fit) : null
+  const box = (card, project, fit) =>
+    typeof bridge.clipFitBox === "function" ? bridge.clipFitBox(card, project, fit) : bridge.needsFit(card, project) ? bridge.fitBox(card, project, fit) : null;
+  const text = CARDS["text-basic"];
+  const bg = CARDS["bg-paper-glow"];
+  assert.ok(text && bg, "upstream cards exist");
+  for (const card of [text, bg]) {
+    for (const [w, h] of [[1080, 1920], [1080, 1350], [1080, 1080]]) {
+      const project = { width: w, height: h };
+      assert.equal(bridge.needsFit(card, project), true, `${card.id} ${w}x${h}: the inspector still offers a fit choice`);
+      assert.equal(box(card, project, undefined), null, `${card.id} ${w}x${h}: no fit set → drawn as before`);
+      assert.equal(box(card, project, "original"), null, `${card.id} ${w}x${h}: "original" → drawn as before`);
+      const contain = box(card, project, "contain");
+      assert.ok(contain, `${card.id} ${w}x${h}: "contain" → wrapped`);
+      assert.equal(contain.cw, 1920);
+      assert.equal(contain.transform, `scale(${w / 1920})`);
+    }
+    assert.equal(box(card, { width: 1920, height: 1080 }, "contain"), null, "same size: never wrapped");
+  }
+  const aldsCard = CARDS["alds-cta-offer"];
+  assert.equal(box(aldsCard, { width: 1080, height: 1350 }, "contain"), null, "ALDS presets lay themselves out");
+});

@@ -22,8 +22,9 @@ export interface ClipData {
   props: Record<string, unknown>;
   /** 时间轨上显示的自定义标签（缺省显示卡片名）——导入成片时的镜头/音效用它标注 */
   label?: string;
-  /** ALDS: how a fixed-size card (e.g. a 1920×1080 demo) sits in a different project frame (default contain) */
-  fit?: "contain" | "cover" | "stretch";
+  /** ALDS: how a fixed-size card (e.g. a 1920×1080 demo) sits in a different project frame.
+   *  Absent or "original" = drawn as before the ALDS workspace (no fit wrapper). */
+  fit?: "original" | "contain" | "cover" | "stretch";
 }
 
 export interface TrackData {

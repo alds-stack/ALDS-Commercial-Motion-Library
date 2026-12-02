@@ -5,7 +5,7 @@ import { CARDS } from "../cards/registry";
 import { MANIFEST } from '../cards/projectCards';
 import { themedBackground } from '../theme';
 // ALDS: brand injection, fixed-size card fitting, on-canvas edit hooks
-import { cardProps, fitBox, needsFit } from "../alds/bridge";
+import { cardProps, clipFitBox } from "../alds/bridge";
 
 /** 时间重映射：clip 本地帧 → 卡片源帧（inOffset + f × speed）。
  *  卡片全部是 frame 的纯函数（tween 均 clamp），因此变速/裁入/超时长定格都安全。
@@ -57,14 +57,13 @@ export const MainComposition: React.FC<{ project: ProjectData; transparent?: boo
                 </TimeRemap>
               );
             // ALDS: a fixed-size card (e.g. a 1920×1080 demo in a 9:16 project) is scaled into the frame
-            const fitted = needsFit(card, project) ? (() => {
-              const b = fitBox(card, project, clip.fit);
-              return (
-                <div style={{ position: "absolute", left: b.left, top: b.top, width: b.cw, height: b.ch, transform: b.transform, transformOrigin: "0 0", overflow: "hidden" }}>
-                  {body}
-                </div>
-              );
-            })() : body;
+            // only when a fit mode was picked in the inspector; otherwise it renders exactly as before
+            const b = clipFitBox(card, project, clip.fit);
+            const fitted = b ? (
+              <div style={{ position: "absolute", left: b.left, top: b.top, width: b.cw, height: b.ch, transform: b.transform, transformOrigin: "0 0", overflow: "hidden" }}>
+                {body}
+              </div>
+            ) : body;
             return (
               <Sequence key={clip.id} from={clip.start} durationInFrames={duration}>
                 <AbsoluteFill

@@ -339,11 +339,12 @@ export const Inspector: React.FC = () => {
           {card && needsFit(card, project) && (
             <Row label={t("insp.fit")}>
               <select
-                value={clip.fit ?? "contain"}
+                value={clip.fit ?? "original"}
                 onFocus={begin}
-                onChange={(e) => updateClip(clip.id, { fit: e.target.value as "contain" | "cover" | "stretch" })}
+                onChange={(e) => updateClip(clip.id, { fit: e.target.value as NonNullable<typeof clip.fit> })}
                 title={t("insp.fit.title")}
               >
+                <option value="original">{t("insp.fit.original")}</option>
                 <option value="contain">{t("insp.fit.contain")}</option>
                 <option value="cover">{t("insp.fit.cover")}</option>
                 <option value="stretch">{t("insp.fit.stretch")}</option>

@@ -35,7 +35,7 @@ export const needsFit = (card: CardDef, project: Pick<ProjectData, "width" | "he
   return width !== project.width || height !== project.height;
 };
 
-export const fitBox = (card: CardDef, project: Pick<ProjectData, "width" | "height">, fit: ClipData["fit"] = "contain") => {
+export const fitBox = (card: CardDef, project: Pick<ProjectData, "width" | "height">, fit: Exclude<ClipData["fit"], "original" | undefined> = "contain") => {
   const { width: cw, height: ch } = cardSize(card);
   const sx = project.width / cw;
   const sy = project.height / ch;
@@ -43,6 +43,12 @@ export const fitBox = (card: CardDef, project: Pick<ProjectData, "width" | "heig
   const s = fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy);
   return { cw, ch, transform: `scale(${s})`, left: (project.width - cw * s) / 2, top: (project.height - ch * s) / 2 };
 };
+
+/** The fit box the composition draws a clip in, or null to draw the card exactly as before the ALDS
+ *  workspace. Upstream cards keep their original rendering unless a fit mode was picked in the
+ *  inspector (R1: existing projects render unchanged). */
+export const clipFitBox = (card: CardDef, project: Pick<ProjectData, "width" | "height">, fit: ClipData["fit"]) =>
+  fit && fit !== "original" && needsFit(card, project) ? fitBox(card, project, fit) : null;
 
 // —— catalog ——
 export interface CatalogItem {
