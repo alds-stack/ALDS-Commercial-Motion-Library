@@ -3,7 +3,7 @@ import { LibraryPanel } from "./panels/LibraryPanel";
 import { Inspector } from "./panels/Inspector";
 import { PreviewPanel } from "./preview/PreviewPanel";
 import { Timeline } from "./timeline/Timeline";
-import { resetProject, useStore } from "./store";
+import { resetProject, resolveAldsLink, useStore } from "./store";
 import { seekTo, togglePlay } from "./playerRef";
 import type { ProjectData } from "./types";
 import { projectEndFrame } from "./types";
@@ -196,6 +196,11 @@ export const App: React.FC = () => {
   const locale = useLocale((s) => s.locale);
   const setLocale = useLocale((s) => s.setLocale);
   useEffect(() => applyLocaleToDocument(locale), [locale]);
+  // ALDS R2: a `?alds=<id>` link over saved work asks once, after the saved project is on screen
+  useEffect(() => {
+    const h = window.setTimeout(resolveAldsLink, 0);
+    return () => window.clearTimeout(h);
+  }, []);
   const project = useStore((s) => s.project);
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);

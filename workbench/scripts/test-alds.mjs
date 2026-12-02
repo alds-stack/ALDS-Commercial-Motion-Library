@@ -18,7 +18,9 @@ const stubs = {
 };
 // makeLoader({ mocks }) gives a loader with its own module cache; `mocks` replaces bare imports
 // (e.g. "remotion") for every module it loads. `load` is the plain loader used by most tests.
-const makeLoader = ({ mocks = {} } = {}) => {
+// `globals` replaces the window / document / localStorage stubs for that loader's modules.
+const makeLoader = ({ mocks = {}, globals = {} } = {}) => {
+const g = { ...stubs, ...globals };
 const cache = new Map();
 const load = (filename) => {
   if (cache.has(filename)) return cache.get(filename).exports;
@@ -44,7 +46,7 @@ const load = (filename) => {
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX, resolveJsonModule: true },
   }).outputText;
-  new Function("require", "module", "exports", "window", "document", "localStorage", code)(localRequire, mod, mod.exports, stubs.window, stubs.document, stubs.localStorage);
+  new Function("require", "module", "exports", "window", "document", "localStorage", code)(localRequire, mod, mod.exports, g.window, g.document, g.localStorage);
   return mod.exports;
 };
 return load;
@@ -326,4 +328,79 @@ test("R1: an upstream card is drawn as before (no fit wrapper) unless a fit mode
   }
   const aldsCard = CARDS["alds-cta-offer"];
   assert.equal(box(aldsCard, { width: 1080, height: 1350 }, "contain"), null, "ALDS presets lay themselves out");
+});
+
+// —— R2: a demo link (?alds=<id>) never replaces a saved project silently ——
+const STORE_KEY = "shotcraft-workbench-project-v1";
+const savedProject = () => ({
+  name: "My client cut",
+  fps: 30,
+  width: 1080,
+  height: 1920,
+  tracks: [{ id: "t1", name: "Shots", clips: [{ id: "c1", cardId: "alds-cta-offer", start: 0, duration: 90, inOffset: 0, speed: 1, opacity: 1, scale: 1, x: 0, y: 0, props: { headline: "Mine" } }] }],
+});
+const bootStore = ({ saved, search = "?alds=tote", answer = true }) => {
+  const storage = new Map(saved ? [[STORE_KEY, JSON.stringify(saved)]] : []);
+  const log = { writes: [], confirms: [], replaced: [] };
+  const window = {
+    location: { search, pathname: "/" },
+    addEventListener() {},
+    history: { replaceState: (_s, _t, url) => log.replaced.push(url) },
+    confirm: (msg) => {
+      log.confirms.push(msg);
+      return answer;
+    },
+  };
+  const localStorage = {
+    getItem: (k) => storage.get(k) ?? null,
+    setItem: (k, v) => {
+      log.writes.push(k);
+      storage.set(k, v);
+    },
+  };
+  const store = makeLoader({ globals: { window, localStorage } })(path.join(wb, "src/store.ts"));
+  return { store, log, storage };
+};
+
+test("R2: ?alds= with an edited project changes and saves nothing before you answer", () => {
+  const saved = savedProject();
+  const { store, log, storage } = bootStore({ saved });
+  assert.deepEqual(store.useStore.getState().project, saved, "the saved project is what loads");
+  assert.deepEqual(log.writes.filter((k) => k === STORE_KEY), [], "nothing is saved before the question is answered");
+  assert.equal(JSON.parse(storage.get(STORE_KEY)).name, "My client cut");
+});
+
+test("R2: confirming the prompt opens the demo, with the previous project one Undo away", () => {
+  const saved = savedProject();
+  const { store, log } = bootStore({ saved, answer: true });
+  assert.equal(typeof store.resolveAldsLink, "function", "store.ts exports resolveAldsLink (run once by App on start)");
+  assert.equal(store.resolveAldsLink(), true);
+  assert.equal(log.confirms.length, 1);
+  assert.match(log.confirms[0], /Export JSON/, "the prompt recommends exporting the current project first");
+  const p = store.useStore.getState().project;
+  assert.notEqual(p.name, "My client cut");
+  assert.ok(p.tracks.some((t) => t.clips.some((c) => c.cardId === "alds-end-lockup")), "the tote demo is open");
+  store.useStore.getState().undo();
+  assert.equal(store.useStore.getState().project.name, "My client cut", "Undo restores it");
+  assert.ok(log.replaced.length >= 1, "the parameter is removed from the address");
+  assert.equal(store.resolveAldsLink(), false, "the link is handled once");
+});
+
+test("R2: cancelling keeps the project and removes the parameter", () => {
+  const saved = savedProject();
+  const { store, log } = bootStore({ saved, answer: false });
+  assert.equal(store.resolveAldsLink(), false);
+  assert.equal(log.confirms.length, 1);
+  assert.deepEqual(store.useStore.getState().project, saved);
+  assert.deepEqual(log.writes.filter((k) => k === STORE_KEY), []);
+  assert.ok(log.replaced.length >= 1, "the parameter is removed from the address");
+});
+
+test("R2: with no saved project (or an empty one) the demo opens without a prompt", () => {
+  for (const saved of [null, { ...savedProject(), tracks: [{ id: "t1", name: "Shots", clips: [] }] }]) {
+    const { store, log } = bootStore({ saved });
+    store.resolveAldsLink?.();
+    assert.deepEqual(log.confirms, []);
+    assert.ok(store.useStore.getState().project.tracks.some((t) => t.clips.some((c) => c.cardId === "alds-end-lockup")), "the demo is open");
+  }
 });

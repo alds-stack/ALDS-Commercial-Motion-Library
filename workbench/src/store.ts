@@ -8,7 +8,7 @@ import { MANIFEST } from "./cards/projectCards";
 import { manifestKey } from "./cards/manifest";
 import { buildProjectFromManifest } from "./projectImport";
 import { upgradeLegacyTheme } from './theme';
-// ALDS: `?alds=<commercial id>` opens a demo commercial (previous work stays one Undo away)
+// ALDS: `?alds=<commercial id>` opens a demo commercial; with a saved project it asks first (resolveAldsLink)
 import { ALDS_COMMERCIALS } from "@alds/src/index";
 import { t } from "./i18n";
 
@@ -34,15 +34,21 @@ const loadSaved = (): ProjectData | null => {
  *    存档不是这一版成片（清单内容哈希不同，见 manifestKey）就按清单重新导入，
  *    旧存档压进撤销栈（⌘Z 可找回改动）；是这一版的保留用户改动
  *  - 否则读存档；没有存档时用演示工程 */
+const hasClips = (p: ProjectData | null) => !!p && p.tracks.some((t) => t.clips.length > 0);
+let pendingAldsLink: string | null = null;
+
 const loadInitial = (): { project: ProjectData; past: ProjectData[]; imported: boolean } => {
   const raw = loadSaved();
   const saved = raw ? upgradeLegacyTheme(raw, MANIFEST, CARDS) : null;
   const params = new URLSearchParams(window.location.search);
   const alds = ALDS_COMMERCIALS.find((c) => c.id === params.get("alds"));
-  if (alds) {
+  // R2: a demo link opens directly only when there is no saved work; otherwise the saved project
+  // loads and App asks once (resolveAldsLink). Nothing is saved before that answer.
+  if (alds && !hasClips(saved)) {
     window.history.replaceState(null, "", window.location.pathname);
     return { project: alds.build() as ProjectData, past: saved ? [saved] : [], imported: true };
   }
+  if (alds) pendingAldsLink = alds.id;
   if (params.get("import") === "project" && MANIFEST) {
     window.history.replaceState(null, "", window.location.pathname);
     if (saved?.source !== manifestKey(MANIFEST))
@@ -355,6 +361,27 @@ export const useStore = create<WorkbenchState>((set, get) => ({
       }),
     })),
 }));
+
+/** ALDS: open a demo commercial. With clips in the current project it asks first (recommending
+ *  Export JSON); the previous project stays one Undo away. Shared by the ALDS panel and `?alds=`. */
+export const openAldsCommercial = (id: string, ask: (message: string) => boolean = (m) => window.confirm(m)): boolean => {
+  const c = ALDS_COMMERCIALS.find((x) => x.id === id);
+  if (!c) return false;
+  const { project, setProject } = useStore.getState();
+  if (hasClips(project) && !ask(t("alds.commercials.confirm", { name: c.name }))) return false;
+  setProject(c.build() as ProjectData);
+  return true;
+};
+
+/** ALDS R2: answer a pending `?alds=<id>` link once, after the saved project has loaded. Cancel keeps
+ *  the project; either way the parameter is removed from the address. */
+export const resolveAldsLink = (): boolean => {
+  const id = pendingAldsLink;
+  if (!id) return false;
+  pendingAldsLink = null;
+  window.history.replaceState(null, "", window.location.pathname);
+  return openAldsCommercial(id);
+};
 
 // —— 自动保存：每次改动 800ms 防抖落 localStorage；关页/切后台时立即落盘 ——
 let saveTimer: ReturnType<typeof setTimeout> | undefined;

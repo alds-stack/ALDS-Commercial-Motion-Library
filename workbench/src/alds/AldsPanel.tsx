@@ -1,7 +1,7 @@
 // ALDS Commercial workspace (library tab): searchable preset catalog with technical status labels,
 // brand profile editor, and the demo commercials.
 import React, { useMemo, useState } from "react";
-import { useStore } from "../store";
+import { openAldsCommercial, useStore } from "../store";
 import { CARDS } from "../cards/registry";
 import { cardFps } from "../cards/types";
 import { setDragPayload } from "../dnd";
@@ -142,7 +142,7 @@ const Commercials: React.FC = () => {
             <div className="dim">{c.summary}</div>
             <div className="dim">{t("alds.commercials.brand")}: {c.client}</div>
             <div className="alds-actions">
-              <button className="btn primary" onClick={() => window.confirm(t("alds.commercials.confirm", { name: c.name })) && setProject(c.build() as ProjectData)}>
+              <button className="btn primary" onClick={() => openAldsCommercial(c.id)}>
                 {t("alds.commercials.open")}
               </button>
               <code className="alds-code" title={t("alds.commercials.cli")}>node alds/scripts/render-commercials.mjs {c.id}</code>
