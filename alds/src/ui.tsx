@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from "react";
-import { AbsoluteFill, Img, cancelRender, getRemotionEnvironment, staticFile, useCurrentFrame } from "remotion";
+import React, { useEffect, useMemo, useState } from "react";
+import { AbsoluteFill, Img, cancelRender, continueRender, delayRender, getRemotionEnvironment, staticFile, useCurrentFrame } from "remotion";
 import { ALDS_FPS } from "./motion";
 import { alpha, isLocalAsset, resolveBrand, type BrandKit } from "./brand";
-import { loadAldsFonts, fontStack, useAldsFonts } from "./fonts";
+import { ASSET_TIMEOUT_MS, loadAldsFonts, fontStack, useAldsFonts } from "./fonts";
 
 // Start fetching early (no delayRender at module scope; see useAldsFonts).
 void loadAldsFonts().catch(() => undefined);
@@ -84,6 +84,50 @@ const emptySlot = (label: string, style: React.CSSProperties | undefined, attrs:
   </div>
 );
 
+/** Load and decode an image in the page (browser only). */
+const decodeImage = (url: string) => {
+  const img = new Image();
+  img.src = url;
+  return img.decode();
+};
+
+/**
+ * R4: release a frame hold once the mask image has decoded. Remotion waits for its own <Img> and for
+ * explicit delayRender() calls, not for CSS images, so a `mask-image` could otherwise be captured
+ * before it arrived. A mask that cannot load cancels the render (it is never released into a frame).
+ */
+export const waitForMask = async (src: string, handle: number, load: (url: string) => Promise<unknown> = decodeImage) => {
+  try {
+    await load(staticFile(src));
+  } catch (err) {
+    const error = new Error(`ALDS: mask image "${src}" could not be loaded (${err instanceof Error ? err.message : String(err)}). Choose another mask or clear the field.`);
+    if (getRemotionEnvironment().isRendering) cancelRender(error);
+    throw error;
+  }
+  continueRender(handle);
+};
+
+/** Hold the frame while a mask image loads. Returns true when the mask failed in the live preview. */
+const useMaskHold = (maskSrc: unknown) => {
+  const mask = isLocalAsset(maskSrc) ? maskSrc : null;
+  const [hold] = useState(() =>
+    mask && typeof document !== "undefined" ? { src: mask, handle: delayRender(`ALDS mask ${mask}`, { timeoutInMilliseconds: ASSET_TIMEOUT_MS }) } : null,
+  );
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hold) return;
+    waitForMask(hold.src, hold.handle).catch((err) => {
+      // a render was cancelled inside waitForMask and is never released; the live preview shows a
+      // "Missing mask" slot instead of holding the player
+      if (getRemotionEnvironment().isRendering) return;
+      console.warn(String(err));
+      setFailed(hold.src);
+      continueRender(hold.handle);
+    });
+  }, [hold]);
+  return failed !== null && failed === mask;
+};
+
 /**
  * Local image (relative to the Workbench public/ folder).
  * Live preview: an empty field, a non-local value or a missing file shows a labelled slot (an editing
@@ -100,6 +144,7 @@ export const AssetImg: React.FC<{
   maskSrc?: unknown;
 }> = ({ src, fit = "contain", style, emptyLabel = "Add image", fieldKey, maskSrc }) => {
   const [broken, setBroken] = useState<string | null>(null);
+  const maskFailed = useMaskHold(maskSrc);
   const attrs: Record<string, string> = fieldKey ? field(fieldKey) : {};
   const rendering = getRemotionEnvironment().isRendering;
   if (!isLocalAsset(src)) {
@@ -117,6 +162,7 @@ export const AssetImg: React.FC<{
     return emptySlot(src ? "Use a local image (upload it in the Workbench)" : emptyLabel, style, attrs);
   }
   if (broken === src) return emptySlot(`Missing image: ${src}`, style, attrs);
+  if (maskFailed) return emptySlot(`Missing mask: ${String(maskSrc)}`, style, attrs);
   const mask = isLocalAsset(maskSrc) ? `url("${staticFile(maskSrc)}")` : undefined;
   return (
     <Img

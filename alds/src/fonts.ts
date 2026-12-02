@@ -30,6 +30,8 @@ export const fontStack = (family: string | undefined) =>
 
 const ATTEMPTS = 3;
 const ATTEMPT_TIMEOUT_MS = 10000;
+/** How long a render waits for a bundled font, or for an image it holds a frame for (mask images). */
+export const ASSET_TIMEOUT_MS = (ATTEMPTS + 1) * ATTEMPT_TIMEOUT_MS;
 
 /** One FontFace load raced against a timeout. A stalled fetch is retried with a fresh FontFace and a
  *  cache-busting query (re-calling load() on a stalled face would return the same pending promise). */
@@ -78,7 +80,7 @@ export const loadAldsFonts = () => {
  * falls back and logs a warning.
  */
 export const useAldsFonts = () => {
-  const [handle] = useState(() => (fontsReady || typeof document === "undefined" ? null : delayRender("ALDS fonts", { timeoutInMilliseconds: (ATTEMPTS + 1) * ATTEMPT_TIMEOUT_MS })));
+  const [handle] = useState(() => (fontsReady || typeof document === "undefined" ? null : delayRender("ALDS fonts", { timeoutInMilliseconds: ASSET_TIMEOUT_MS })));
   useEffect(() => {
     if (handle === null) return;
     loadAldsFonts()

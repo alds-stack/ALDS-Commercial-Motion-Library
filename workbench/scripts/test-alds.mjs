@@ -267,3 +267,35 @@ test("R10: the live preview keeps the placeholder as an editing guide", () => {
   const remote = renderAsset(false, { src: "https://cdn.example/p.png", fieldKey: "product" });
   assert.match(remote.html, /Use a local image/);
 });
+
+// —— R4: Behind-Subject holds the frame until its CSS mask image has loaded ——
+// Remotion waits for its own <Img> and explicit delayRender() calls only; a CSS mask-image is not
+// waited for, so a render could capture a frame before the mask arrived.
+test("R4: a masked image requests a frame hold while it renders", () => {
+  const r = renderAsset(true, { src: "alds/products/tote-plate.svg", maskSrc: "alds/products/tote-cutout.svg", fieldKey: "mask" });
+  assert.equal(r.thrown, null);
+  const holds = r.calls.delay.filter((l) => /mask/i.test(l));
+  assert.equal(holds.length, 1, `one frame hold for the mask (delayRender calls: ${JSON.stringify(r.calls.delay)})`);
+  assert.match(holds[0], /tote-cutout\.svg/);
+  assert.deepEqual(r.calls.cont, [], "the hold is not released before the mask has loaded");
+  const plain = renderAsset(true, { src: "alds/products/tote.svg", fieldKey: "product" });
+  assert.deepEqual(plain.calls.delay.filter((l) => /mask/i.test(l)), [], "no hold without a mask");
+});
+
+test("R4: the mask hold is released only after the image decodes, and a failed mask cancels the render", async () => {
+  const { stub, calls } = remotionStub(true);
+  const ui = makeLoader({ mocks: { remotion: stub } })(path.join(wb, "alds-lib/src/ui.tsx"));
+  assert.equal(typeof ui.waitForMask, "function", "ui.tsx exports waitForMask");
+  let resolveLoad;
+  const pending = ui.waitForMask("alds/products/tote-cutout.svg", 7, () => new Promise((res) => (resolveLoad = res)));
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(calls.cont, [], "still held while the mask is loading");
+  resolveLoad();
+  await pending;
+  assert.deepEqual(calls.cont, [7], "released after decode");
+
+  await assert.rejects(ui.waitForMask("uploads/missing-mask.png", 8, () => Promise.reject(new Error("404"))));
+  assert.equal(calls.cancel.length, 1);
+  assert.match(calls.cancel[0], /missing-mask\.png/);
+  assert.deepEqual(calls.cont, [7], "a failed mask is never released into a frame");
+});
