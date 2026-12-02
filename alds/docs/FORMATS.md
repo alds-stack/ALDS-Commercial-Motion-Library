@@ -24,12 +24,12 @@ each preset. It is a label: any preset can still be placed in any project size.
 |---|---|---|---|---|---|
 | Kinetic Headline | ✓ | ✓ | ✓ | ✓ | 9:16 4:5 16:9 1:1 |
 | Behind-Subject Type | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | 9:16 4:5 16:9 1:1 |
-| Spotlight Reveal | ⚠ detail line sits below the bottom margin | ⚠ name and kicker fall in the bottom 22 % caption zone | ⚠ detail line below the margin | ⚠ detail line below the margin | 9:16 16:9 1:1 |
+| Spotlight Reveal | ✓ | ⚠ name and kicker fall in the bottom 22 % caption zone | ⚠ detail line below the margin | ⚠ detail line below the margin | 9:16 16:9 1:1 |
 | Crane Reveal | ✓ | ✓ ² | ✓ | ✓ | 9:16 4:5 16:9 1:1 |
 | Leader-Line Callouts | ✓ | ⚠ bottom label crosses into the caption zone | ✓ | ✓ | 9:16 16:9 1:1 |
 | Detail Loupe | ✓ | ⚠ description sits over the top of the product; still readable | ✓ | ⚠ detail text clipped | 9:16 16:9 1:1 |
 | Offer + CTA | ⚠ headline starts above the top margin (by design, so it clears the badge) | ✗ CTA button covers the prices; headline runs under the badge | ⚠ badge overlaps the old price | ✓ | 9:16 16:9 1:1 |
-| Premium End Card | ⚠ wordmark touches the right margin | ⚠ same as 9:16 | ✓ | ✓ | 9:16 4:5 16:9 1:1 |
+| Premium End Card | ✓ | ✓ | ✓ | ✓ | 9:16 4:5 16:9 1:1 |
 | Brand Band Wipe | ✓ | ✓ | ✓ | ✓ | 9:16 4:5 16:9 1:1 |
 | Iris Punch | ✓ | ✓ | ✓ | ✓ | 9:16 4:5 16:9 1:1 |
 | Brand Stage | ✓ | ✓ | ✓ | ✓ | 9:16 4:5 16:9 1:1 |
@@ -38,8 +38,12 @@ each preset. It is a label: any preset can still be placed in any project size.
 2. At default content. With a long three-line headline the text overlaps the top of the product at 4:5.
 
 "4:5" was added to `meta.formats` only for the 7 presets with no 4:5 problem beyond what they already show at
-9:16. Spotlight Reveal, Leader-Line Callouts, Detail Loupe and Offer + CTA are not listed for 4:5. The issues in the table were all
-present before the PR #1 corrective work; none of them comes from it. They are not fixed in this PR.
+9:16. Spotlight Reveal, Leader-Line Callouts, Detail Loupe and Offer + CTA are not listed for 4:5.
+
+The same 132 stills were also rendered at `fe2adef`, the PR head before the corrective work. Only Spotlight Reveal
+and the End Card differ, in portrait frames only: their name and wordmark are now sized for the centred safe box.
+At `fe2adef` the Spotlight name and the End Card wordmark ran to or past the right margin. All the other issues
+in the table were already present at `fe2adef` and are not fixed in this PR.
 
 ![4:5 frames of every preset](evidence/formats-4x5.jpg)
 

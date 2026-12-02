@@ -3,7 +3,7 @@
   "presets": {
     "alds-bg-stage": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -30,7 +30,7 @@
     },
     "alds-callout-leaders": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -57,7 +57,7 @@
     },
     "alds-callout-loupe": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -84,7 +84,7 @@
     },
     "alds-cta-offer": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -111,7 +111,7 @@
     },
     "alds-end-lockup": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -138,7 +138,7 @@
     },
     "alds-reveal-crane": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -165,7 +165,7 @@
     },
     "alds-reveal-spotlight": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -192,7 +192,7 @@
     },
     "alds-tr-band-wipe": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -219,7 +219,7 @@
     },
     "alds-tr-iris": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -246,7 +246,7 @@
     },
     "alds-type-behind-subject": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
@@ -273,7 +273,7 @@
     },
     "alds-type-headline": {
       "status": "render-verified",
-      "checkedAt": "2026-12-02T22:06:54.469Z",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
       "width": 1080,
       "height": 1920,
       "fps": 30,
