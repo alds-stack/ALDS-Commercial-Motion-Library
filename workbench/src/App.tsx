@@ -143,7 +143,7 @@ const ExportButton: React.FC = () => {
         <button className="btn danger" title={job.lastLine} onClick={start}>
           {t("export.failedRetry")}
         </button>
-        {aldsError && <span className="alds-export-note error" title={aldsError}>{aldsError}</span>}
+        {aldsError && <div className="alds-export-error" role="alert">{aldsError}</div>}
       </>
     );
   }
