@@ -160,7 +160,7 @@ export const detailLoupeCard: AldsCardDef = {
   alds: {
     category: "callout",
     tags: ["detail", "zoom", "magnifier", "loupe", "leader line", "stat", "quality"],
-    formats: ["9:16", "4:5", "16:9", "1:1"],
+    formats: ["9:16", "16:9", "1:1"],
   },
   schema: [
     { type: "number", key: "statValue", label: "Stat value", default: 12, min: 0, step: 1, group: "Content" },

@@ -17,7 +17,7 @@ complete demo commercials, on-canvas editing and more export formats.
 ## What you get
 
 **11 ALDS presets** (in `alds/src/presets/`), each a Remotion component whose text, images, colours, timing,
-easing and position are inspector fields. They lay themselves out for 9:16, 16:9 and 1:1, and 8 of them also
+easing and position are inspector fields. They lay themselves out for 9:16, 16:9 and 1:1, and 7 of them also
 for 4:5. [docs/FORMATS.md](docs/FORMATS.md) shows what each frame size looked like when checked, including
 known layout issues.
 
