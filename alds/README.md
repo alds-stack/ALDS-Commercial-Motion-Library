@@ -74,9 +74,9 @@ Plain http://localhost:5198 opens your last saved project; the ALDS tab is the f
 The editor saves your project in the browser automatically. Use **Export JSON / Import** in the top bar to keep
 project files.
 
-If the browser already holds a project with clips, a `?alds=` link (and the ALDS tab's **Open** button) asks
+If the browser already holds a project with clips or brand settings, a `?alds=` link (and the ALDS tab's **Open** button) asks
 before replacing it. Press Cancel and use **Export JSON** first to keep a copy. Undo (Ctrl+Z) also brings it back
-until you reload the page. With an empty project the demo opens without asking.
+until you reload the page. With an empty project and no brand settings the demo opens without asking.
 
 On Windows, read [Windows](#windows) before cloning.
 

@@ -433,6 +433,19 @@ test("R2: with no saved project (or an empty one) the demo opens without a promp
   }
 });
 
+test("R2: a project with brand settings but no clips also asks before a demo link replaces it", () => {
+  const saved = { ...savedProject(), tracks: [{ id: "t1", name: "Shots", clips: [] }], brand: { accent: "#ff5500", name: "Client Co" }, brandProfile: "client-co" };
+  const cancelled = bootStore({ saved, answer: false });
+  assert.deepEqual(cancelled.log.writes.filter((k) => k === STORE_KEY), [], "nothing is saved before the answer");
+  cancelled.store.resolveAldsLink?.();
+  assert.equal(cancelled.log.confirms.length, 1, "the link asks first");
+  assert.deepEqual(cancelled.store.useStore.getState().project.brand, saved.brand, "Cancel keeps the brand settings");
+  const accepted = bootStore({ saved, answer: true });
+  accepted.store.resolveAldsLink?.();
+  assert.equal(accepted.log.confirms.length, 1);
+  assert.ok(accepted.store.useStore.getState().project.tracks.some((t) => t.clips.some((c) => c.cardId === "alds-end-lockup")), "OK opens the demo");
+});
+
 // —— R3: text boxes stay inside the vertical safe zone (right-hand action rail) ——
 test("R3: no preset text box uses the left margin on its right side", () => {
   const offenders = [];

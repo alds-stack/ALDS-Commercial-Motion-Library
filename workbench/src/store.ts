@@ -34,7 +34,9 @@ const loadSaved = (): ProjectData | null => {
  *    存档不是这一版成片（清单内容哈希不同，见 manifestKey）就按清单重新导入，
  *    旧存档压进撤销栈（⌘Z 可找回改动）；是这一版的保留用户改动
  *  - 否则读存档；没有存档时用演示工程 */
-const hasClips = (p: ProjectData | null) => !!p && p.tracks.some((t) => t.clips.length > 0);
+/** ALDS R2: work a demo link must not replace without asking: clips, or the project's brand settings. */
+const hasWork = (p: ProjectData | null) =>
+  !!p && (p.tracks.some((t) => t.clips.length > 0) || (!!p.brand && Object.keys(p.brand).length > 0));
 let pendingAldsLink: string | null = null;
 
 const loadInitial = (): { project: ProjectData; past: ProjectData[]; imported: boolean } => {
@@ -44,7 +46,7 @@ const loadInitial = (): { project: ProjectData; past: ProjectData[]; imported: b
   const alds = ALDS_COMMERCIALS.find((c) => c.id === params.get("alds"));
   // R2: a demo link opens directly only when there is no saved work; otherwise the saved project
   // loads and App asks once (resolveAldsLink). Nothing is saved before that answer.
-  if (alds && !hasClips(saved)) {
+  if (alds && !hasWork(saved)) {
     window.history.replaceState(null, "", window.location.pathname);
     return { project: alds.build() as ProjectData, past: saved ? [saved] : [], imported: true };
   }
@@ -362,13 +364,13 @@ export const useStore = create<WorkbenchState>((set, get) => ({
     })),
 }));
 
-/** ALDS: open a demo commercial. With clips in the current project it asks first (recommending
+/** ALDS: open a demo commercial. With clips or brand settings in the current project it asks first (recommending
  *  Export JSON); the previous project stays one Undo away. Shared by the ALDS panel and `?alds=`. */
 export const openAldsCommercial = (id: string, ask: (message: string) => boolean = (m) => window.confirm(m)): boolean => {
   const c = ALDS_COMMERCIALS.find((x) => x.id === id);
   if (!c) return false;
   const { project, setProject } = useStore.getState();
-  if (hasClips(project) && !ask(t("alds.commercials.confirm", { name: c.name }))) return false;
+  if (hasWork(project) && !ask(t("alds.commercials.confirm", { name: c.name }))) return false;
   setProject(c.build() as ProjectData);
   return true;
 };
