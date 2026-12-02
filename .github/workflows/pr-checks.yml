@@ -15,6 +15,7 @@ on:
       - 'assets/scripts/**'
       - 'template/src/**'
       - 'workbench/**'
+      - 'alds/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/pr-checks.yml'
@@ -171,6 +172,8 @@ jobs:
         run: npm --prefix workbench run test:platform
       - name: Retired demos remain compatible with saved projects
         run: npm --prefix workbench run test:legacy
+      - name: ALDS presets, brand validation, demo projects and render guards
+        run: npm --prefix workbench run test:alds
 
   demo-smoke:
     runs-on: ubuntu-latest
