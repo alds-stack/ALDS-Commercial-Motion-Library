@@ -14,7 +14,12 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "resolveJsonModule": true,
+    // ALDS: alds-lib -> ../alds is type-checked through the symlink so bare imports
+    // (react / remotion) resolve to this workspace's node_modules.
+    "preserveSymlinks": true,
+    "paths": { "@alds/*": ["./alds-lib/*"] }
   },
-  "include": ["src"]
+  "include": ["src", "alds-lib/src"]
 }

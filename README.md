@@ -27,6 +27,14 @@
 
 </div>
 
+> [!NOTE]
+> ### ALDS Commercial Motion Library
+> This fork adds an **ALDS commercial workspace** to the Motion Workbench: 11 brand-aware, editable 9:16 presets
+> (kinetic type incl. behind-subject, product reveals, leader-line callouts, offer/CTA, premium end card,
+> transitions), client brand profiles, three demo commercials, on-canvas editing and MP4 / PNG / alpha exports.
+> Start here: **[alds/README.md](alds/README.md)**. Everything below describes the upstream video-shotcraft skill,
+> which is unchanged.
+
 ## What it does
 
 Tell Claude Code or Codex "make a promo for my product". The agent captures your real pages, picks shots
@@ -208,14 +216,15 @@ Remotion downloads its own headless Chrome on first render. Tested on macOS; Lin
 
 Rendering on a headless Linux box (tested: 2 cores, Node 22) hits three walls:
 
-1. **Concurrency cap.** `remotion still/render` fails with "Maximum for --concurrency is 2" on low-core
-   machines. Pass `--concurrency=1`.
+1. **Concurrency cap.** Remotion rejects a concurrency above the available CPUs ("Maximum for --concurrency
+   is 2"). The template and Workbench configs therefore use one render process per available CPU, up to 4
+   (`template/render-concurrency.ts`). To force a value, set `REMOTION_CONCURRENCY=<n>` or pass `--concurrency=<n>`.
 2. **Old headless removal.** Recent Chrome/Chromium dropped the old headless mode, so pointing Remotion at
    system Chromium fails to launch. Use a chrome-headless-shell binary instead of full Chrome.
 3. **Blocked CDN.** If remotion.media is unreachable (common in mainland China), the automatic headless-shell
    download fails. Pass `--browser-executable=<path-to-local chrome-headless-shell>`.
 
-With these three flags, frame renders from the bundled template work.
+With these settings, frame renders from the bundled template work.
 
 </details>
 

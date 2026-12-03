@@ -1,0 +1,18 @@
+{
+  "$comment": "Curated upstream video-shotcraft demos shown in the ALDS catalog. They run live in the Workbench viewer (status: preview) and each has a recipe card (status: recipe), but they are 1920x1080 and constant-driven: no content fields, and in a 9:16 project they are letterboxed (clip Fit = contain/cover). Inventory notes: alds/docs/UPSTREAM_INVENTORY.md.",
+  "items": [
+    { "cardId": "demo:MarkerUnderlineTitle", "category": "typography", "recipe": "typography/marker-underline-title", "note": "Hand-drawn marker underline sweeps under a title." },
+    { "cardId": "demo:GradientWordSweep", "category": "typography", "recipe": "typography/gradient-word-sweep", "note": "A gradient sweeps word by word through a line." },
+    { "cardId": "demo:TextAsMask", "category": "typography", "recipe": "opening/text-as-mask", "note": "Product footage shows through giant letters, then floods the frame. Source of the behind-subject idea." },
+    { "cardId": "demo:SpotlightHeroCard", "category": "reveal", "recipe": "opening/spotlight-hero-card", "note": "The original theatre-spotlight hero shot the ALDS Spotlight Reveal ports." },
+    { "cardId": "demo:CraneRiseReveal", "category": "reveal", "recipe": "opening/crane-rise-reveal", "note": "Detail-to-whole crane pull the ALDS Crane Reveal ports." },
+    { "cardId": "demo:ProductCardProgressiveAssemble", "category": "reveal", "recipe": "ui-entrance/product-card-progressive-assemble", "note": "A product card assembles piece by piece." },
+    { "cardId": "demo:ScanlineAnnotateFocus", "category": "callout", "recipe": "effects/scanline-annotate-focus", "note": "Scan line fires bracket framing and typed labels; basis of ALDS Leader-Line Callouts." },
+    { "cardId": "demo:ScanBracketSweep", "category": "callout", "recipe": "effects/scan-bracket-sweep", "note": "Bracket sweep that frames regions one after another." },
+    { "cardId": "demo:LogoShrinkWordmarkLockup", "category": "endcard", "recipe": "outro/logo-shrink-wordmark-lockup", "note": "Ring collapse to logo + wordmark lockup; basis of the ALDS Premium End Card." },
+    { "cardId": "demo:BrandFrameSnap", "category": "endcard", "recipe": "effects/brand-frame-snap", "note": "Brand frame snaps around the closing shot." },
+    { "cardId": "demo:BlindsSlice", "category": "transition", "recipe": "transition/wipe-transitions", "note": "Venetian-blind slice wipe." },
+    { "cardId": "demo:CircleMatchIris", "category": "transition", "recipe": "transition/circle-match-iris", "note": "Circle match-cut iris." },
+    { "cardId": "demo:WhiteFlashLogoSimplifyCut", "category": "transition", "recipe": "transition/white-flash-logo-simplify-cut", "note": "White flash that cuts to a simplified logo." }
+  ]
+}

@@ -201,13 +201,14 @@ Remotion 首次渲染时会自动下载自己的无头 Chrome。已在 macOS 上
 
 在无显示器的 Linux 服务器上渲染（实测环境：2 核、Node 22）会遇到三个坑，各加一个参数就能解决：
 
-1. **并发上限**：低核机器上 `remotion still/render` 会报 "Maximum for --concurrency is 2"。加 `--concurrency=1`。
+1. **并发上限**：并发超过可用 CPU 数时 Remotion 会报 "Maximum for --concurrency is 2"。模板与工作台的配置因此按可用
+   CPU 数取并发、上限 4（`template/render-concurrency.ts`）；要指定数值用 `REMOTION_CONCURRENCY=<n>` 或 `--concurrency=<n>`。
 2. **旧版 headless 被移除**：新版 Chrome/Chromium 删了旧 headless 模式，让 Remotion 指向系统 chromium 会启动失败。
    改用 chrome-headless-shell 二进制，不要用完整版 Chrome。
 3. **CDN 访问不了**：remotion.media 访问不了时（国内常见），headless-shell 自动下载会失败。
    用 `--browser-executable=<本地 chrome-headless-shell 路径>` 指定本地二进制。
 
-加上这三个参数后，内置模板即可正常渲染。
+处理好这三点后，内置模板即可正常渲染。
 
 </details>
 

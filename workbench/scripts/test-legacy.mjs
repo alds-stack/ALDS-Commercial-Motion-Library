@@ -38,6 +38,7 @@ const load = filename => {
   const resolve = spec => {
     if (spec.startsWith("@demos/")) return path.join(wb, "demosrc", spec.slice(7));
     if (spec.startsWith("@proj/")) return path.join(wb, "proj-stub", spec.slice(6));
+    if (spec.startsWith("@alds/")) return path.join(wb, "alds-lib", spec.slice(6));
     if (spec.startsWith(".")) return path.resolve(path.dirname(filename), spec);
     return null;
   };

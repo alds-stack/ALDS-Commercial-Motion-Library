@@ -1,0 +1,302 @@
+{
+  "$comment": "Written by alds/scripts/verify-presets.mjs. render-verified = rendered without error at default settings, 1080x1920 H.264, sampled frames not blank (codec/size/fps probed). It does not check layout, other aspect ratios or other machines. `environment` is the machine of that run. Do not edit by hand.",
+  "presets": {
+    "alds-bg-stage": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 300,
+      "durationSec": 10.05,
+      "codec": "h264",
+      "sampledFrames": [
+        90,
+        195,
+        291
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-callout-leaders": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 165,
+      "durationSec": 5.55,
+      "codec": "h264",
+      "sampledFrames": [
+        50,
+        107,
+        160
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-callout-loupe": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 135,
+      "durationSec": 4.54,
+      "codec": "h264",
+      "sampledFrames": [
+        41,
+        88,
+        131
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-cta-offer": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 150,
+      "durationSec": 5.06,
+      "codec": "h264",
+      "sampledFrames": [
+        45,
+        98,
+        146
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-end-lockup": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 150,
+      "durationSec": 5.06,
+      "codec": "h264",
+      "sampledFrames": [
+        45,
+        98,
+        146
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-reveal-crane": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 150,
+      "durationSec": 5.06,
+      "codec": "h264",
+      "sampledFrames": [
+        45,
+        98,
+        146
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-reveal-spotlight": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 165,
+      "durationSec": 5.55,
+      "codec": "h264",
+      "sampledFrames": [
+        50,
+        107,
+        160
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-tr-band-wipe": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 24,
+      "durationSec": 0.85,
+      "codec": "h264",
+      "sampledFrames": [
+        4,
+        15,
+        19
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-tr-iris": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 21,
+      "durationSec": 0.75,
+      "codec": "h264",
+      "sampledFrames": [
+        3,
+        13,
+        17
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-type-behind-subject": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 120,
+      "durationSec": 4.05,
+      "codec": "h264",
+      "sampledFrames": [
+        36,
+        78,
+        116
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    },
+    "alds-type-headline": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-02T22:43:21.736Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 105,
+      "durationSec": 3.56,
+      "codec": "h264",
+      "sampledFrames": [
+        32,
+        68,
+        102
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v1098 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.36"
+        }
+      }
+    }
+  }
+}

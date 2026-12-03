@@ -136,6 +136,9 @@ test('live palette updates preserve selection and use the gesture checkpoint for
   './cards/registry':{CARDS:{}}, './demoProject':{demoProject:()=>project},
   './cards/projectCards':{MANIFEST:null}, './cards/manifest':{manifestKey:()=>''},
   './projectImport':{buildProjectFromManifest:()=>project},
+  // store.ts reads ALDS_COMMERCIALS only for the `?alds=<id>` deep link; this test's URL has none.
+  // Stubbed like the other app modules above (Node cannot resolve the bundler-only @alds alias).
+  '@alds/src/index':{ALDS_COMMERCIALS:[]},
  };
  const code=ts.transpileModule(fs.readFileSync(new URL('../src/store.ts',import.meta.url),'utf8'),{
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020},

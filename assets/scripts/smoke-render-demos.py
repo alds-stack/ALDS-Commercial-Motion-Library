@@ -7,7 +7,7 @@
 渲染不崩。
 
 用法（从仓库根）：
-    python3 assets/scripts/smoke-render-demos.py [--subset a,b,c] [--list]
+    python3 assets/scripts/smoke-render-demos.py [--subset a,b,c] [--list] [--verbose]
 
 前置条件：
     - template/ 已 `npm install`（remotion 4.0.484）
@@ -95,18 +95,38 @@ def ensure_textures():
     return copied
 
 
-def render_one(stem, out_dir):
-    """渲染单个 demo 首帧, 返回 (ok, 输出路径或错误信息)。"""
+ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
+ERROR_LINE = re.compile(r'(Error|ERR_|Cannot |not found|failed|Failed|Timeout|timed out)')
+
+
+def failure_summary(output, limit=40):
+    """失败日志的有效部分：从第一条报错行起取 limit 行（去 ANSI），而不是堆栈尾巴。
+    Remotion 先打印错误信息、后打印很长的堆栈；只截尾部会只剩 still.js / index.js 帧。"""
+    lines = [ANSI.sub('', l).rstrip() for l in output.splitlines()]
+    lines = [l for l in lines if l.strip()]
+    if not lines:
+        return 'no output'
+    start = next((i for i, l in enumerate(lines) if ERROR_LINE.search(l)), max(0, len(lines) - limit))
+    return '\n'.join(lines[start:start + limit])
+
+
+def render_one(stem, out_dir, verbose=False):
+    """渲染单个 demo 首帧, 返回 (ok, 错误摘要 或 None)。"""
     out = out_dir / f'{stem}.png'
+    # --concurrency=1: a still is one frame, so pin it rather than depend on the runner's CPU count.
+    # (The template config now picks min(available CPUs, 4) itself — template/render-concurrency.ts;
+    # before that, its fixed setConcurrency(4) aborted every still on 2-core CI runners.)
     r = subprocess.run(
         ['npx', 'remotion', 'still', 'src/smoke-root.tsx', stem,
-         '--frame=0', str(out), '--log=error'],
+         '--frame=0', str(out), '--concurrency=1', f'--log={"verbose" if verbose else "error"}'],
         cwd=TEMPLATE,
         capture_output=True,
         text=True,
     )
     if r.returncode != 0:
-        return False, r.stderr[-400:]
+        # stdout 也要看：Remotion 的打包 / 浏览器错误有时只写到 stdout
+        combined = (r.stdout or '') + '\n' + (r.stderr or '')
+        return False, combined if verbose else failure_summary(combined)
     if not out.exists() or out.stat().st_size == 0:
         return False, 'rendered but empty output'
     return True, None
@@ -116,6 +136,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--subset', help='逗号分隔的组件名, 只渲染这些')
     ap.add_argument('--list', action='store_true', help='只列出可渲染 demo')
+    ap.add_argument('--verbose', action='store_true',
+                    help='失败时打印完整日志（--log=verbose），排查单个 demo 用')
+    ap.add_argument('--max-repeated-failures', type=int, default=3,
+                    help='连续 N 个 demo 首条报错相同即判定为共同根因、停止并失败（0 = 跑完全部）')
     args = ap.parse_args()
 
     demos = find_demos()
@@ -148,19 +172,41 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         out_dir = Path(tmp)
         failed = []
-        for f, durname, stem in run:
-            ok, err = render_one(stem, out_dir)
+        not_run = []
+        seen = {}  # 首条报错行 → 第一个出现它的 demo（同一根因只完整打印一次）
+        streak, last_head = 0, None
+        for i, (f, durname, stem) in enumerate(run):
+            ok, err = render_one(stem, out_dir, verbose=args.verbose)
             if ok:
                 print(f'  ✓ {stem}')
+                streak, last_head = 0, None
+                continue
+            failed.append(stem)
+            head = err.splitlines()[0] if err else ''
+            if head in seen and not args.verbose:
+                print(f'  ✗ {stem}: same error as {seen[head]}: {head}')
             else:
-                print(f'  ✗ {stem}: {err}')
-                failed.append(stem)
+                seen.setdefault(head, stem)
+                print(f'  ✗ {stem}:')
+                print('\n'.join(f'      {l}' for l in err.splitlines()))
+            sys.stdout.flush()
+            streak = streak + 1 if head == last_head else 1
+            last_head = head
+            if args.max_repeated_failures and streak >= args.max_repeated_failures:
+                not_run = [s for _, _, s in run[i + 1:]]
+                print(f'\n连续 {streak} 个 demo 首条报错相同，判定为共同根因，停止（未运行 {len(not_run)} 个）。'
+                      f'修复后重跑；--max-repeated-failures 0 可强制跑完全部。')
+                break
 
     # 清理生成的 smoke-root
     (TEMPLATE_SRC / 'smoke-root.tsx').unlink(missing_ok=True)
 
     if failed:
         print(f'\n失败 {len(failed)} 个: {failed}')
+        if not_run:
+            print(f'未运行 {len(not_run)} 个（共同根因已确认）')
+        if len(seen) < len(failed):
+            print(f'不同的首条报错 {len(seen)} 种（见上方完整输出）')
         return 1
     print(f'\n全部 {len(run)} 个 demo 首帧渲染通过 ✓')
     return 0

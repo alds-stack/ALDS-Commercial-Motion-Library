@@ -3,9 +3,11 @@ import { LibraryPanel } from "./panels/LibraryPanel";
 import { Inspector } from "./panels/Inspector";
 import { PreviewPanel } from "./preview/PreviewPanel";
 import { Timeline } from "./timeline/Timeline";
-import { resetProject, useStore } from "./store";
+import { resetProject, resolveAldsLink, useStore } from "./store";
+import { aldsExportError } from "./alds/bridge";
 import { seekTo, togglePlay } from "./playerRef";
 import type { ProjectData } from "./types";
+import { projectEndFrame } from "./types";
 import { applyLocaleToDocument, LOCALES, useLocale, useT, type Locale } from "./i18n";
 
 const isEditable = (el: EventTarget | null) =>
@@ -41,13 +43,23 @@ const startSplit = (
 };
 
 /** 导出成片：提交当前工程给 dev server 的 Remotion 渲染任务，轮询进度 */
+// ALDS: export formats. MP4 is the original path; the alpha formats render with no stage colour
+// (hide background tracks first) and the server reports an ffmpeg inspection of the alpha channel.
+const EXPORT_FORMATS = ["mp4", "still", "png-seq", "prores"] as const;
+type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
 const ExportButton: React.FC = () => {
   const t = useT();
+  const [format, setFormat] = useState<ExportFormat>("mp4");
+  const [draft, setDraft] = useState(false);
   const [job, setJob] = useState<{
     id: string;
     status: "running" | "done" | "error";
     progress: number;
     lastLine?: string;
+    output?: string;
+    alpha?: string;
+    format?: string;
   } | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
@@ -62,8 +74,9 @@ const ExportButton: React.FC = () => {
   };
 
   const start = async () => {
-    const project = useStore.getState().project;
-    const r = await fetch("/api/export", { method: "POST", body: JSON.stringify({ project }) });
+    const { project, playhead } = useStore.getState();
+    const frame = Math.max(0, Math.min(playhead, projectEndFrame(project) - 1));
+    const r = await fetch("/api/export", { method: "POST", body: JSON.stringify({ project, format, frame, scale: draft ? 0.5 : 1 }) });
     const j = await r.json();
     if (!r.ok) {
       window.alert(j.error ?? t("export.startFailed"));
@@ -75,15 +88,40 @@ const ExportButton: React.FC = () => {
 
   useEffect(() => () => window.clearInterval(timer.current), []);
 
+  const options = (
+    <>
+      <select className="btn" value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)} title={t("alds.export.formatTitle")} aria-label={t("alds.export.formatTitle")} disabled={job?.status === "running"}>
+        {EXPORT_FORMATS.map((f) => (
+          <option key={f} value={f}>{t(`alds.export.${f}` as "alds.export.mp4")}</option>
+        ))}
+      </select>
+      <label className="loop-toggle" title={t("alds.export.draftTitle")}>
+        <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} disabled={job?.status === "running"} />
+        {t("alds.export.draft")}
+      </label>
+    </>
+  );
   if (job?.status === "running")
     return (
-      <button className="btn primary" disabled>
-        {t("export.running", { pct: Math.round(job.progress * 100) })}
-      </button>
+      <>
+        {options}
+        <button className="btn primary" disabled>
+          {t("export.running", { pct: Math.round(job.progress * 100) })}
+        </button>
+      </>
     );
   if (job?.status === "done")
     return (
       <>
+        {options}
+        {job.format === "png-seq" ? (
+          <span className="alds-export-note" title={job.output}>{t("alds.export.folder", { path: `workbench/${job.output}` })}</span>
+        ) : (
+          <a className="btn" href={`/api/export/${job.id}/file`} title={`workbench/${job.output}`}>
+            {t("alds.export.download")}
+          </a>
+        )}
+        {job.alpha && <span className="alds-export-note" title={job.alpha}>{job.alpha}</span>}
         <button
           className="btn"
           title={t("export.revealTitle")}
@@ -96,20 +134,65 @@ const ExportButton: React.FC = () => {
         </button>
       </>
     );
-  if (job?.status === "error")
+  if (job?.status === "error") {
+    // ALDS: a missing image or mask stops the export; say which field instead of only in the tooltip
+    const aldsError = aldsExportError(job.lastLine);
     return (
-      <button className="btn danger" title={job.lastLine} onClick={start}>
-        {t("export.failedRetry")}
-      </button>
+      <>
+        {options}
+        <button className="btn danger" title={job.lastLine} onClick={start}>
+          {t("export.failedRetry")}
+        </button>
+        {aldsError && <div className="alds-export-error" role="alert">{aldsError}</div>}
+      </>
     );
+  }
   return (
-    <button
-      className="btn primary"
-      title={t("export.title")}
-      onClick={start}
+    <>
+      {options}
+      <button
+        className="btn primary"
+        title={t("export.title")}
+        onClick={start}
+      >
+        {t("export.film")}
+      </button>
+    </>
+  );
+};
+
+// ALDS: frame presets. 1080×1920 is the commercial default; ALDS presets re-lay themselves out,
+// fixed-size cards (the 1920×1080 shot library) get a Fit option in the inspector.
+const FORMATS = [
+  { id: "9:16", w: 1080, h: 1920 },
+  { id: "16:9", w: 1920, h: 1080 },
+  { id: "1:1", w: 1080, h: 1080 },
+  { id: "4:5", w: 1080, h: 1350 },
+];
+const FormatSelect: React.FC = () => {
+  const t = useT();
+  const width = useStore((s) => s.project.width);
+  const height = useStore((s) => s.project.height);
+  const setFormat = useStore((s) => s.setFormat);
+  const current = FORMATS.find((f) => f.w === width && f.h === height)?.id ?? "custom";
+  return (
+    <select
+      className="btn"
+      value={current}
+      title={t("alds.format.title")}
+      aria-label={t("alds.format.title")}
+      onChange={(e) => {
+        const f = FORMATS.find((x) => x.id === e.target.value);
+        if (f) setFormat(f.w, f.h);
+      }}
     >
-      {t("export.film")}
-    </button>
+      {current === "custom" && <option value="custom">{width}×{height}</option>}
+      {FORMATS.map((f) => (
+        <option key={f.id} value={f.id}>
+          {f.id} · {f.w}×{f.h}
+        </option>
+      ))}
+    </select>
   );
 };
 
@@ -118,6 +201,11 @@ export const App: React.FC = () => {
   const locale = useLocale((s) => s.locale);
   const setLocale = useLocale((s) => s.setLocale);
   useEffect(() => applyLocaleToDocument(locale), [locale]);
+  // ALDS R2: a `?alds=<id>` link over saved work asks once, after the saved project is on screen
+  useEffect(() => {
+    const h = window.setTimeout(resolveAldsLink, 0);
+    return () => window.clearTimeout(h);
+  }, []);
   const project = useStore((s) => s.project);
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
@@ -126,7 +214,8 @@ export const App: React.FC = () => {
   const updateName = (name: string) =>
     useStore.setState((s) => ({ project: { ...s.project, name } }));
   const fileRef = useRef<HTMLInputElement>(null);
-  const [libW, setLibW] = usePanelSize("wb-lib-w", 224);
+  // ALDS: wider default so the five library tabs and the preset grid fit
+  const [libW, setLibW] = usePanelSize("wb-lib-w", 292);
   const [inspW, setInspW] = usePanelSize("wb-insp-w", 300);
   const [tlH, setTlH] = usePanelSize("wb-tl-h", 264);
 
@@ -185,6 +274,7 @@ export const App: React.FC = () => {
     <div className="app">
       <header className="topbar">
         <span className="logo">ShotCraft <b>Workbench</b></span>
+        <span className="alds-tag" title={t("alds.tag.title")}>ALDS Commercial</span>
         <input
           className="project-name"
           value={project.name}
@@ -199,6 +289,7 @@ export const App: React.FC = () => {
           {t("redo")}
         </button>
         <span className="tl-sep" />
+        <FormatSelect />
         <ExportButton />
         <button className="btn" onClick={exportJson}>{t("exportJson")}</button>
         <button className="btn" onClick={() => fileRef.current?.click()}>{t("import")}</button>

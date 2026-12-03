@@ -34,3 +34,6 @@ PRODUCT.md
 /shot-polish/after-v1/
 /shot-polish/final/
 /shot-polish/_work/
+
+# ALDS: local renders / verification output (contact sheets worth keeping live in alds/docs/evidence/)
+/alds/out/

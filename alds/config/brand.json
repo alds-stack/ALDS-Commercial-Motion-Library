@@ -1,0 +1,20 @@
+{
+  "$comment": "ALDS default brand profile. The Workbench starts every ALDS project from these values; client profiles store only the fields they override. Asset paths are relative to the Workbench public/ folder (alds/... = alds/public/...).",
+  "name": "ALDS Studio",
+  "tagline": "Motion that sells the product.",
+  "cta": "Book a call",
+  "url": "alds.studio",
+  "handle": "@alds.studio",
+  "logo": "alds/brand/alds-mark.svg",
+  "background": "#0B0B0C",
+  "surface": "#17181A",
+  "text": "#FFFFFF",
+  "muted": "#A1A3A8",
+  "accent": "#2BAEB0",
+  "accentText": "#041416",
+  "displayFont": "Space Grotesk",
+  "bodyFont": "Inter",
+  "monoFont": "JetBrains Mono",
+  "radius": 28,
+  "grain": 0.07
+}

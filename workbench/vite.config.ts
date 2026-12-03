@@ -1,9 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, cpSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, createReadStream, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+// ALDS: each export renders from its own copy of public/ (shared with alds/scripts render tools)
+import { prepareRenderPublic } from "./scripts/render-public.mjs";
 
 // @proj = 外部成片工程源码（本机经 workbench/proj 符号链接接入，不进库；scripts/open.mjs 负责链接）。
 // 未链接时自动落到 proj-stub 降级实现：工程可构建可运行，素材 tab 显示接入提示。
@@ -22,6 +25,53 @@ type ExportJob = {
   output: string; // 相对 workbench 的输出路径
   lastLine: string;
   logTail: string[];
+  /** ALDS: export format and, for alpha formats, the post-render alpha inspection result */
+  format?: string;
+  alpha?: string;
+};
+
+/** ALDS: export formats. A request without `format` keeps the original behaviour (H.264 MP4). */
+const exportPlan = (format: unknown, base: string, opts: { frame?: unknown; scale?: unknown }) => {
+  const scale = Number(opts.scale);
+  const scaleArg = Number.isFinite(scale) && scale > 0 && scale < 1 ? [`--scale=${scale}`] : [];
+  switch (format) {
+    case "still":
+      return { cmd: "still", output: `${base}.png`, args: [`--frame=${Math.max(0, Math.round(Number(opts.frame) || 0))}`, "--image-format=png", ...scaleArg], transparent: false };
+    case "png-seq":
+      return { cmd: "render", output: `${base}-alpha-png`, args: ["--sequence", "--image-format=png", ...scaleArg], transparent: true };
+    case "prores":
+      return { cmd: "render", output: `${base}-alpha.mov`, args: ["--codec=prores", "--prores-profile=4444", "--pixel-format=yuva444p10le", "--image-format=png", ...scaleArg], transparent: true };
+    default:
+      return { cmd: "render", output: `${base}.mp4`, args: ["--codec=h264", ...scaleArg], transparent: false };
+  }
+};
+
+/** ALDS: inspect the alpha channel of a finished transparent export with ffmpeg (if installed). */
+const inspectAlpha = (abs: string, isDir: boolean): string => {
+  try {
+    let target = abs;
+    if (isDir) {
+      const pngs = readdirSync(abs).filter((f) => f.endsWith(".png")).sort();
+      if (!pngs.length) return "no PNG frames found";
+      target = path.join(abs, pngs[Math.floor(pngs.length / 2)]);
+    }
+    // R6: both probes have timeouts, so a large or damaged file cannot freeze the dev server
+    const probe = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt:format=duration", "-of", "default=nw=1", target], { encoding: "utf8", timeout: 30_000 });
+    if (probe.status !== 0) return probe.error ? `ffprobe not available: alpha not inspected` : "ffprobe failed: alpha not inspected";
+    const pix = /pix_fmt=(\S+)/.exec(probe.stdout)?.[1] ?? "?";
+    // sample the middle of a video file (PNG: the middle frame chosen above); convert to RGBA first so
+    // alphaextract sees 8-bit alpha whatever the source depth (ProRes 4444 decodes as 12-bit)
+    const mid = isDir ? 0 : Number(/duration=([\d.]+)/.exec(probe.stdout)?.[1] ?? 0) / 2;
+    const stats = spawnSync("ffmpeg", ["-v", "error", ...(mid > 0 ? ["-ss", mid.toFixed(2)] : []), "-i", target, "-frames:v", "1", "-vf", "format=rgba,alphaextract,signalstats,metadata=print:file=-", "-f", "null", "-"], { encoding: "utf8", timeout: 60_000 });
+    // R6: a failed, missing or timed-out ffmpeg says nothing about the file's alpha channel
+    if (stats.status !== 0) return `${pix}: alpha not inspected (ffmpeg ${stats.error ? "could not run" : "failed"})`;
+    const min = /YMIN=(\d+)/.exec(stats.stdout)?.[1];
+    const max = /YMAX=(\d+)/.exec(stats.stdout)?.[1];
+    if (min === undefined) return `${pix}: no alpha channel`;
+    return Number(min) < Number(max) ? `${pix}: alpha ${min}–${max} (transparent pixels present)` : `${pix}: alpha constant ${min} (no transparency in sampled frame)`;
+  } catch (e) {
+    return `alpha not inspected: ${e instanceof Error ? e.message : String(e)}`;
+  }
 };
 
 const renderExportPlugin = (): Plugin => {
@@ -56,8 +106,10 @@ const renderExportPlugin = (): Plugin => {
           req.on("data", (c) => (raw += c));
           req.on("end", () => {
             let project: { name?: string };
+            let body: { format?: unknown; frame?: unknown; scale?: unknown } = {};
             try {
-              project = JSON.parse(raw).project;
+              body = JSON.parse(raw);
+              project = (body as { project?: { name?: string } }).project!;
               if (!project) throw new Error("no project");
             } catch {
               send(400, { error: "缺少工程 JSON" });
@@ -69,15 +121,17 @@ const renderExportPlugin = (): Plugin => {
             const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
             const safeName =
               (project.name ?? "工程").replace(/[^\w一-龥·-]+/g, "_").slice(0, 40) || "工程";
-            const output = `exports/${safeName}-${stamp}.mp4`;
+            const plan = exportPlan(body.format, `exports/${safeName}-${stamp}`, body);
+            const output = plan.output;
             const propsFile = path.join(outDir, `.props-${id}.json`);
-            writeFileSync(propsFile, JSON.stringify({ project, renderExact: true }));
+            writeFileSync(propsFile, JSON.stringify({ project, renderExact: true, transparent: plan.transparent }));
             const dropProps = () => rmSync(propsFile, { force: true });
 
             const job: ExportJob = {
               status: "running",
               progress: 0,
               output,
+              format: typeof body.format === "string" ? body.format : "mp4",
               lastLine: "同步素材…",
               logTail: [],
             };
@@ -97,17 +151,22 @@ const renderExportPlugin = (): Plugin => {
             // Remotion 静态服务器默认拒绝服务符号链接（lstat 到 symlink 一律 404），
             // 而 public/ 下全是指向成片工程 / 仓库素材库的符号链接——渲染前先解引用同步成
             // 真实文件目录，再用 --public-dir 指过去。cardpreviews 仅 UI 用，排除。
-            const renderPublic = path.join(root, ".render-public");
+            // ALDS: the copy is private to this export (workbench/.render-tmp/export-*), so a render
+            // started from a terminal cannot delete it mid-export; it is removed when the job ends.
             // Windows 无 rsync：改用 fs.cpSync 做同等的「解引用同步」（dereference 展开符号链接）
+            let renderPublic = "";
+            let dropRenderPublic = () => {};
             const syncErr = (() => {
               try {
-                rmSync(renderPublic, { recursive: true, force: true });
-                mkdirSync(renderPublic, { recursive: true });
-                cpSync(path.join(root, "public"), renderPublic, {
-                  recursive: true,
-                  dereference: true,
-                  filter: (src: string) => path.basename(src) !== "cardpreviews",
-                });
+                const prepared = prepareRenderPublic(root, "export");
+                renderPublic = prepared.dir;
+                dropRenderPublic = () => {
+                  try {
+                    prepared.cleanup();
+                  } catch {
+                    // a locked file on Windows: the next start's 24 h sweep removes it
+                  }
+                };
                 return null;
               } catch (e) {
                 return e instanceof Error ? e.message : String(e);
@@ -128,17 +187,19 @@ const renderExportPlugin = (): Plugin => {
                 process.execPath,
                 [
                   cliEntry,
-                  "render",
+                  plan.cmd,
                   "src/remotion/index.ts",
                   "Main",
                   output,
                   `--props=${propsFile}`,
                   `--public-dir=${renderPublic}`,
+                  ...plan.args,
                 ],
                 { cwd: root },
               );
               child.on("error", (e: Error) => {
                 dropProps();
+                dropRenderPublic();
                 job.status = "error";
                 job.lastLine = `渲染进程启动失败：${e.message}`;
               });
@@ -146,11 +207,17 @@ const renderExportPlugin = (): Plugin => {
               child.stderr.on("data", onChunk);
               child.on("close", (code) => {
                 dropProps(); // Remotion CLI 启动时已读完 props，成功失败都不再需要
+                dropRenderPublic();
                 job.status = code === 0 ? "done" : "error";
                 if (code === 0) job.progress = 1;
-                else {
+                // R6: inspect alpha only after a successful transparent export, and promote an error line
+                // only on failure (a successful export used to be reported with any log line containing "Error")
+                if (code === 0) {
+                  if (plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");
+                } else {
                   // 把最有信息量的错误行顶到 UI（否则 lastLine 常是堆栈尾行）
-                  const err = job.logTail.find((l) => l.includes("Error"));
+                  // ALDS: skip Remotion's code-frame lines ("103 │ … new Error(…)"), which precede the message
+                  const err = job.logTail.find((l) => l.includes("Error") && !/^>?\s*\d+\s*[│|]/.test(l));
                   if (err) job.lastLine = err;
                 }
               });
@@ -161,14 +228,35 @@ const renderExportPlugin = (): Plugin => {
         }
 
         // GET /api/export/:id —— 查进度
-        const m = sub.match(/^\/([a-z0-9]+)(\/reveal)?$/);
+        const m = sub.match(/^\/([a-z0-9]+)(\/reveal|\/file)?$/);
         const job = m ? jobs.get(m[1]) : undefined;
         if (!job) {
           send(404, { error: "任务不存在" });
           return;
         }
+        // ALDS: GET /api/export/:id/file —— download a finished single-file export (any OS / remote browser)
+        if (req.method === "GET" && m![2] === "/file") {
+          const abs = path.join(root, job.output);
+          if (job.status !== "done" || !existsSync(abs) || !statSync(abs).isFile()) {
+            send(404, { error: "file not available" });
+            return;
+          }
+          res.statusCode = 200;
+          res.setHeader("Content-Type", job.output.endsWith(".png") ? "image/png" : job.output.endsWith(".mov") ? "video/quicktime" : "video/mp4");
+          res.setHeader("Content-Disposition", `attachment; filename="${path.basename(job.output).replace(/[^\w.-]/g, "_")}"`);
+          // R6: a read error must not become an unhandled stream error, which stops the dev server
+          const stream = createReadStream(abs);
+          stream.on("error", (e: Error) => {
+            if (!res.headersSent) {
+              res.removeHeader("Content-Disposition");
+              send(500, { error: `download failed: ${e.message}` });
+            } else res.destroy(e);
+          });
+          stream.pipe(res);
+          return;
+        }
         // POST /api/export/:id/reveal —— Finder 里显示成片
-        if (req.method === "POST" && m![2]) {
+        if (req.method === "POST" && m![2] === "/reveal") {
           if (process.platform === "darwin") spawn("open", ["-R", path.join(root, job.output)]);
           send(200, { ok: true });
           return;
@@ -179,13 +267,66 @@ const renderExportPlugin = (): Plugin => {
   };
 };
 
+/** ALDS: local image uploads for product shots / logos / cutouts. Files are written to
+ *  workbench/public/uploads/ on this machine only (never sent anywhere else) and picked up by
+ *  exports, which copy public/. A custom header blocks cross-site form posts. */
+const aldsLocalAssetsPlugin = (): Plugin => ({
+  name: "alds-local-assets",
+  configureServer(server) {
+    const dir = path.join(root, "public", "uploads");
+    const IMAGE = /\.(png|jpe?g|webp|svg|gif)$/i;
+    const MAX = 25 * 1024 * 1024;
+    const json = (res: import("node:http").ServerResponse, code: number, body: unknown) => {
+      res.statusCode = code;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(body));
+    };
+    server.middlewares.use("/api/alds/uploads", (_req, res) => {
+      const files = existsSync(dir) ? readdirSync(dir).filter((f) => IMAGE.test(f)).sort() : [];
+      json(res, 200, { files: files.map((f) => `uploads/${f}`) });
+    });
+    server.middlewares.use("/api/alds/upload", (req, res) => {
+      if (req.method !== "POST" || req.headers["x-alds-upload"] !== "1") return json(res, 400, { error: "POST with X-ALDS-Upload: 1" });
+      const name = new URL(req.url ?? "/", "http://x").searchParams.get("name") ?? "";
+      const ext = (/\.(png|jpe?g|webp|svg|gif)$/i.exec(name)?.[0] ?? "").toLowerCase();
+      if (!ext) return json(res, 415, { error: "images only: png, jpg, webp, svg, gif" });
+      const chunks: Buffer[] = [];
+      let size = 0;
+      let aborted = false;
+      req.on("data", (c: Buffer) => {
+        size += c.length;
+        if (size > MAX && !aborted) {
+          aborted = true;
+          json(res, 413, { error: "file larger than 25 MB" });
+          req.destroy();
+        } else if (!aborted) chunks.push(c);
+      });
+      req.on("end", () => {
+        if (aborted) return;
+        const data = Buffer.concat(chunks);
+        if (!data.length) return json(res, 400, { error: "empty file" });
+        const stem = name.replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "image";
+        const file = `${stem}-${createHash("sha1").update(data).digest("hex").slice(0, 8)}${ext}`;
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(path.join(dir, file), data);
+        json(res, 200, { path: `uploads/${file}` });
+      });
+    });
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), renderExportPlugin()],
+  plugins: [react(), renderExportPlugin(), aldsLocalAssetsPlugin()],
   // 5198：与 video-talkcraft 的工作台（5199）错开，两边可同时开
   server: { port: 5198, strictPort: true },
   resolve: {
     preserveSymlinks: true,
-    alias: { "@proj": path.join(root, proj), "@demos": path.join(root, "demosrc") },
+    alias: {
+      "@proj": path.join(root, proj),
+      "@demos": path.join(root, "demosrc"),
+      // ALDS: commercial preset library (alds-lib -> ../alds, committed relative symlink like demosrc)
+      "@alds": path.join(root, "alds-lib"),
+    },
   },
   // 外部工程 / demo 源码经符号链接进来，依赖预构建要认得它们的裸导入
   optimizeDeps: { include: ["react", "react-dom", "remotion", "@remotion/motion-blur"] },

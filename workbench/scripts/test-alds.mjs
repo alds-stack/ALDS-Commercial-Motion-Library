@@ -1,0 +1,537 @@
+// ALDS commercial workspace: integrity checks on the real registry, brand resolver and demo
+// commercials (evaluated with the project's TypeScript compiler, same loader as test-legacy).
+// Run: npm --prefix workbench run test:alds
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import ts from "typescript";
+
+const wb = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repo = path.join(wb, "..");
+const stubs = {
+  window: { location: { search: "" }, addEventListener() {}, history: { replaceState() {} } },
+  document: { addEventListener() {} },
+  localStorage: { getItem: () => null, setItem() {} },
+};
+// makeLoader({ mocks }) gives a loader with its own module cache; `mocks` replaces bare imports
+// (e.g. "remotion") for every module it loads. `load` is the plain loader used by most tests.
+// `globals` replaces the window / document / localStorage stubs for that loader's modules.
+const makeLoader = ({ mocks = {}, globals = {} } = {}) => {
+const g = { ...stubs, ...globals };
+const cache = new Map();
+const load = (filename) => {
+  if (cache.has(filename)) return cache.get(filename).exports;
+  const mod = { exports: {} };
+  cache.set(filename, mod);
+  if (filename.endsWith(".json")) return (mod.exports = JSON.parse(fs.readFileSync(filename, "utf8")));
+  const require = createRequire(filename);
+  const resolve = (spec) => {
+    if (spec.startsWith("@demos/")) return path.join(wb, "demosrc", spec.slice(7));
+    if (spec.startsWith("@proj/")) return path.join(wb, "proj-stub", spec.slice(6));
+    if (spec.startsWith("@alds/")) return path.join(wb, "alds-lib", spec.slice(6));
+    if (spec.startsWith(".")) return path.resolve(path.dirname(filename), spec);
+    return null;
+  };
+  const localRequire = (spec) => {
+    if (Object.hasOwn(mocks, spec)) return mocks[spec];
+    const base = resolve(spec);
+    if (!base) return require(spec);
+    const file = [base, base + ".ts", base + ".tsx", base + ".json"].find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+    if (!file) throw new Error(`Cannot resolve ${spec} from ${filename}`);
+    return load(file);
+  };
+  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX, resolveJsonModule: true },
+  }).outputText;
+  new Function("require", "module", "exports", "window", "document", "localStorage", code)(localRequire, mod, mod.exports, g.window, g.document, g.localStorage);
+  return mod.exports;
+};
+return load;
+};
+const load = makeLoader();
+
+const { CARDS } = load(path.join(wb, "src/cards/registry.ts"));
+const alds = load(path.join(wb, "alds-lib/src/index.ts"));
+const aldsCards = Object.values(CARDS).filter((c) => c.alds);
+
+test("curated preset set covers the brief and every preset is schema-editable", () => {
+  assert.ok(aldsCards.length >= 8, `expected ≥ 8 ALDS presets, got ${aldsCards.length}`);
+  const by = (cat) => aldsCards.filter((c) => c.alds.category === cat).map((c) => c.id);
+  assert.ok(by("typography").length >= 2, "two typography presets");
+  assert.ok(by("typography").includes("alds-type-behind-subject"), "behind-subject typography");
+  assert.ok(by("reveal").length >= 2, "two product presentations");
+  assert.ok(by("callout").length >= 2, "two feature callouts");
+  assert.ok(by("cta").length >= 1, "one CTA / offer");
+  assert.ok(by("endcard").length >= 1, "one end card");
+  for (const c of aldsCards) {
+    assert.match(c.id, /^alds-[a-z0-9-]+$/);
+    assert.equal(c.width, 1080);
+    assert.equal(c.height, 1920);
+    assert.ok(c.schema.length > 0, `${c.id} has editable fields`);
+    const keys = new Set();
+    for (const f of c.schema) {
+      assert.ok(!keys.has(f.key), `${c.id}: duplicate field ${f.key}`);
+      keys.add(f.key);
+      const want = { text: "string", textarea: "string", image: "string", brandColor: "string", color: "string", select: "string", number: "number", slider: "number", boolean: "boolean" }[f.type];
+      assert.equal(typeof f.default, want, `${c.id}.${f.key} default type`);
+      if (f.type === "select") assert.ok(f.options.some((o) => o.value === f.default), `${c.id}.${f.key} default is an option`);
+      if (f.type === "image" && f.default) assert.ok(fs.existsSync(path.join(repo, "alds/public", f.default.replace(/^alds\//, ""))), `${c.id}.${f.key}: ${f.default} exists`);
+    }
+    if (!c.alds.overlay && c.alds.category !== "background") {
+      assert.ok(keys.has("exit") && keys.has("exitDur"), `${c.id} exposes exit timing`);
+      assert.ok(keys.has("inDur") || keys.has("lockAt"), `${c.id} exposes entrance timing`);
+    }
+  }
+});
+
+test("brand profile: defaults, validation, overrides and colour tokens", () => {
+  const def = JSON.parse(fs.readFileSync(path.join(repo, "alds/config/brand.json"), "utf8"));
+  assert.equal(alds.DEFAULT_BRAND.accent, "#2BAEB0");
+  assert.equal(alds.DEFAULT_BRAND.background, def.background);
+  const b = alds.resolveBrand({ accent: "#123456", text: "red", logo: "https://evil.example/x.png", displayFont: "Comic Sans", grain: 5 });
+  assert.equal(b.accent, "#123456");
+  assert.equal(b.text, def.text, "invalid colour ignored");
+  assert.equal(b.logo, def.logo, "remote logo refused");
+  assert.equal(b.displayFont, def.displayFont, "unknown font refused");
+  assert.equal(b.grain, 0.2, "grain clamped");
+  assert.deepEqual(alds.brandOverrides(b), { accent: "#123456", grain: 0.2 });
+  assert.equal(alds.resolveColor("accent", b), "#123456");
+  assert.equal(alds.resolveColor("#abcdef", b), "#abcdef");
+  assert.equal(alds.isLocalAsset("uploads/a.png"), true);
+  for (const bad of ["http://x/a.png", "//x/a.png", "data:image/png;base64,AA", "../etc/passwd", "a/../../b.png"]) assert.equal(alds.isLocalAsset(bad), false, bad);
+  for (const f of fs.readdirSync(path.join(repo, "alds/config/clients"))) {
+    const client = JSON.parse(fs.readFileSync(path.join(repo, "alds/config/clients", f), "utf8"));
+    const resolved = alds.resolveBrand(client.overrides);
+    for (const [k, v] of Object.entries(client.overrides)) assert.equal(resolved[k], v, `${f}: ${k} survives validation`);
+  }
+});
+
+test("demo commercials are complete 9:16 projects built from existing cards, fields and assets", () => {
+  assert.equal(alds.ALDS_COMMERCIALS.length, 3);
+  for (const c of alds.ALDS_COMMERCIALS) {
+    const p = c.build();
+    assert.equal(p.width, 1080);
+    assert.equal(p.height, 1920);
+    assert.equal(p.fps, 30);
+    const ids = new Set();
+    for (const t of p.tracks)
+      for (const clip of t.clips) {
+        assert.ok(!ids.has(clip.id), `${c.id}: duplicate clip id ${clip.id}`);
+        ids.add(clip.id);
+        const card = CARDS[clip.cardId];
+        assert.ok(card, `${c.id}: unknown card ${clip.cardId}`);
+        assert.ok(clip.start >= 0 && clip.duration > 0);
+        const keys = new Set(card.schema.map((f) => f.key));
+        for (const [k, v] of Object.entries(clip.props)) {
+          assert.ok(keys.has(k), `${c.id}/${clip.id}: ${k} is not a field of ${card.id}`);
+          const f = card.schema.find((x) => x.key === k);
+          if (f.type === "image" && v) assert.ok(fs.existsSync(path.join(repo, "alds/public", String(v).replace(/^alds\//, ""))), `${c.id}: ${v} exists`);
+        }
+      }
+    const shots = p.tracks.find((t) => t.name === "Shots").clips.sort((a, b) => a.start - b.start);
+    for (let i = 1; i < shots.length; i++) assert.equal(shots[i].start, shots[i - 1].start + shots[i - 1].duration, `${c.id}: shots are contiguous`);
+    assert.equal(shots[0].start, 0);
+    assert.equal(shots.at(-1).cardId, "alds-end-lockup", `${c.id} ends on the end card`);
+    const end = alds.commercialEnd(p);
+    for (const tr of p.tracks.find((t) => t.name === "Transitions").clips) assert.ok(tr.start + tr.duration <= end, `${c.id}: transition inside the film`);
+  }
+});
+
+test("catalog files reference real upstream demos and only verified presets", () => {
+  const upstream = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/upstream-curated.json"), "utf8"));
+  for (const u of upstream.items) {
+    assert.ok(CARDS[u.cardId], `upstream demo ${u.cardId} is registered`);
+    assert.ok(fs.existsSync(path.join(repo, "references/shots", `${u.recipe}.md`)), `recipe ${u.recipe} exists`);
+  }
+  const verification = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/verification.json"), "utf8"));
+  for (const [id, v] of Object.entries(verification.presets)) {
+    assert.ok(CARDS[id]?.alds, `verified id ${id} is an ALDS preset`);
+    assert.equal(v.status, "render-verified");
+    assert.equal(v.width, 1080);
+    assert.equal(v.height, 1920);
+    assert.equal(v.codec, "h264");
+  }
+});
+
+// —— R5: one strict local-path check (thumbnails, brand resolver, profile import, render) ——
+test("R5: local image paths accept public/-relative files only, and every accepted path works with staticFile()", () => {
+  const { staticFile } = createRequire(path.join(wb, "package.json"))("remotion");
+  const accept = [
+    "uploads/logo-1a2b3c4d.png",
+    "alds/products/tote.svg",
+    "textures/live/paper.jpg",
+    "uploads/my product shot.png",
+    "uploads/产品图-1a2b3c4d.png",
+    "bgmlib/cover.webp",
+  ];
+  const reject = [
+    "",
+    "/uploads/a.png", // leading slash: the editor thumbnail would request //uploads/a.png
+    "/host.example/a.png", // becomes a protocol-relative request to host.example
+    "\\uploads\\a.png",
+    "uploads\\a.png",
+    "./uploads/a.png",
+    "public/uploads/a.png",
+    "C:/Users/me/a.png",
+    "c:\\Users\\me\\a.png",
+    "D:a.png",
+    "@fs/etc/passwd",
+    "http://x/a.png",
+    "https://x/a.png",
+    "//x/a.png",
+    "data:image/png;base64,AA",
+    "file:///etc/passwd",
+    "javascript:alert(1)",
+    "../etc/passwd",
+    "a/../../b.png",
+    "uploads//a.png",
+    "uploads/a.png/",
+    "uploads/./a.png",
+    "uploads/a\u0000.png",
+    "uploads/a\n.png",
+    "uploads/\u007fa.png",
+  ];
+  for (const p of accept) {
+    assert.equal(alds.isLocalAsset(p), true, `accept ${JSON.stringify(p)}`);
+    assert.doesNotThrow(() => staticFile(p), `staticFile accepts ${JSON.stringify(p)}`);
+  }
+  const wronglyAccepted = reject.filter((p) => alds.isLocalAsset(p));
+  assert.deepEqual(wronglyAccepted, [], "paths that must be rejected");
+  for (const p of [null, undefined, 42, {}]) assert.equal(alds.isLocalAsset(p), false);
+  // the brand resolver and profile import use the same check
+  assert.equal(alds.resolveBrand({ logo: "/host.example/logo.png" }).logo, alds.DEFAULT_BRAND.logo);
+  assert.equal(alds.resolveBrand({ logo: "uploads/logo-1a2b3c4d.png" }).logo, "uploads/logo-1a2b3c4d.png");
+});
+
+// —— R10: editor placeholders never reach an export ——
+// AssetImg rendered with react-dom/server and a stubbed "remotion" module (isRendering switched per case).
+const realRemotion = createRequire(path.join(wb, "package.json"))("remotion");
+const { renderToStaticMarkup } = createRequire(path.join(wb, "package.json"))("react-dom/server");
+const React = createRequire(path.join(wb, "package.json"))("react");
+const remotionStub = (rendering) => {
+  const calls = { cancel: [], delay: [], cont: [] };
+  let next = 1;
+  const stub = {
+    ...realRemotion,
+    getRemotionEnvironment: () => ({ isRendering: rendering, isStudio: false, isPlayer: !rendering, isReadOnlyStudio: false, isClientSideRendering: false }),
+    cancelRender: (err) => {
+      calls.cancel.push(err instanceof Error ? err.message : String(err));
+      throw err instanceof Error ? err : new Error(String(err));
+    },
+    delayRender: (label) => {
+      calls.delay.push(label);
+      return next++;
+    },
+    continueRender: (h) => calls.cont.push(h),
+    Img: (props) => React.createElement("img", { src: props.src, style: props.style, "data-alds-field": props["data-alds-field"] }),
+  };
+  return { stub, calls };
+};
+const renderAsset = (rendering, props) => {
+  const { stub, calls } = remotionStub(rendering);
+  const ui = makeLoader({ mocks: { remotion: stub } })(path.join(wb, "alds-lib/src/ui.tsx"));
+  let html = "";
+  let thrown = null;
+  try {
+    html = renderToStaticMarkup(React.createElement(ui.AssetImg, props));
+  } catch (e) {
+    thrown = e;
+  }
+  return { html, thrown, calls };
+};
+
+test("R10: an empty or non-local image stops a render with a message naming the field", () => {
+  const empty = renderAsset(true, { src: "", fieldKey: "product", emptyLabel: "Add a product image" });
+  assert.equal(empty.calls.cancel.length, 1, "cancelRender is called while rendering");
+  assert.match(empty.calls.cancel[0], /"product"/);
+  assert.match(empty.calls.cancel[0], /empty/i);
+  assert.doesNotMatch(empty.html, /Add a product image|Add image/, "no placeholder text in the frame");
+
+  const remote = renderAsset(true, { src: "https://cdn.example/p.png", fieldKey: "product" });
+  assert.equal(remote.calls.cancel.length, 1);
+  assert.match(remote.calls.cancel[0], /"product"/);
+  assert.match(remote.calls.cancel[0], /not a local image/i);
+  assert.doesNotMatch(remote.html, /Use a local image/);
+
+  const ok = renderAsset(true, { src: "uploads/p-1a2b3c4d.png", fieldKey: "product" });
+  assert.deepEqual(ok.calls.cancel, []);
+  assert.match(ok.html, /src="\/uploads\/p-1a2b3c4d.png"/);
+});
+
+test("R10: the live preview keeps the placeholder as an editing guide", () => {
+  const empty = renderAsset(false, { src: "", fieldKey: "product", emptyLabel: "Add a product image" });
+  assert.deepEqual(empty.calls.cancel, []);
+  assert.equal(empty.thrown, null);
+  assert.match(empty.html, /Add a product image/);
+  const remote = renderAsset(false, { src: "https://cdn.example/p.png", fieldKey: "product" });
+  assert.match(remote.html, /Use a local image/);
+});
+
+// —— R4: Behind-Subject holds the frame until its CSS mask image has loaded ——
+// Remotion waits for its own <Img> and explicit delayRender() calls only; a CSS mask-image is not
+// waited for, so a render could capture a frame before the mask arrived.
+test("R4: a masked image requests a frame hold while it renders", () => {
+  const r = renderAsset(true, { src: "alds/products/tote-plate.svg", maskSrc: "alds/products/tote-cutout.svg", fieldKey: "mask" });
+  assert.equal(r.thrown, null);
+  const holds = r.calls.delay.filter((l) => /mask/i.test(l));
+  assert.equal(holds.length, 1, `one frame hold for the mask (delayRender calls: ${JSON.stringify(r.calls.delay)})`);
+  assert.match(holds[0], /tote-cutout\.svg/);
+  assert.deepEqual(r.calls.cont, [], "the hold is not released before the mask has loaded");
+  const plain = renderAsset(true, { src: "alds/products/tote.svg", fieldKey: "product" });
+  assert.deepEqual(plain.calls.delay.filter((l) => /mask/i.test(l)), [], "no hold without a mask");
+});
+
+test("R4: the mask hold is released only after the image decodes, and a failed mask cancels the render", async () => {
+  const { stub, calls } = remotionStub(true);
+  const ui = makeLoader({ mocks: { remotion: stub } })(path.join(wb, "alds-lib/src/ui.tsx"));
+  assert.equal(typeof ui.waitForMask, "function", "ui.tsx exports waitForMask");
+  let resolveLoad;
+  const pending = ui.waitForMask("alds/products/tote-cutout.svg", 7, () => new Promise((res) => (resolveLoad = res)));
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(calls.cont, [], "still held while the mask is loading");
+  resolveLoad();
+  await pending;
+  assert.deepEqual(calls.cont, [7], "released after decode");
+
+  await assert.rejects(ui.waitForMask("uploads/missing-mask.png", 8, () => Promise.reject(new Error("404"))));
+  assert.equal(calls.cancel.length, 1);
+  assert.match(calls.cancel[0], /missing-mask\.png/);
+  assert.deepEqual(calls.cont, [7], "a failed mask is never released into a frame");
+});
+
+// The server renderer above never runs effects, so this drives AssetImg's own effect: React's
+// useState / useEffect are captured, everything else is the real component and the real waitForMask.
+test("R4: AssetImg's effect releases the mask hold once the mask image decodes", async () => {
+  const { stub, calls } = remotionStub(true);
+  const effects = [];
+  const react = { ...React, default: React, useState: (init) => [typeof init === "function" ? init() : init, () => {}], useEffect: (fn) => effects.push(fn) };
+  const requested = [];
+  let decoded;
+  globalThis.Image = class { set src(url) { requested.push(url); } decode() { return new Promise((res) => (decoded = res)); } };
+  try {
+    const ui = makeLoader({ mocks: { remotion: stub, react } })(path.join(wb, "alds-lib/src/ui.tsx"));
+    ui.AssetImg({ src: "alds/products/tote-plate.svg", maskSrc: "alds/products/tote-cutout.svg", fieldKey: "mask" });
+    const holds = calls.delay.filter((l) => /mask/i.test(l));
+    assert.equal(holds.length, 1, "one hold for the mask");
+    const handle = calls.delay.indexOf(holds[0]) + 1;
+    for (const fn of effects) fn();
+    await new Promise((r) => setImmediate(r));
+    assert.ok(requested.some((u) => /tote-cutout\.svg$/.test(u)), `the effect loads the mask (requested: ${JSON.stringify(requested)})`);
+    assert.deepEqual(calls.cont, [], "held while the mask decodes");
+    assert.equal(typeof decoded, "function", "the mask is being decoded");
+    decoded();
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(calls.cont, [handle], "the effect releases exactly that hold after decode");
+  } finally {
+    delete globalThis.Image;
+  }
+});
+
+// —— R1: upstream cards render as before unless a fit mode is chosen ——
+// Before the PR every card rendered at the project frame size. The PR wrapped every non-ALDS card
+// whose declared size differs (no declared size = 1920×1080) in a "contain" fit box by default.
+test("R1: an upstream card is drawn as before (no fit wrapper) unless a fit mode is picked", () => {
+  const bridge = load(path.join(wb, "src/alds/bridge.ts"));
+  // the Composition's decision; before this fix it was needsFit(card, project) ? fitBox(card, project, clip.fit) : null
+  const box = (card, project, fit) =>
+    typeof bridge.clipFitBox === "function" ? bridge.clipFitBox(card, project, fit) : bridge.needsFit(card, project) ? bridge.fitBox(card, project, fit) : null;
+  const text = CARDS["text-basic"];
+  const bg = CARDS["bg-paper-glow"];
+  assert.ok(text && bg, "upstream cards exist");
+  for (const card of [text, bg]) {
+    for (const [w, h] of [[1080, 1920], [1080, 1350], [1080, 1080]]) {
+      const project = { width: w, height: h };
+      assert.equal(bridge.needsFit(card, project), true, `${card.id} ${w}x${h}: the inspector still offers a fit choice`);
+      assert.equal(box(card, project, undefined), null, `${card.id} ${w}x${h}: no fit set → drawn as before`);
+      assert.equal(box(card, project, "original"), null, `${card.id} ${w}x${h}: "original" → drawn as before`);
+      const contain = box(card, project, "contain");
+      assert.ok(contain, `${card.id} ${w}x${h}: "contain" → wrapped`);
+      assert.equal(contain.cw, 1920);
+      assert.equal(contain.transform, `scale(${w / 1920})`);
+    }
+    assert.equal(box(card, { width: 1920, height: 1080 }, "contain"), null, "same size: never wrapped");
+  }
+  const aldsCard = CARDS["alds-cta-offer"];
+  assert.equal(box(aldsCard, { width: 1080, height: 1350 }, "contain"), null, "ALDS presets lay themselves out");
+});
+
+// —— R2: a demo link (?alds=<id>) never replaces a saved project silently ——
+const STORE_KEY = "shotcraft-workbench-project-v1";
+const savedProject = () => ({
+  name: "My client cut",
+  fps: 30,
+  width: 1080,
+  height: 1920,
+  tracks: [{ id: "t1", name: "Shots", clips: [{ id: "c1", cardId: "alds-cta-offer", start: 0, duration: 90, inOffset: 0, speed: 1, opacity: 1, scale: 1, x: 0, y: 0, props: { headline: "Mine" } }] }],
+});
+const bootStore = ({ saved, search = "?alds=tote", answer = true }) => {
+  const storage = new Map(saved ? [[STORE_KEY, JSON.stringify(saved)]] : []);
+  const log = { writes: [], confirms: [], replaced: [] };
+  const window = {
+    location: { search, pathname: "/" },
+    addEventListener() {},
+    history: { replaceState: (_s, _t, url) => log.replaced.push(url) },
+    confirm: (msg) => {
+      log.confirms.push(msg);
+      return answer;
+    },
+  };
+  const localStorage = {
+    getItem: (k) => storage.get(k) ?? null,
+    setItem: (k, v) => {
+      log.writes.push(k);
+      storage.set(k, v);
+    },
+  };
+  const store = makeLoader({ globals: { window, localStorage } })(path.join(wb, "src/store.ts"));
+  return { store, log, storage };
+};
+
+test("R2: ?alds= with an edited project changes and saves nothing before you answer", () => {
+  const saved = savedProject();
+  const { store, log, storage } = bootStore({ saved });
+  assert.deepEqual(store.useStore.getState().project, saved, "the saved project is what loads");
+  assert.deepEqual(log.writes.filter((k) => k === STORE_KEY), [], "nothing is saved before the question is answered");
+  assert.equal(JSON.parse(storage.get(STORE_KEY)).name, "My client cut");
+});
+
+test("R2: confirming the prompt opens the demo, with the previous project one Undo away", () => {
+  const saved = savedProject();
+  const { store, log } = bootStore({ saved, answer: true });
+  assert.equal(typeof store.resolveAldsLink, "function", "store.ts exports resolveAldsLink (run once by App on start)");
+  assert.equal(store.resolveAldsLink(), true);
+  assert.equal(log.confirms.length, 1);
+  assert.match(log.confirms[0], /Export JSON/, "the prompt recommends exporting the current project first");
+  const p = store.useStore.getState().project;
+  assert.notEqual(p.name, "My client cut");
+  assert.ok(p.tracks.some((t) => t.clips.some((c) => c.cardId === "alds-end-lockup")), "the tote demo is open");
+  store.useStore.getState().undo();
+  assert.equal(store.useStore.getState().project.name, "My client cut", "Undo restores it");
+  assert.ok(log.replaced.length >= 1, "the parameter is removed from the address");
+  assert.equal(store.resolveAldsLink(), false, "the link is handled once");
+});
+
+test("R2: cancelling keeps the project and removes the parameter", () => {
+  const saved = savedProject();
+  const { store, log } = bootStore({ saved, answer: false });
+  assert.equal(store.resolveAldsLink(), false);
+  assert.equal(log.confirms.length, 1);
+  assert.deepEqual(store.useStore.getState().project, saved);
+  assert.deepEqual(log.writes.filter((k) => k === STORE_KEY), []);
+  assert.ok(log.replaced.length >= 1, "the parameter is removed from the address");
+});
+
+test("R2: with no saved project (or an empty one) the demo opens without a prompt", () => {
+  for (const saved of [null, { ...savedProject(), tracks: [{ id: "t1", name: "Shots", clips: [] }] }]) {
+    const { store, log } = bootStore({ saved });
+    store.resolveAldsLink?.();
+    assert.deepEqual(log.confirms, []);
+    assert.ok(store.useStore.getState().project.tracks.some((t) => t.clips.some((c) => c.cardId === "alds-end-lockup")), "the demo is open");
+  }
+});
+
+test("R2: a project with brand settings but no clips also asks before a demo link replaces it", () => {
+  const saved = { ...savedProject(), tracks: [{ id: "t1", name: "Shots", clips: [] }], brand: { accent: "#ff5500", name: "Client Co" }, brandProfile: "client-co" };
+  const cancelled = bootStore({ saved, answer: false });
+  assert.deepEqual(cancelled.log.writes.filter((k) => k === STORE_KEY), [], "nothing is saved before the answer");
+  cancelled.store.resolveAldsLink?.();
+  assert.equal(cancelled.log.confirms.length, 1, "the link asks first");
+  assert.deepEqual(cancelled.store.useStore.getState().project.brand, saved.brand, "Cancel keeps the brand settings");
+  const accepted = bootStore({ saved, answer: true });
+  accepted.store.resolveAldsLink?.();
+  assert.equal(accepted.log.confirms.length, 1);
+  assert.ok(accepted.store.useStore.getState().project.tracks.some((t) => t.clips.some((c) => c.cardId === "alds-end-lockup")), "OK opens the demo");
+});
+
+// —— R3: text boxes stay inside the vertical safe zone (right-hand action rail) ——
+test("R3: no preset text box uses the left margin on its right side", () => {
+  const offenders = [];
+  for (const f of fs.readdirSync(path.join(repo, "alds/src/presets"))) {
+    const src = fs.readFileSync(path.join(repo, "alds/src/presets", f), "utf8");
+    src.split("\n").forEach((line, i) => {
+      if (/right:\s*safe\.left\b/.test(line)) offenders.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test("R3: text insets keep the right edge inside the safe margin; centred text is symmetric", () => {
+  const layout = load(path.join(wb, "alds-lib/src/layout.ts"));
+  assert.equal(typeof layout.textInsets, "function", "layout.ts exports textInsets");
+  for (const [w, h] of [[1080, 1920], [1080, 1350], [1080, 1080], [1920, 1080]]) {
+    const safe = layout.safeInsets(w, h);
+    for (const align of ["center", "left"]) {
+      const box = layout.textInsets(safe, align);
+      assert.ok(box.right >= safe.right, `${w}x${h} ${align}: right inset ${box.right} ≥ safe ${safe.right}`);
+      assert.ok(box.left >= safe.left, `${w}x${h} ${align}: left inset ${box.left} ≥ safe ${safe.left}`);
+      if (align === "center") assert.equal(box.left, box.right, `${w}x${h}: centred text stays centred`);
+      else assert.deepEqual(box, { left: safe.left, right: safe.right }, `${w}x${h}: other alignments keep the asymmetric margins`);
+    }
+  }
+  const portrait = layout.safeInsets(1080, 1920);
+  assert.ok(portrait.right > portrait.left, "portrait frames reserve more space on the right");
+});
+
+// —— R8 / D8: "render-verified" says what it checked, and on which machine ——
+// —— R10/R4: the stop message is visible in the top bar, not only in the failed button's tooltip ——
+test("R10/R4: a failed export's ALDS stop message is shown as text", () => {
+  const bridge = load(path.join(wb, "src/alds/bridge.ts"));
+  assert.equal(typeof bridge.aldsExportError, "function", "bridge.ts exports aldsExportError");
+  assert.equal(
+    bridge.aldsExportError('Error  ALDS: image field "product" is empty (Add a product image). Choose or upload an image in the Inspector, then export again.'),
+    'image field "product" is empty (Add a product image). Choose or upload an image in the Inspector, then export again.',
+  );
+  assert.equal(
+    bridge.aldsExportError('CancelledError  Error: ALDS: mask image "uploads/x.png" could not be loaded (404). Choose another mask or clear the field.'),
+    'mask image "uploads/x.png" could not be loaded (404). Choose another mask or clear the field.',
+  );
+  for (const other of [undefined, "", "Error: spawn ENOENT", "Rendered 3/150"]) assert.equal(bridge.aldsExportError(other), null, String(other));
+});
+
+// Found in the 4:5 / 9:16 render comparison: Spotlight Reveal and End Card shrink their name to fit one
+// line, but sized it for 86 % / 84 % of the frame. In portrait the centred safe box is 74 % wide, so the
+// Spotlight name wrapped (pushing its detail line into the caption zone) and the End Card wordmark ran
+// into the right margin. The sizing must target the box the text is drawn in.
+test("R3: auto-sized names fit the centred safe box in portrait (Spotlight name, End Card wordmark)", () => {
+  const layout = load(path.join(wb, "alds-lib/src/layout.ts"));
+  const fontPx = (html, key) => {
+    const m = html.match(new RegExp(`data-alds-field="${key}"[^>]*style="[^"]*font:\\s*\\d+\\s+([\\d.]+)px`));
+    assert.ok(m, `${key} font size found`);
+    return Number(m[1]);
+  };
+  const cases = [
+    { file: "spotlight-reveal.tsx", comp: "SpotlightReveal", key: "name", text: "The Everyday Tote", perChar: 0.52, frame: 149, dur: 165 },
+    { file: "end-lockup.tsx", comp: "EndLockup", key: "wordmark", text: "ALDS Studio", perChar: 0.56, frame: 135, dur: 150 },
+  ];
+  for (const [w, h] of [[1080, 1920], [1080, 1350]]) {
+    const safe = layout.safeInsets(w, h);
+    const box = w - 2 * Math.max(safe.left, safe.right);
+    for (const c of cases) {
+      const { stub } = remotionStub(false); // live preview: an empty product image is a slot, not a stop
+      Object.assign(stub, { useCurrentFrame: () => c.frame, useVideoConfig: () => ({ width: w, height: h, fps: 30, durationInFrames: c.dur, id: "t", defaultProps: {}, props: {} }) });
+      const mod = makeLoader({ mocks: { remotion: stub } })(path.join(wb, `alds-lib/src/presets/${c.file}`));
+      const html = renderToStaticMarkup(React.createElement(mod[c.comp], {}));
+      assert.ok(html.replace(/<[^>]+>/g, "").includes(c.text), `${c.comp} draws its default text`);
+      const est = fontPx(html, c.key) * c.text.length * c.perChar;
+      assert.ok(est <= box + 0.5, `${c.comp} ${w}x${h}: ${c.key} sized for ${est.toFixed(0)} px, centred safe box is ${box.toFixed(0)} px`);
+    }
+  }
+});
+
+test("R8/D8: every render-verified entry records the machine it was checked on", () => {
+  const verification = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/verification.json"), "utf8"));
+  assert.match(verification.$comment, /does not check layout, other aspect ratios or other machines/);
+  assert.equal(Object.keys(verification.presets).length, aldsCards.length, "all presets are verified");
+  for (const [id, v] of Object.entries(verification.presets)) {
+    const env = v.environment;
+    assert.ok(env && typeof env === "object", `${id}: environment recorded`);
+    for (const k of ["os", "cpu", "node", "remotion"]) assert.equal(typeof env[k], "string", `${id}: environment.${k}`);
+    assert.equal(typeof env.graphics?.webglRenderer, "string", `${id}: environment.graphics.webglRenderer`);
+    assert.equal(env.graphics.chromiumGl, "angle", `${id}: GL backend`);
+  }
+  const { EN } = { EN: load(path.join(wb, "src/i18n.ts")).STRINGS.en };
+  assert.match(EN["alds.status.render-verified.title"], /does not check layout/);
+});

@@ -208,14 +208,15 @@ ln -s "$(pwd)" ~/.codex/skills/video-shotcraft    # Codex
 
 При рендере на Linux без графического интерфейса (проверено: 2 ядра, Node 22) возникают три препятствия:
 
-1. **Ограничение параллелизма.** На машинах с малым числом ядер `remotion still/render` завершается ошибкой «Maximum for --concurrency is 2».
-   Передайте `--concurrency=1`.
+1. **Ограничение параллелизма.** Remotion отклоняет параллелизм больше числа доступных CPU («Maximum for --concurrency is 2»).
+   Поэтому конфигурации шаблона и Workbench берут один процесс рендера на доступный CPU, не больше 4
+   (`template/render-concurrency.ts`). Чтобы задать значение, укажите `REMOTION_CONCURRENCY=<n>` или `--concurrency=<n>`.
 2. **Удаление старого режима headless.** Новые версии Chrome/Chromium больше не поддерживают старый режим headless, поэтому Remotion
    не запускается с системным Chromium. Используйте исполняемый файл chrome-headless-shell вместо полного Chrome.
 3. **Недоступный CDN.** Если remotion.media недоступен (часто бывает в материковом Китае), автоматическая загрузка headless-shell
    завершается ошибкой. Передайте `--browser-executable=<path-to-local chrome-headless-shell>`.
 
-С этими тремя флагами покадровый рендер встроенного шаблона работает.
+С этими настройками покадровый рендер встроенного шаблона работает.
 
 </details>
 

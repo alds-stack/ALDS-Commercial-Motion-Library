@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">
+<defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#d9c7a6"/><stop offset="1" stop-color="#bfa680"/>
+</linearGradient>
+<linearGradient id="sideShade" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#000" stop-opacity="0.28"/>
+  <stop offset="0.18" stop-color="#000" stop-opacity="0"/>
+  <stop offset="0.55" stop-color="#fff" stop-opacity="0.10"/>
+  <stop offset="0.82" stop-color="#000" stop-opacity="0"/>
+  <stop offset="1" stop-color="#000" stop-opacity="0.32"/>
+</linearGradient>
+<linearGradient id="leather" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#8a5532"/><stop offset="1" stop-color="#5e361d"/>
+</linearGradient>
+<linearGradient id="pocket" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#cdb893"/><stop offset="1" stop-color="#b59d77"/>
+</linearGradient>
+<radialGradient id="rivet" cx="0.35" cy="0.35" r="0.7">
+  <stop offset="0" stop-color="#f3dc92"/><stop offset="0.6" stop-color="#c49a3c"/><stop offset="1" stop-color="#7c5a1c"/>
+</radialGradient>
+<pattern id="weave" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+  <rect width="8" height="8" fill="none"/><line x1="0" y1="0" x2="0" y2="8" stroke="#000" stroke-opacity="0.06" stroke-width="2"/>
+</pattern>
+</defs>
+<g transform="translate(68 430) scale(1.05)">
+<!-- back handle -->
+<path d="M300 380 C 300 120, 600 120, 600 380" fill="none" stroke="#4a2a16" stroke-width="40" stroke-linecap="round"/>
+<!-- body -->
+<path d="M150 360 L750 360 L792 1010 Q795 1060 745 1062 L155 1062 Q105 1060 108 1010 Z" fill="url(#canvas)"/>
+<path d="M150 360 L750 360 L792 1010 Q795 1060 745 1062 L155 1062 Q105 1060 108 1010 Z" fill="url(#weave)"/>
+<path d="M150 360 L750 360 L792 1010 Q795 1060 745 1062 L155 1062 Q105 1060 108 1010 Z" fill="url(#sideShade)"/>
+<!-- leather base -->
+<path d="M112 980 L788 980 L792 1010 Q795 1060 745 1062 L155 1062 Q105 1060 108 1010 Z" fill="url(#leather)"/>
+<path d="M120 994 L780 994" stroke="#e9d2b0" stroke-width="3" stroke-dasharray="12 9" opacity="0.7"/>
+<!-- top leather trim -->
+<rect x="148" y="352" width="604" height="56" rx="6" fill="url(#leather)"/>
+<path d="M160 396 L740 396" stroke="#e9d2b0" stroke-width="3" stroke-dasharray="12 9" opacity="0.8"/>
+<path d="M160 364 L740 364" stroke="#e9d2b0" stroke-width="3" stroke-dasharray="12 9" opacity="0.8"/>
+<!-- front pocket -->
+<rect x="250" y="560" width="400" height="320" rx="18" fill="url(#pocket)"/>
+<rect x="250" y="560" width="400" height="320" rx="18" fill="url(#weave)"/>
+<rect x="264" y="574" width="372" height="292" rx="12" fill="none" stroke="#f1e2c6" stroke-width="3" stroke-dasharray="11 8" opacity="0.85"/>
+<rect x="250" y="560" width="400" height="44" rx="10" fill="url(#leather)"/>
+<!-- debossed label patch -->
+<rect x="390" y="660" width="120" height="58" rx="8" fill="#7a4a2a"/>
+<rect x="398" y="668" width="104" height="42" rx="5" fill="none" stroke="#c99a68" stroke-width="2" opacity="0.8"/>
+<line x1="420" y1="689" x2="480" y2="689" stroke="#c99a68" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+<!-- front handle + tabs + rivets -->
+<path d="M300 400 C 300 150, 600 150, 600 400" fill="none" stroke="url(#leather)" stroke-width="40" stroke-linecap="round"/>
+<path d="M314 380 C 318 190, 582 190, 586 380" fill="none" stroke="#b07a4c" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+<rect x="270" y="380" width="60" height="130" rx="10" fill="url(#leather)"/>
+<rect x="570" y="380" width="60" height="130" rx="10" fill="url(#leather)"/>
+<circle cx="300" cy="420" r="11" fill="url(#rivet)"/><circle cx="300" cy="476" r="11" fill="url(#rivet)"/>
+<circle cx="600" cy="420" r="11" fill="url(#rivet)"/><circle cx="600" cy="476" r="11" fill="url(#rivet)"/>
+</g>
+</svg>

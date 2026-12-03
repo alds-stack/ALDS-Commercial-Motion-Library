@@ -8,6 +8,8 @@ import { MANIFEST } from "./cards/projectCards";
 import { manifestKey } from "./cards/manifest";
 import { buildProjectFromManifest } from "./projectImport";
 import { upgradeLegacyTheme } from './theme';
+// ALDS: `?alds=<commercial id>` opens a demo commercial; with a saved project it asks first (resolveAldsLink)
+import { ALDS_COMMERCIALS } from "@alds/src/index";
 import { t } from "./i18n";
 
 export { projectDuration } from "./types";
@@ -32,10 +34,23 @@ const loadSaved = (): ProjectData | null => {
  *    存档不是这一版成片（清单内容哈希不同，见 manifestKey）就按清单重新导入，
  *    旧存档压进撤销栈（⌘Z 可找回改动）；是这一版的保留用户改动
  *  - 否则读存档；没有存档时用演示工程 */
+/** ALDS R2: work a demo link must not replace without asking: clips, or the project's brand settings. */
+const hasWork = (p: ProjectData | null) =>
+  !!p && (p.tracks.some((t) => t.clips.length > 0) || (!!p.brand && Object.keys(p.brand).length > 0));
+let pendingAldsLink: string | null = null;
+
 const loadInitial = (): { project: ProjectData; past: ProjectData[]; imported: boolean } => {
   const raw = loadSaved();
   const saved = raw ? upgradeLegacyTheme(raw, MANIFEST, CARDS) : null;
   const params = new URLSearchParams(window.location.search);
+  const alds = ALDS_COMMERCIALS.find((c) => c.id === params.get("alds"));
+  // R2: a demo link opens directly only when there is no saved work; otherwise the saved project
+  // loads and App asks once (resolveAldsLink). Nothing is saved before that answer.
+  if (alds && !hasWork(saved)) {
+    window.history.replaceState(null, "", window.location.pathname);
+    return { project: alds.build() as ProjectData, past: saved ? [saved] : [], imported: true };
+  }
+  if (alds) pendingAldsLink = alds.id;
   if (params.get("import") === "project" && MANIFEST) {
     window.history.replaceState(null, "", window.location.pathname);
     if (saved?.source !== manifestKey(MANIFEST))
@@ -83,6 +98,13 @@ interface WorkbenchState {
   /** Live palette edit; the caller commits once at the start of a gesture. */
   setThemeColors: (colors: ProjectData["themeColors"]) => void;
   select: (id: string | null) => void;
+  /** ALDS: live brand edit (caller commits once per gesture); undefined = ALDS default profile */
+  setBrand: (brand: ProjectData["brand"], profile?: string) => void;
+  /** ALDS: change the frame (e.g. 1080×1920); undoable */
+  setFormat: (width: number, height: number) => void;
+  /** ALDS: field picked on the canvas; the inspector scrolls to and highlights it */
+  focusField: { clipId: string; key: string; at: number } | null;
+  setFocusField: (f: { clipId: string; key: string } | null) => void;
   setPlayhead: (f: number) => void;
   setPlaying: (b: boolean) => void;
   setZoom: (pxPerFrame: number) => void;
@@ -161,6 +183,18 @@ export const useStore = create<WorkbenchState>((set, get) => ({
   setThemeColors: (themeColors) =>
     set((s) => ({ project: { ...s.project, themeColors }, previewItem: null })),
   select: (id) => set({ selectedClipId: id }),
+  setBrand: (brand, profile) =>
+    set((s) => ({
+      project: { ...s.project, brand: brand && Object.keys(brand).length ? brand : undefined, brandProfile: profile },
+    })),
+  setFormat: (width, height) => {
+    const p = get().project;
+    if (p.width === width && p.height === height) return;
+    get().commit();
+    set((s) => ({ project: { ...s.project, width, height } }));
+  },
+  focusField: null,
+  setFocusField: (f) => set({ focusField: f ? { ...f, at: Date.now() } : null }),
   setPlayhead: (f) => set({ playhead: Math.max(0, Math.round(f)) }),
   setPlaying: (b) => set({ playing: b }),
   setZoom: (pxPerFrame) =>
@@ -329,6 +363,27 @@ export const useStore = create<WorkbenchState>((set, get) => ({
       }),
     })),
 }));
+
+/** ALDS: open a demo commercial. With clips or brand settings in the current project it asks first (recommending
+ *  Export JSON); the previous project stays one Undo away. Shared by the ALDS panel and `?alds=`. */
+export const openAldsCommercial = (id: string, ask: (message: string) => boolean = (m) => window.confirm(m)): boolean => {
+  const c = ALDS_COMMERCIALS.find((x) => x.id === id);
+  if (!c) return false;
+  const { project, setProject } = useStore.getState();
+  if (hasWork(project) && !ask(t("alds.commercials.confirm", { name: c.name }))) return false;
+  setProject(c.build() as ProjectData);
+  return true;
+};
+
+/** ALDS R2: answer a pending `?alds=<id>` link once, after the saved project has loaded. Cancel keeps
+ *  the project; either way the parameter is removed from the address. */
+export const resolveAldsLink = (): boolean => {
+  const id = pendingAldsLink;
+  if (!id) return false;
+  pendingAldsLink = null;
+  window.history.replaceState(null, "", window.location.pathname);
+  return openAldsCommercial(id);
+};
 
 // —— 自动保存：每次改动 800ms 防抖落 localStorage；关页/切后台时立即落盘 ——
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
