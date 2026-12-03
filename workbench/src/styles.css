@@ -466,6 +466,25 @@ body {
 .alds-badge.s-editable { background: rgba(10, 132, 255, 0.18); color: #7cc0ff; }
 .alds-badge.s-render-verified { background: rgba(43, 174, 176, 0.22); color: #6fe3e5; }
 .alds-badge.s-recipe { background: rgba(255, 159, 10, 0.16); color: #ffc26b; }
+/* ALDS Phase 2A: external references (link-only, never presets): dashed cards, neutral badge */
+.alds-badge.s-reference { background: rgba(255, 255, 255, 0.08); color: #d6d6dc; outline: 1px dashed rgba(255, 255, 255, 0.35); }
+.alds-badge.r-pilot-candidate { background: rgba(43, 174, 176, 0.22); color: #6fe3e5; }
+.alds-badge.r-covered { background: rgba(10, 132, 255, 0.18); color: #7cc0ff; }
+.alds-badge.r-deferred { background: rgba(255, 159, 10, 0.16); color: #ffc26b; }
+.alds-badge.r-out-of-scope { background: rgba(255, 69, 58, 0.14); color: #ff9a92; }
+.alds-ref-banner { padding: 6px 8px; border: 1px dashed var(--line-strong); border-radius: 6px; }
+.alds-ref-list { display: flex; flex-direction: column; gap: 8px; }
+.alds-ref { padding: 8px 9px; border: 1px dashed var(--line-strong); border-radius: 7px; font-size: 11.5px; line-height: 1.45; white-space: normal; }
+.alds-ref-head { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; }
+.alds-ref-meta { margin-top: 3px; }
+.alds-ref-note { margin: 4px 0 3px; }
+.alds-ref-line { margin-top: 2px; }
+.alds-ref-k { color: var(--text-dim); font-weight: 600; margin-right: 2px; }
+.alds-ref-flags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.alds-ref-flag { padding: 1px 5px; border-radius: 4px; font-size: 10px; color: #ffb340; background: rgba(255, 179, 64, 0.1); cursor: help; }
+.alds-ref-links { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 6px; font-size: 11px; }
+.alds-ref-link { color: #6fe3e5; text-decoration: none; }
+.alds-ref-link:hover { text-decoration: underline; }
 .alds-commercial {
   border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px;
   display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.45;

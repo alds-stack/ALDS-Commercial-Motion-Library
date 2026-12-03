@@ -1,0 +1,22 @@
+{
+  "$comment": "Example client profile (fictional sparkling-water brand used by the label-wrap demo). Only overrides are stored; every other field falls back to alds/config/brand.json.",
+  "name": "Wavelet",
+  "overrides": {
+    "name": "Wavelet",
+    "tagline": "Lightly sparkling. Zero sugar.",
+    "cta": "Find a store",
+    "url": "wavelet.example",
+    "handle": "@drinkwavelet",
+    "logo": "alds/clients/wavelet-mark.svg",
+    "background": "#06292E",
+    "surface": "#0D3A40",
+    "text": "#FBF6E9",
+    "muted": "#A3C4BF",
+    "accent": "#FFC233",
+    "accentText": "#2A1E00",
+    "displayFont": "Montserrat",
+    "bodyFont": "Inter",
+    "radius": 26,
+    "grain": 0.05
+  }
+}

@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import ts from "typescript";
 
@@ -56,6 +57,12 @@ const load = makeLoader();
 const { CARDS } = load(path.join(wb, "src/cards/registry.ts"));
 const alds = load(path.join(wb, "alds-lib/src/index.ts"));
 const aldsCards = Object.values(CARDS).filter((c) => c.alds);
+// The library: the 11 presets of the first release (ids unchanged) and the 3 Phase 2C pilots.
+const ORIGINAL_PRESET_IDS = [
+  "alds-type-headline", "alds-type-behind-subject", "alds-reveal-spotlight", "alds-reveal-crane", "alds-callout-leaders", "alds-callout-loupe",
+  "alds-cta-offer", "alds-end-lockup", "alds-tr-band-wipe", "alds-tr-iris", "alds-bg-stage",
+];
+const PILOT_PRESET_IDS = ["alds-reveal-dual-layer", "alds-callout-screenshot-tour", "alds-pack-label-wrap"];
 
 test("curated preset set covers the brief and every preset is schema-editable", () => {
   assert.ok(aldsCards.length >= 8, `expected ≥ 8 ALDS presets, got ${aldsCards.length}`);
@@ -110,7 +117,7 @@ test("brand profile: defaults, validation, overrides and colour tokens", () => {
 });
 
 test("demo commercials are complete 9:16 projects built from existing cards, fields and assets", () => {
-  assert.equal(alds.ALDS_COMMERCIALS.length, 3);
+  assert.equal(alds.ALDS_COMMERCIALS.length, 6);
   for (const c of alds.ALDS_COMMERCIALS) {
     const p = c.build();
     assert.equal(p.width, 1080);
@@ -534,4 +541,508 @@ test("R8/D8: every render-verified entry records the machine it was checked on",
   }
   const { EN } = { EN: load(path.join(wb, "src/i18n.ts")).STRINGS.en };
   assert.match(EN["alds.status.render-verified.title"], /does not check layout/);
+});
+
+// —— Phase 2A: external motion references (link-only) ——
+const refsDoc = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/external-references.json"), "utf8"));
+const REF_KEYS = ["id", "slug", "title", "creator", "links", "categories", "techniques", "applications", "sourceTech", "sourceCategory", "prompt", "reconstruction", "informs", "coveredBy", "limitations", "added", "note"].sort();
+const REF_LIMITS = ["third-party-brand", "real-footage", "gsap", "interactive", "webgpu", "ai-imagery", "ai-model", "code-audio", "partial-prompt"];
+const PILOTS_APPROVED = ["dual-layer-reveal", "screenshot-feature-tour", "label-wrap-pack-shot", "shape-morph-ui-story"];
+const PILOTS_DEFERRED = ["shader-brand-backdrop", "3d-logo-sting"];
+
+test("2A: the reference catalog is a curated 40–60 set that covers every commercial category", () => {
+  const items = refsDoc.items;
+  assert.ok(items.length >= 40 && items.length <= 60, `${items.length} references`);
+  assert.equal(new Set(items.map((r) => r.id)).size, items.length, "unique ids");
+  assert.equal(new Set(items.map((r) => r.slug)).size, items.length, "one entry per source item");
+  const cats = refsDoc.categories.map((c) => c.id);
+  assert.equal(cats.length, 12, "twelve categories from the brief");
+  for (const c of cats) assert.ok(items.some((r) => r.categories.includes(c)), `category ${c} has references`);
+  const pilots = refsDoc.pilots.map((p) => p.id);
+  assert.deepEqual([...pilots].sort(), [...PILOTS_APPROVED, ...PILOTS_DEFERRED].sort());
+  for (const p of PILOTS_APPROVED) assert.ok(items.some((r) => r.informs === p), `pilot ${p} has a reference`);
+  for (const r of items) {
+    assert.ok(r.categories.length && r.categories.every((c) => cats.includes(c)), `${r.id}: categories`);
+    assert.ok(["pilot-candidate", "covered", "deferred", "reference-only", "out-of-scope"].includes(r.reconstruction), `${r.id}: status`);
+    if (r.reconstruction === "pilot-candidate") assert.ok(PILOTS_APPROVED.includes(r.informs), `${r.id}: informs an approved pilot`);
+    else if (r.reconstruction === "deferred") assert.ok(PILOTS_DEFERRED.includes(r.informs), `${r.id}: informs a deferred candidate`);
+    else assert.equal(r.informs, null, `${r.id}: informs nothing`);
+    assert.equal(r.coveredBy.length > 0, r.reconstruction === "covered", `${r.id}: names covering presets exactly when its status is "covered"`);
+    for (const id of r.coveredBy) assert.ok(CARDS[id]?.alds, `${r.id}: coveredBy ${id} is an ALDS preset`);
+    assert.ok(r.techniques.length && r.applications.length, `${r.id}: techniques and applications`);
+  }
+});
+
+test("2A: every reference is attributed and link-only (no prompt text, media or code)", () => {
+  assert.match(refsDoc.source.commit, /^[0-9a-f]{40}$/, "source pinned to a commit");
+  assert.equal(refsDoc.source.list, "https://github.com/yihui-dev/awesome-opus5-5-videos");
+  assert.match(refsDoc.source.listLicenseScope, /not licensed to ALDS/);
+  for (const r of refsDoc.items) {
+    assert.deepEqual(Object.keys(r).sort(), REF_KEYS, `${r.id}: only catalogue fields (no prompt, poster or media field)`);
+    assert.match(r.creator.handle, /^[A-Za-z0-9_]+$/, `${r.id}: creator handle`);
+    assert.equal(r.creator.url, `https://x.com/${r.creator.handle}`, `${r.id}: creator link`);
+    assert.match(r.links.post, new RegExp(`^https://x\\.com/${r.creator.handle}/status/\\d+$`), `${r.id}: post link is the creator's own post`);
+    assert.ok(r.links.remake === null || r.links.remake === `https://skillry.dev/ai-videos/opus-5-5/${r.slug}`, `${r.id}: remake link`);
+    assert.equal(r.id, `ref-${r.slug}`);
+    assert.ok(["full", "partial"].includes(r.prompt), `${r.id}: prompt availability is a flag, not text`);
+    assert.equal(r.prompt === "partial", r.limitations.includes("partial-prompt"), `${r.id}: partial prompt flagged`);
+    for (const l of r.limitations) assert.ok(REF_LIMITS.includes(l), `${r.id}: known limitation ${l}`);
+    assert.ok(r.title.length <= 80 && r.note.length <= 200, `${r.id}: short ALDS-written title and note`);
+  }
+  // every URL in the file points at the list, the gallery, or a creator on X: no media or code hosts
+  const urls = JSON.stringify(refsDoc).match(/https?:\/\/[^"\s)]+/g) ?? [];
+  for (const u of urls) assert.match(u, /^https:\/\/(x\.com\/[A-Za-z0-9_]+(\/status\/\d+)?|skillry\.dev\/ai-videos\/opus-5-5(\/[\w-]+)?|github\.com\/yihui-dev\/awesome-opus5-5-videos)$/, `allowed link: ${u}`);
+});
+
+test("2A: references stay out of the preset catalog and filter by text, category, status, pilot and prompt", () => {
+  const refs = load(path.join(wb, "src/alds/references.ts"));
+  const bridge = load(path.join(wb, "src/alds/bridge.ts"));
+  assert.equal(refs.REFERENCES.length, refsDoc.items.length);
+  assert.deepEqual(aldsCards.map((c) => c.id).sort(), [...ORIGINAL_PRESET_IDS, ...PILOT_PRESET_IDS].sort(), "the 14-preset library: the 11 original presets plus the 3 Phase 2C pilots");
+  assert.ok(!bridge.CATALOG.some((i) => i.cardId.startsWith("ref-")), "no reference in the preset catalog");
+  assert.ok(!Object.keys(CARDS).some((id) => id.startsWith("ref-")), "no reference is a card");
+  const all = refs.searchReferences(refs.REFERENCES, {});
+  assert.equal(all.length, refs.REFERENCES.length, "no filter = everything");
+  const label = refs.searchReferences(refs.REFERENCES, { query: "LABEL" });
+  assert.ok(label.some((r) => r.slug === "per-simmons-944727"), "text search is case-insensitive over title / techniques");
+  assert.ok(refs.searchReferences(refs.REFERENCES, { query: "twoclipping" }).length >= 2, "search by creator");
+  const prod = refs.searchReferences(refs.REFERENCES, { category: "product-ad" });
+  assert.ok(prod.length && prod.every((r) => r.categories.includes("product-ad")));
+  const tour = refs.searchReferences(refs.REFERENCES, { pilot: "screenshot-feature-tour", status: "pilot-candidate" });
+  assert.ok(tour.length && tour.every((r) => r.informs === "screenshot-feature-tour"));
+  const partial = refs.searchReferences(refs.REFERENCES, { prompt: "partial" });
+  assert.ok(partial.length && partial.every((r) => r.prompt === "partial"));
+  assert.equal(refs.searchReferences(refs.REFERENCES, { query: "no-such-technique-xyz" }).length, 0);
+  for (const s of refs.REF_STATUSES) assert.ok(refs.REF_STATUS[s].label && refs.REF_STATUS[s].title, `status ${s} labelled`);
+  for (const l of REF_LIMITS) assert.ok(refs.REF_LIMITATION[l], `limitation ${l} explained`);
+});
+
+test("2A: the References panel shows text and plain links only, opened in a new tab without referrer", () => {
+  const src = fs.readFileSync(path.join(wb, "src/alds/ReferencesPanel.tsx"), "utf8");
+  for (const bad of ["<img", "<iframe", "<video", "<audio", "<embed", "<object", "<source", "dangerouslySetInnerHTML", "fetch(", "new Image", "import(", "draggable", "onDragStart", "setDragPayload", "setPreview"])
+    assert.ok(!src.includes(bad), `ReferencesPanel never uses ${bad}`);
+  // the reference styles load nothing either (no background images, fonts or imports)
+  const css = fs.readFileSync(path.join(wb, "src/styles.css"), "utf8");
+  const refRules = css.match(/[^{}]*(alds-ref|s-reference|\.r-(pilot-candidate|covered|deferred|out-of-scope))[^{}]*\{[^}]*\}/g) ?? [];
+  assert.ok(refRules.length >= 8, "reference styles found");
+  for (const rule of refRules) assert.ok(!/url\(|@import/.test(rule), `reference style loads nothing: ${rule.trim().slice(0, 60)}`);
+  const { ReferencesPanel } = load(path.join(wb, "src/alds/ReferencesPanel.tsx"));
+  const html = renderToStaticMarkup(React.createElement(ReferencesPanel));
+  assert.equal((html.match(/<article /g) ?? []).length, refsDoc.items.length, "one card per reference");
+  assert.ok(!/<(img|iframe|video|audio|embed|object|source)\b/.test(html), "no media elements rendered");
+  assert.ok(!/draggable="true"/.test(html), "nothing in the panel can be dragged onto the timeline");
+  const anchors = html.match(/<a [^>]*>/g) ?? [];
+  assert.ok(anchors.length >= refsDoc.items.length * 2, "creator and post links rendered");
+  for (const a of anchors) {
+    assert.match(a, /target="_blank"/, a);
+    assert.match(a, /rel="noopener noreferrer nofollow"/, a);
+    assert.match(a, /referrerPolicy="no-referrer"|referrerpolicy="no-referrer"/, a);
+    assert.match(a, /href="https:\/\/(x\.com|skillry\.dev)\//, a);
+  }
+  assert.ok(html.includes("not presets"), "the panel says references are not presets");
+});
+
+// —— Phase 2B: disposable WebGL probe ——
+test("2B: the WebGL probe is a hidden compatibility card, never a preset or library item", () => {
+  const registry = load(path.join(wb, "src/cards/registry.ts"));
+  const bridge = load(path.join(wb, "src/alds/bridge.ts"));
+  const id = "x-alds-webgl-probe";
+  assert.ok(registry.CARDS[id], "saved projects and exports can resolve the probe");
+  assert.equal(registry.CARDS[id].alds, undefined, "no ALDS preset metadata");
+  assert.ok(!registry.CARD_LIST.some((c) => c.id === id), "not offered in the library or Remotion Studio");
+  assert.ok(!bridge.CATALOG.some((i) => i.cardId === id), "not in the ALDS preset catalog");
+  const project = JSON.parse(fs.readFileSync(path.join(repo, "alds/experiments/webgl-feasibility/probe-project.json"), "utf8"));
+  assert.deepEqual(project.tracks.flatMap((t) => t.clips.map((c) => c.cardId)), [id], "probe project holds only the probe clip");
+  const src = fs.readFileSync(path.join(repo, "alds/experiments/webgl-feasibility/card.tsx"), "utf8");
+  assert.match(src, /import\("\.\/LabelWrapProbe"\)/, "Three.js scene is loaded on demand");
+  assert.ok(!/from "\.\/LabelWrapProbe"/.test(src.replace(/import type[^\n]+\n/g, "")), "no static import of the Three.js scene");
+});
+
+test("2B: the probe scene is a pure function of the frame and only loads uploaded labels", () => {
+  const raw = fs.readFileSync(path.join(repo, "alds/experiments/webgl-feasibility/LabelWrapProbe.tsx"), "utf8");
+  const code = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""); // comments mention what is not used
+  for (const bad of ["Math.random", "Date.now", "new Date", "useFrame", "setTimeout", "setInterval", "requestAnimationFrame", "clock."])
+    assert.ok(!code.includes(bad), `no ${bad} in the scene`);
+  // performance.now() is only the timestamp handed to advance(); no material or transform reads time
+  assert.deepEqual(code.match(/performance\.now\(\)/g), ["performance.now()"]);
+  assert.match(code, /advance\(performance\.now\(\)\)/);
+  assert.match(code, /if \(!isLocalAsset\(src\)\)/, "a label that is not an uploaded file stops the render");
+});
+
+// —— Phase 2C: pilots in the library, three new demo commercials and their brand profiles ——
+const sha256 = (s) => createHash("sha256").update(s).digest("hex");
+const NEW_COMMERCIALS = {
+  "sneaker-foam": { hero: "alds-reveal-dual-layer", heroKey: "headline", profile: "Foamwell", client: "foamwell.json" },
+  "querra-analytics": { hero: "alds-callout-screenshot-tour", heroKey: "headline", profile: "Querra", client: "querra.json" },
+  "wavelet-sparkling": { hero: "alds-pack-label-wrap", heroKey: "name", profile: "Wavelet", client: "wavelet.json" },
+};
+const commercial = (id) => alds.ALDS_COMMERCIALS.find((c) => c.id === id);
+const allClips = (p) => p.tracks.flatMap((t) => t.clips);
+
+// sha256 of JSON.stringify(build()) for the original three, computed from the committed version
+// (git show 1f2c1c7:alds/src/commercials/index.ts). Adding commercials must not change these.
+const ORIGINAL_COMMERCIAL_SHA256 = {
+  tote: "c4b071eab91300a1bd209bc5417be43ea4bc1585e6d42081364fb5033628a00c",
+  "power-puck": "e1d6e1b6f246aefe43b0df7ca9281546b9e3272672f8a274cd82cfc293bac8f7",
+  "studio-service": "ef595291fe9c96cd65da57355b28a30330ddcc9e12c8482a1144c37db491dbf8",
+};
+
+test("2C: the three original demo commercials are byte-for-byte unchanged and stay first", () => {
+  assert.deepEqual(alds.ALDS_COMMERCIALS.map((c) => c.id), [...Object.keys(ORIGINAL_COMMERCIAL_SHA256), ...Object.keys(NEW_COMMERCIALS)]);
+  for (const [id, hash] of Object.entries(ORIGINAL_COMMERCIAL_SHA256)) assert.equal(sha256(JSON.stringify(commercial(id).build())), hash, `${id} is unchanged`);
+});
+
+test("2C: each new commercial is a 12–18 s ad on its own example brand, with its pilot as the hero", async () => {
+  const { projectUsesWebgl } = await import(pathToFileURL(path.join(wb, "scripts/render-slots.mjs")).href);
+  for (const [id, want] of Object.entries(NEW_COMMERCIALS)) {
+    const c = commercial(id);
+    const p = c.build();
+    const secs = alds.commercialEnd(p) / p.fps;
+    assert.ok(secs >= 12 && secs <= 18, `${id}: ${secs} s`);
+    const shots = p.tracks.find((t) => t.name === "Shots").clips;
+    assert.ok(shots.length >= 3, `${id}: at least three shots`);
+    assert.ok(shots.some((s) => s.cardId === want.hero), `${id}: ${want.hero} is in the cut`);
+    const heroSecs = shots.filter((s) => s.cardId === want.hero).reduce((a, s) => a + s.duration, 0) / p.fps;
+    assert.ok(heroSecs >= Math.max(...shots.filter((s) => s.cardId !== want.hero).map((s) => s.duration)) / p.fps, `${id}: the pilot has the longest screen time`);
+    assert.ok(p.tracks.find((t) => t.name === "Transitions").clips.length >= 2, `${id}: transitions`);
+    const client = JSON.parse(fs.readFileSync(path.join(repo, "alds/config/clients", want.client), "utf8"));
+    assert.equal(p.brandProfile, want.profile);
+    assert.equal(client.name, want.profile);
+    assert.deepEqual(p.brand, client.overrides, `${id}: the project carries the client overrides`);
+    assert.equal(p.background, client.overrides.background);
+    assert.equal(projectUsesWebgl(p), want.hero === "alds-pack-label-wrap", `${id}: WebGL render policy applies only to the Label-Wrap demo`);
+  }
+});
+
+test("2C: new commercials survive a JSON round trip (Export JSON / Import JSON) and build deterministically", () => {
+  for (const id of Object.keys(NEW_COMMERCIALS)) {
+    const p = commercial(id).build();
+    const text = JSON.stringify(p);
+    assert.ok(!/NaN|Infinity|undefined/.test(text), `${id}: only JSON values`);
+    assert.deepEqual(JSON.parse(text), p, `${id}: round trip`);
+    assert.equal(JSON.stringify(commercial(id).build()), text, `${id}: same project every build`);
+  }
+});
+
+// The real Workbench store (zustand) in node: Import JSON is App.importJson → setProject; the ALDS panel uses openAldsCommercial.
+test("2C: new commercials import into the Workbench store unchanged, and Undo restores an edited pilot prop", () => {
+  const { store } = bootStore({ saved: null, search: "" });
+  const st = () => store.useStore.getState();
+  const heroOf = (p, cardId) => allClips(p).find((c) => c.cardId === cardId);
+  for (const [id, want] of Object.entries(NEW_COMMERCIALS)) {
+    const built = commercial(id).build();
+    st().setProject(JSON.parse(JSON.stringify(built))); // Import JSON
+    assert.deepEqual(st().project, built, `${id}: imported unchanged`);
+    const hero = heroOf(st().project, want.hero);
+    const before = hero.props[want.heroKey];
+    assert.equal(typeof before, "string");
+    st().commit(); // the Inspector commits once per edit gesture
+    st().updateClipProps(hero.id, { [want.heroKey]: "Edited in the Inspector" });
+    assert.equal(heroOf(st().project, want.hero).props[want.heroKey], "Edited in the Inspector");
+    st().undo();
+    assert.equal(heroOf(st().project, want.hero).props[want.heroKey], before, `${id}: Undo restores the pilot prop`);
+    assert.deepEqual(st().project, built, `${id}: Undo restores the imported project exactly`);
+    st().redo();
+    assert.equal(heroOf(st().project, want.hero).props[want.heroKey], "Edited in the Inspector", `${id}: Redo`);
+    assert.equal(store.openAldsCommercial(id, () => true), true, `${id}: opens from the ALDS panel`);
+    assert.deepEqual(st().project, built, `${id}: the panel opens the same project`);
+    st().undo();
+    assert.equal(heroOf(st().project, want.hero).props[want.heroKey], "Edited in the Inspector", `${id}: the previous project is one Undo away`);
+  }
+});
+
+// WCAG contrast ratio of two #rrggbb colours.
+const contrast = (a, b) => {
+  const lum = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const [r, g, bl] = [16, 8, 0].map((s) => ((n >> s) & 255) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
+
+test("2C: the new example brand profiles are listed after Tessel and Kilo, valid, legible and have a small local logo", () => {
+  const profiles = load(path.join(wb, "src/alds/profiles.ts"));
+  assert.deepEqual(profiles.EXAMPLE_PROFILES.map((p) => p.name), ["Tessel Goods", "Kilo Labs", "Foamwell", "Querra", "Wavelet"]);
+  for (const [id, want] of Object.entries(NEW_COMMERCIALS)) {
+    const o = JSON.parse(fs.readFileSync(path.join(repo, "alds/config/clients", want.client), "utf8")).overrides;
+    const listed = profiles.EXAMPLE_PROFILES.find((p) => p.name === want.profile);
+    assert.deepEqual(alds.resolveBrand(listed.overrides), alds.resolveBrand(o), `${want.profile}: listed profile = client file`);
+    assert.deepEqual(alds.resolveBrand(commercial(id).build().brand), alds.resolveBrand(o), `${id}: commercial uses the profile`);
+    for (const k of ["displayFont", "bodyFont"]) assert.ok(alds.FONT_FAMILIES.includes(o[k]), `${want.profile}: bundled ${k}`);
+    // legible everywhere a preset puts these colours together (AA for text, AAA-level for body text on the backdrop)
+    for (const [fg, bg, min] of [["text", "background", 7], ["text", "surface", 7], ["muted", "background", 4.5], ["muted", "surface", 4.5], ["accent", "background", 4.5], ["accent", "surface", 4.5], ["accentText", "accent", 4.5]])
+      assert.ok(contrast(o[fg], o[bg]) >= min, `${want.profile}: ${fg} on ${bg} contrast ${contrast(o[fg], o[bg]).toFixed(2)} ≥ ${min}`);
+    assert.ok(alds.isLocalAsset(o.logo) && /^alds\/clients\/[\w-]+\.svg$/.test(o.logo), `${want.profile}: local logo`);
+    const svg = fs.readFileSync(path.join(repo, "alds/public", o.logo.replace(/^alds\//, "")), "utf8");
+    assert.ok(Buffer.byteLength(svg) < 20 * 1024, `${want.profile}: logo under 20 KB`);
+    assert.match(svg, /^<svg [^>]*viewBox="0 0 240 240"/);
+    assert.ok(!/<(image|script|foreignObject|text)\b|href=|url\(http|@import/i.test(svg), `${want.profile}: self-contained vector logo`);
+  }
+});
+
+// —— the three pilot presets ——
+const PILOT_META = {
+  "alds-reveal-dual-layer": { file: "dual-layer-reveal.tsx", category: "ALDS · Product reveal", group: "reveal", formats: ["9:16", "4:5", "1:1"] },
+  "alds-callout-screenshot-tour": { file: "screenshot-tour.tsx", category: "ALDS · Feature callout", group: "callout", formats: ["9:16", "4:5", "16:9", "1:1"] },
+  "alds-pack-label-wrap": { file: "label-wrap.tsx", category: "ALDS · Product reveal", group: "reveal", formats: ["9:16", "4:5", "16:9", "1:1"], webgl: true },
+};
+
+test("2C: pilot card metadata (category, formats, duration prop, WebGL flag on Label-Wrap only)", () => {
+  for (const [id, want] of Object.entries(PILOT_META)) {
+    const card = alds.ALDS_CARDS.find((c) => c.id === id);
+    assert.ok(card && CARDS[id]?.alds, `${id} is registered`);
+    assert.equal(card.category, want.category, `${id}: category`);
+    assert.equal(card.alds.category, want.group, `${id}: catalog group`);
+    assert.deepEqual(card.alds.formats, want.formats, `${id}: formats`);
+    assert.equal(card.durationProp, "duration", `${id}: clip length reaches the preset`);
+    assert.equal(card.accent, "#2BAEB0");
+    assert.equal(card.alds.webgl === true, !!want.webgl, `${id}: webgl flag`);
+    assert.match(fs.readFileSync(path.join(repo, "alds/src/presets", want.file), "utf8"), new RegExp(`^\\s*id: "${id}",$`, "m"), `${id}: verify-presets can find the id`);
+  }
+  assert.deepEqual(aldsCards.filter((c) => c.alds.webgl).map((c) => c.id), ["alds-pack-label-wrap"], "no other preset is flagged WebGL");
+});
+
+/** A preset component rendered with react-dom/server at one frame (stubbed "remotion"). Its props are built
+ *  like the Workbench's: schema defaults, then the clip's props (bridge.cardProps), then the clip length. */
+const aldsBridge = load(path.join(wb, "src/alds/bridge.ts"));
+const renderPreset = (card, file, comp, props, { frame, dur, w = 1080, h = 1920, rendering = false, mocks = {} }) => {
+  const { stub, calls } = remotionStub(rendering);
+  Object.assign(stub, { useCurrentFrame: () => frame, useVideoConfig: () => ({ width: w, height: h, fps: 30, durationInFrames: dur, id: "t", defaultProps: {}, props: {} }) });
+  const mod = makeLoader({ mocks: { remotion: stub, ...mocks } })(path.join(wb, `alds-lib/src/presets/${file}`));
+  let html = "";
+  let thrown = null;
+  try {
+    html = renderToStaticMarkup(React.createElement(mod[comp], aldsBridge.cardProps(CARDS[card], {}, props)));
+  } catch (e) {
+    thrown = e;
+  }
+  return { html, thrown, calls };
+};
+const textOf = (html) => html.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+// The Three.js canvas is replaced by an empty element: node has no WebGL. The scene's DOM layer
+// (background, type, guides) and its prop coercion run for real.
+const NO_WEBGL = { "@remotion/three": { ThreeCanvas: () => null }, "@react-three/fiber": { useThree: () => undefined } };
+
+test("2C: Dual-Layer Reveal and Screenshot Tour draw their default headline", () => {
+  const dl = renderPreset("alds-reveal-dual-layer", "dual-layer-reveal.tsx", "DualLayerReveal", { duration: 150 }, { frame: 120, dur: 150 });
+  assert.equal(dl.thrown, null, String(dl.thrown));
+  assert.match(textOf(dl.html), /Ten minutes to box-fresh\./);
+  assert.match(textOf(dl.html), /BEFORE.*AFTER|AFTER.*BEFORE/, "layer labels");
+  assert.match(dl.html, /src="\/alds\/demo\/dual-layer\/sneaker-before\.svg"/);
+  assert.match(dl.html, /src="\/alds\/demo\/dual-layer\/sneaker-after\.svg"/);
+  const st = renderPreset("alds-callout-screenshot-tour", "screenshot-tour.tsx", "ScreenshotTour", { duration: 420 }, { frame: 30, dur: 420 });
+  assert.equal(st.thrown, null, String(st.thrown));
+  assert.match(textOf(st.html), /Ask your data anything\./);
+  assert.match(st.html, /src="\/alds\/demo\/screenshot-tour\/querra-dashboard\.svg"/);
+  assert.ok(st.calls.delay.some((l) => /screenshot size/.test(l)), "the first frame waits for the screenshot's pixel size");
+});
+
+test("2C: an empty required image stops a render with a message naming the field", () => {
+  const dl = renderPreset("alds-reveal-dual-layer", "dual-layer-reveal.tsx", "DualLayerReveal", { duration: 150, imageB: "" }, { frame: 60, dur: 150, rendering: true });
+  assert.equal(dl.calls.cancel.length, 1, "Dual-Layer Reveal cancels the render");
+  assert.match(dl.calls.cancel[0], /"imageB"/);
+  assert.match(dl.calls.cancel[0], /empty/i);
+  const st = renderPreset("alds-callout-screenshot-tour", "screenshot-tour.tsx", "ScreenshotTour", { duration: 420, screenshot: "" }, { frame: 60, dur: 420, rendering: true });
+  assert.equal(st.calls.cancel.length, 1, "Screenshot Tour cancels the render");
+  assert.match(st.calls.cancel[0], /"screenshot"/);
+  assert.match(st.calls.cancel[0], /empty/i);
+  // the live preview keeps an editing slot instead
+  const preview = renderPreset("alds-reveal-dual-layer", "dual-layer-reveal.tsx", "DualLayerReveal", { duration: 150, imageB: "" }, { frame: 60, dur: 150 });
+  assert.equal(preview.thrown, null);
+  assert.deepEqual(preview.calls.cancel, []);
+});
+
+test("2C: garbage props (strings for numbers, out-of-range numbers, unknown options) never throw or reach a style", () => {
+  const junk = { kicker: 42, sub: {}, exit: "explode", exitDur: "slow", delay: -9, inDur: 1e9, stagger: Infinity, ease: "bouncy", textColor: "rgb(0,0,0)", bgColor: "#12", size: 99, textPos: "middle", align: "justify" };
+  const dualJunk = {
+    ...junk, headline: null, direction: "sideways", tilt: "steep", revealStart: -500, revealLen: 1e9, holdAt: "half", sweep: "yes", softness: NaN, originX: Infinity, originY: -Infinity,
+    zoomA: "2x", zoomB: 0, focusAX: 400, focusBY: -3, fitA: "fill", tintA: "teal", tintAmtA: 5, depthA: "deep", depthB: 7, textNudge: "up", scrim: -3, labels: "on", labelA: 7,
+    dividerWidth: 1e6, handlePos: -40, revealEase: "springy", push: "far", depthBlur: -1, liftShadow: 9, textDepth: "behind",
+  };
+  const tourJunk = {
+    ...junk, headline: 5, outro: [], aspect: "21:9", frame: "tablet", frameTheme: "neon", zoom: -1, maxZoom: 1e9, drift: "x", pullBack: "no", dim: 7, blur: -3, glow: 1, cardPos: "left",
+    counter: "true", textSize: 0, s1Title: 5, s1X: 1e9, s1Y: -50, s1W: "wide", s1H: NaN, s1Click: "yes", s1ClickX: 900, s2Title: "", s3Title: "Long ".repeat(80), s4Title: "Fourth",
+    s4X: 99, s4W: 50, entrance: "spin", hlColor: 12, url: null, showBg: "no",
+  };
+  const wrapJunk = {
+    ...junk, labelFit: "squash", shape: "bottle", diameter: "wide", bodyHeight: 1e9, coverage: -20, bodyColor: "red", lidColor: 5, finish: "chrome", showBg: "yes", glowColor: null, glow: 9,
+    shadow: "on", keyLight: -5, lightSide: "top", rimColor: [], rimLight: NaN, turns: "many", restAngle: 1e9, spinDur: 0, spinEase: "snappy", drift: -50, entrance: "teleport", float: 7,
+    tilt: 90, posY: 1e5, dolly: 2, camAngle: "drone", showText: "true", name: {}, camera: "x",
+  };
+  const cases = [
+    ...["wipe", "iris", "split", "lift", "zigzag"].map((style) => ["alds-reveal-dual-layer", "dual-layer-reveal.tsx", "DualLayerReveal", { ...dualJunk, style }, 150]),
+    ["alds-callout-screenshot-tour", "screenshot-tour.tsx", "ScreenshotTour", tourJunk, 420],
+    ["alds-callout-screenshot-tour", "screenshot-tour.tsx", "ScreenshotTour", { ...tourJunk, aspect: "9:19.5", frame: "phone", screenshot: "alds/demo/screenshot-tour/querra-mobile.svg" }, 420],
+    ["alds-pack-label-wrap", "label-wrap-scene.tsx", "LabelWrapScene", wrapJunk, 150],
+  ];
+  for (const [card, file, comp, props, dur] of cases)
+    for (const duration of [dur, "long", -30])
+      for (const frame of [0, Math.round(dur / 2), dur - 1])
+        for (const [w, h] of [[1080, 1920], [1920, 1080]]) {
+          const r = renderPreset(card, file, comp, { ...props, duration }, { frame, dur, w, h, mocks: NO_WEBGL });
+          const where = `${comp} ${props.style ?? ""} ${w}x${h} frame ${frame} duration ${duration}`;
+          assert.equal(r.thrown, null, `${where}: ${r.thrown}`);
+          assert.ok(r.html.length > 1000, `${where}: the frame is drawn`);
+          assert.ok(!/NaN|Infinity/.test(r.html), `${where}: no NaN / Infinity in the markup`);
+          assert.ok(!/explode|bouncy|sideways|teleport|rgb\(0,0,0\)/.test(r.html), `${where}: unknown option values are not used`);
+        }
+});
+
+test("2C: Label-Wrap's card is a light wrapper: Three.js loads only with its scene, on demand", () => {
+  const src = fs.readFileSync(path.join(repo, "alds/src/presets/label-wrap.tsx"), "utf8");
+  const statics = [...src.matchAll(/^\s*import\s+(?!type\b)[^;]*?\bfrom\s+"([^"]+)"/gm)].map((m) => m[1]);
+  for (const heavy of ["three", "@react-three/fiber", "@remotion/three", "./label-wrap-scene"]) assert.ok(!statics.includes(heavy), `label-wrap.tsx does not import ${heavy} statically`);
+  assert.match(src, /import\("\.\/label-wrap-scene"\)/, "the scene is a dynamic import");
+  // loading the card, and the whole preset registry, never touches Three.js
+  const trap = {};
+  for (const spec of ["three", "@react-three/fiber", "@remotion/three"])
+    Object.defineProperty(trap, spec, { enumerable: true, get: () => assert.fail(`${spec} was loaded with the preset registry`) });
+  const strict = makeLoader({ mocks: trap });
+  assert.equal(strict(path.join(wb, "alds-lib/src/presets/label-wrap.tsx")).labelWrapCard.id, "alds-pack-label-wrap");
+  assert.ok(strict(path.join(wb, "alds-lib/src/index.ts")).ALDS_CARDS.some((c) => c.id === "alds-pack-label-wrap"));
+});
+
+test("2C: the Label-Wrap scene is a pure function of the frame, takes uploaded labels only and guards blank / lost WebGL", () => {
+  // the scene and its guard functions (label-wrap-guards.ts); the comments name what is not used
+  const read = (f) => fs.readFileSync(path.join(repo, "alds/src/presets", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  const scene = read("label-wrap-scene.tsx");
+  const code = scene + read("label-wrap-guards.ts");
+  for (const bad of ["Math.random", "Date.now", "new Date", "setTimeout", "setInterval", "requestAnimationFrame", "clock."]) assert.ok(!code.includes(bad), `no ${bad} in the scene`);
+  assert.doesNotMatch(code, /\buseFrame\s*\(/, "no useFrame render loop");
+  assert.match(code, /frameloop="never"/, "the canvas never runs its own loop");
+  // performance.now() is only the timestamp handed to advance(); no pose, light or material reads time
+  assert.deepEqual(code.match(/performance\.now\(\)/g), ["performance.now()"]);
+  assert.match(code, /advance\(performance\.now\(\)\)/);
+  assert.match(code, /import \{[^}]*\bisLocalAsset\b[^}]*\} from "\.\.\/brand"/);
+  assert.match(code, /if \(!isLocalAsset\(src\)\)/, "a label that is not an uploaded local file stops the render");
+  assert.match(code, /\.readPixels\(/, "blank-canvas guard reads the drawn pixels back");
+  assert.match(code, /preserveDrawingBuffer: true/);
+  assert.match(code, /addEventListener\("webglcontextlost"/, "a lost WebGL context is handled");
+  assert.match(code, /cancelRender\(/);
+  // the scene acts on the guards' verdicts (unit-tested below)
+  assert.match(scene, /const problem = labelProblem\(src\);\s*if \(problem\) \{\s*fail\(problem\);\s*return;/, "a rejected label stops before anything loads");
+  assert.match(scene, /bodyMissingAt\(points, ctx\.drawingBufferWidth, ctx\.drawingBufferHeight/);
+});
+
+test("2C: Label-Wrap safeguards decide from plain values: label check, blank-canvas verdict, WebGL messages", () => {
+  const g = load(path.join(wb, "alds-lib/src/presets/label-wrap-guards.ts"));
+  // SAFEGUARD 3: only an uploaded local file is loaded; anything else stops with a message naming the field
+  for (const ok of ["alds/demo/label-wrap/sparkling-yuzu-can.svg", "uploads/my-label.png"]) assert.equal(g.labelProblem(ok), null, ok);
+  for (const [bad, why] of [
+    ["", /is empty\. Upload a wrap-around label image/],
+    [undefined, /is empty/],
+    [null, /is empty/],
+    ["https://cdn.example/label.png", /is set to "https:\/\/cdn\.example\/label\.png", which is not a local image/],
+    ["/abs/label.png", /not a local image/],
+    ["../label.png", /not a local image/],
+    [42, /is set to "42"/],
+  ]) {
+    const m = g.labelProblem(bad);
+    assert.match(m, /^ALDS: the "Label artwork" field of Label-Wrap Pack Shot /, String(bad));
+    assert.match(m, why, String(bad));
+  }
+  assert.match(g.labelLoadError("uploads/x.png"), /^ALDS: the label artwork "uploads\/x\.png" \("Label artwork" field of Label-Wrap Pack Shot\) could not be loaded/);
+
+  // SAFEGUARD 6: the verdict from an RGBA drawing buffer (8 × 8, origin bottom left, as readPixels)
+  const W = 8;
+  const H = 8;
+  const buffer = (...drawn) => {
+    const b = new Uint8Array(W * H * 4);
+    for (const [x, y] of drawn) b[(y * W + x) * 4 + 3] = 255;
+    return b;
+  };
+  const reads = [];
+  const alphaAt = (b) => (x, y) => (reads.push([x, y]), b[(y * W + x) * 4 + 3]);
+  const probes = [{ x: 0, y: 0, z: 0.5 }, { x: 0, y: 0.5, z: 0.5 }, { x: 0, y: -0.5, z: 0.5 }]; // centre, above, below
+  assert.equal(g.bodyMissingAt(probes, W, H, alphaAt(buffer())), true, "transparent at every probe: the package was not drawn");
+  reads.length = 0;
+  assert.equal(g.bodyMissingAt(probes, W, H, alphaAt(buffer([4, 4]))), false, "drawn at the centre");
+  assert.deepEqual(reads, [[4, 4]], "reading stops at the first drawn pixel");
+  assert.equal(g.bodyMissingAt(probes, W, H, alphaAt(buffer([4, 2]))), false, "a drawn pixel at any probe counts");
+  const outside = [{ x: 1.5, y: 0, z: 0.5 }, { x: 0, y: -0.99, z: 0.5 }, { x: 0, y: 0, z: 1.2 }];
+  assert.equal(g.bodyMissingAt(outside, W, H, alphaAt(buffer([4, 4]))), null, "off-screen or beyond the far plane: no verdict");
+  assert.equal(g.bodyMissingAt([outside[2], probes[0]], W, H, alphaAt(buffer())), true, "a skipped point does not hide a blank frame");
+
+  // SAFEGUARD 4, 5, 6: messages
+  for (const e of [new Error("Error creating WebGL context."), "THREE.WebGLRenderer: Context Lost.", new Error("GPU process isn't usable")]) {
+    const m = g.sceneMessage(e);
+    assert.match(m, /^ALDS: WebGL is not available in this render browser, so Label-Wrap Pack Shot cannot draw its 3D package/, String(e));
+    assert.match(m, /--gl=angle.*--gl=swangle/);
+  }
+  assert.equal(g.sceneMessage(new Error("bad geometry")), "ALDS: Label-Wrap Pack Shot could not draw its 3D scene (bad geometry). Check the packaging and label settings, then export again.");
+  assert.ok(g.webglMessage(new Error("x".repeat(500))).length < 600, "the reason is shortened");
+  assert.match(g.contextLostMessage(false), /lost its WebGL context.*Reload the preview/);
+  assert.doesNotMatch(g.contextLostMessage(true), /Reload the preview/, "a render is cancelled: nothing to reload");
+  assert.match(g.blankFrameMessage(37), /^ALDS: the 3D package was not drawn at frame 37 of Label-Wrap Pack Shot/);
+});
+
+// Review fix: Label-Wrap sized its name for 0.56 em per character with no line limit, so a long or upper-case
+// name in a wide face (Montserrat) wrapped to three lines and pushed the block into the 9:16 caption zone.
+test("2C: Label-Wrap clamps name and detail to two lines and keeps the text block inside the safe area", () => {
+  const layout = load(path.join(wb, "alds-lib/src/layout.ts"));
+  const NAME = "EXTRA SPARKLING YUZU & LIME SELTZER"; // 35 characters, upper case
+  const SUB = "Zero sugar · 330 ml · Natural yuzu and lime flavour with a squeeze of grapefruit · $2.49 each, 4 for $8.99";
+  const css = (html, key, prop) => {
+    const m = html.match(new RegExp(`data-alds-field="${key}" style="([^"]*)"`));
+    assert.ok(m, `${key} found`);
+    return new RegExp(`(?:^|;)${prop}:([^;]+)`).exec(m[1])?.[1];
+  };
+  for (const [w, h] of [[1080, 1920], [1080, 1350]])
+    for (const textPos of ["bottom", "top"])
+      for (const brand of [{}, { displayFont: "Montserrat", bodyFont: "Montserrat" }]) {
+        const where = `${w}x${h} ${textPos} ${brand.displayFont ?? "default fonts"}`;
+        const { stub } = remotionStub(false);
+        Object.assign(stub, { useCurrentFrame: () => 140, useVideoConfig: () => ({ width: w, height: h, fps: 30, durationInFrames: 150, id: "t", defaultProps: {}, props: {} }) });
+        const mod = makeLoader({ mocks: { remotion: stub, ...NO_WEBGL } })(path.join(wb, "alds-lib/src/presets/label-wrap-scene.tsx"));
+        const props = { ...aldsBridge.cardProps(CARDS["alds-pack-label-wrap"], {}, { duration: 150, textPos, name: NAME, sub: SUB }), brand };
+        const html = renderToStaticMarkup(React.createElement(mod.LabelWrapScene, props));
+        const u = Math.min(w, h) / 1080;
+        const safe = layout.safeInsets(w, h);
+        const top = Number(/<div style="position:absolute;left:[\d.]+px;right:[\d.]+px;top:(-?[\d.]+)px;text-align:center">/.exec(html)?.[1]);
+        assert.ok(Number.isFinite(top), `${where}: text block found`);
+        const px = (key) => Number(/\d+ ([\d.]+)px\//.exec(css(html, key, "font"))[1]);
+        const nameLines = Number(css(html, "name", "-webkit-line-clamp"));
+        const subLines = Number(css(html, "sub", "-webkit-line-clamp"));
+        assert.equal(nameLines, 2, `${where}: the long name is set on two clamped lines`);
+        assert.equal(subLines, 2, `${where}: the detail line is clamped to two lines`);
+        assert.ok(px("name") >= 44 * u - 0.01, `${where}: the name stays at a readable size (${px("name")} px)`);
+        // the block as drawn: kicker line, the name's mask padding (10u + 12u) and lines, the detail lines
+        const blockH = px("kicker") * 1.3 + 22 * u + px("name") * 1.05 * nameLines + px("sub") * 1.35 * subLines;
+        assert.ok(top >= safe.top - 0.5, `${where}: block top ${top.toFixed(0)} ≥ safe top ${safe.top.toFixed(0)}`);
+        assert.ok(top + blockH <= h - safe.bottom + 0.5, `${where}: block bottom ${(top + blockH).toFixed(0)} ≤ ${(h - safe.bottom).toFixed(0)}`);
+      }
+});
+
+// Review fix: a ±20 % nudge moved the block up to 384 px past the top or bottom edge of the safe area. The
+// un-nudged top and bottom positions are the edges of the text zone, so every nudged block must lie between them.
+test("2C: Dual-Layer Reveal's text nudge never moves the block into the top or bottom UI zone", () => {
+  const layout = load(path.join(wb, "alds-lib/src/layout.ts"));
+  const safe = layout.safeInsets(1080, 1920);
+  const topOf = (textPos, textNudge) => {
+    const r = renderPreset("alds-reveal-dual-layer", "dual-layer-reveal.tsx", "DualLayerReveal", { duration: 150, textPos, textNudge }, { frame: 120, dur: 150 });
+    assert.equal(r.thrown, null, String(r.thrown));
+    const top = Number(/<div style="position:absolute;left:[\d.]+px;width:[\d.]+px;top:(-?[\d.]+)px;text-align:center">/.exec(r.html)?.[1]);
+    assert.ok(Number.isFinite(top), `${textPos} ${textNudge}: text block found`);
+    return top;
+  };
+  const highest = topOf("top", 0); // the block at the top of the text zone
+  const lowest = topOf("bottom", 0); // the block ending at the bottom of the text zone
+  assert.ok(highest >= safe.top && lowest > highest);
+  assert.equal(topOf("top", -20), highest, "nudged up from the top: stays at the top of the safe area");
+  assert.equal(topOf("bottom", 20), lowest, "nudged down from the bottom: stays above the caption zone");
+  assert.ok(topOf("top", 20) > highest && topOf("bottom", -20) < lowest, "nudges inside the zone still move the block");
+  for (const n of [-20, 20]) {
+    const c = topOf("center", n);
+    assert.ok(c >= highest && c <= lowest, `centre ${n}: ${c} within [${highest}, ${lowest}]`);
+  }
+});
+
+test("2C: the Wavelet commercial's summary names the camera angle its pack shots use", () => {
+  const c = commercial("wavelet-sparkling");
+  const angles = allClips(c.build()).filter((k) => k.cardId === "alds-pack-label-wrap").map((k) => k.props.camAngle ?? "above");
+  for (const [word, angle] of [["low", "low"], ["high", "high"], ["eye", "eye"]])
+    if (new RegExp(`\\b${word}\\b`, "i").test(c.summary)) assert.ok(angles.includes(angle), `the summary says "${word}" but the pack shots use ${angles.join(", ")}`);
+  assert.match(c.summary, /\bhigh angle\b/);
 });

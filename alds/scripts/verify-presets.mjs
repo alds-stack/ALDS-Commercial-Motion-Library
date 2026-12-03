@@ -15,6 +15,11 @@
 // frames not blank. It does not check layout, other aspect ratios or other machines. Each entry
 // records the machine it was checked on (OS, CPU, graphics, Node and Remotion versions).
 //
+// WebGL presets (`webgl: true`) render in one browser tab (ALDS_WEBGL_CONCURRENCY=2 allows two) and only
+// while no other render runs; every render, and the WebGL check of the machine at the start, waits while a WebGL
+// render runs, in any checkout on this machine (workbench/scripts/render-slots.mjs). A wait gives up after
+// 30 minutes (ALDS_RENDER_SLOT_WAIT_SECONDS changes that) and the run stops with the reason.
+//
 // Needs: workbench dependencies installed (cd workbench && npm install), ffmpeg/ffprobe.
 // Offline / sandboxed machines: set REMOTION_BROWSER_EXECUTABLE to a chrome-headless-shell.
 import { spawnSync } from "node:child_process";
@@ -25,6 +30,8 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 // One public/ copy per render (shared with the Workbench export), so parallel renders never delete each other's files
 import { prepareRenderPublic } from "../../workbench/scripts/render-public.mjs";
+// WebGL render policy: WebGL presets render in one browser tab and never beside another render (render-slots.mjs)
+import { explainWebglFailure, waitForRenderSlot, webglConcurrency } from "../../workbench/scripts/render-slots.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const wb = join(repo, "workbench");
@@ -51,6 +58,7 @@ const indexSrc = readFileSync(join(repo, "alds", "src", "index.ts"), "utf8");
 const cardFiles = [...indexSrc.matchAll(/from "\.\/presets\/([\w-]+)"/g)].map((m) => m[1]);
 const ids = [];
 const overlay = new Set();
+const webgl = new Set();
 for (const f of cardFiles) {
   const src = readFileSync(join(repo, "alds", "src", "presets", `${f}.tsx`), "utf8");
   for (const m of src.matchAll(/^\s*id: "(alds-[\w-]+)"/gm)) {
@@ -58,6 +66,7 @@ for (const f of cardFiles) {
     // transitions are empty at both ends and one flat colour at full cover (mid-clip) by design:
     // sample them while their edges are moving instead
     if (/overlay: true/.test(src)) overlay.add(m[1]);
+    if (/webgl: true/.test(src)) webgl.add(m[1]);
   }
 }
 const targets = ids.filter((id) => !only || only.has(id));
@@ -68,6 +77,20 @@ run(process.execPath, [join(wb, "scripts", "gen-index.mjs")], { cwd: wb });
 const { dir: renderPublic, cleanup: dropRenderPublic } = prepareRenderPublic(wb, "verify-presets");
 process.on("exit", dropRenderPublic); // every exit path removes the copy; a killed process leaves it for the 24 h sweep
 mkdirSync(outDir, { recursive: true });
+
+// The render slot this process holds (render-slots.mjs). A wait that gives up returns no slot: the run stops
+// with the reason and holds nothing.
+let heldSlot = null;
+process.on("exit", () => heldSlot?.release()); // a killed process leaves its slot file, pruned once its process id is gone
+const holdSlot = (job) => {
+  const slot = waitForRenderSlot(job);
+  if (!slot.ok) fail(slot.message);
+  heldSlot = slot;
+};
+const dropSlot = () => {
+  heldSlot?.release();
+  heldSlot = null;
+};
 
 /** The machine this run renders on (decision D8). The WebGL renderer is read from the same headless
  *  browser and GL backend (angle, as in workbench/remotion.config.ts) that the renders use. */
@@ -104,18 +127,30 @@ const renderEnvironment = async () => {
   }
   return env;
 };
+// Opening the headless browser with a WebGL context is render work too: it takes a DOM render slot (so it
+// waits while a WebGL render runs) and releases it right after.
+holdSlot({ webgl: false, label: "verify-presets render environment" });
 const environment = await renderEnvironment();
+dropSlot();
 console.log(`environment: ${environment.os} · ${environment.cpu} · ${environment.graphics.webglRenderer} · Node ${environment.node} · Remotion ${environment.remotion}`);
 
 const cli = join(wb, "node_modules", "@remotion", "cli", "remotion-cli.js");
+const glTabs = webglConcurrency(process.env);
+if (glTabs.warning && targets.some((id) => webgl.has(id))) console.warn(`verify-presets: ${glTabs.warning}`);
 const results = {};
 for (const id of targets) {
   const mp4 = join(outDir, `${id}.mp4`);
+  // one render slot per preset: waits while a WebGL render runs, and a WebGL preset waits for every render
+  holdSlot({ webgl: webgl.has(id), label: `verify-presets ${id}` });
   process.stdout.write(`• ${id} … `);
-  const r = run(process.execPath, [cli, "render", "src/remotion/index.ts", id, mp4, `--public-dir=${renderPublic}`, "--codec=h264", "--log=error"], { cwd: wb });
+  const glArgs = webgl.has(id) ? [`--concurrency=${glTabs.concurrency}`] : [];
+  const r = run(process.execPath, [cli, "render", "src/remotion/index.ts", id, mp4, `--public-dir=${renderPublic}`, "--codec=h264", "--log=error", ...glArgs], { cwd: wb });
+  dropSlot();
   if (r.status !== 0) {
     console.log("FAILED (render)");
     console.log((r.stderr || r.stdout).split("\n").filter((l) => /error/i.test(l)).slice(0, 6).join("\n"));
+    const glError = webgl.has(id) && explainWebglFailure(`${r.stderr ?? ""}\n${r.stdout ?? ""}`.split("\n"));
+    if (glError) console.log(glError);
     results[id] = { ok: false, reason: "render failed" };
     continue;
   }

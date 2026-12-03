@@ -1,8 +1,11 @@
 import tessel from "../../config/clients/tessel-goods.json";
 import kilo from "../../config/clients/kilo-labs.json";
+import foamwell from "../../config/clients/foamwell.json";
+import querra from "../../config/clients/querra.json";
+import wavelet from "../../config/clients/wavelet.json";
 
 /**
- * Three complete 9:16 demo commercials built only from ALDS presets and original placeholder art.
+ * Complete 9:16 demo commercials built only from ALDS presets and original placeholder art.
  * They are ordinary Workbench projects: open one from the ALDS tab and every clip is editable on
  * the timeline / inspector / canvas. The same data is registered as Remotion compositions
  * (`ALDS-<id>`) so the CLI renders exactly what the editor shows. No music is bundled: add your
@@ -263,6 +266,192 @@ const service = (): CommercialProject => {
   ]);
 };
 
+// 4 — sneaker cleaning foam, before/after as the hook (client: Foamwell, graphite + mint).
+// Dual-Layer Reveal twice: a before/after wipe that stops half-way, then a lift of the bottle over the clean shoe.
+const DL = "alds/demo/dual-layer";
+const foam = (): CommercialProject => {
+  const { clips, cuts } = sequence("foam", [
+    {
+      cardId: "alds-reveal-dual-layer",
+      sec: 5.2,
+      label: "Hook · before / after wipe",
+      props: {
+        kicker: "FOAMWELL · SNEAKER FOAM",
+        headline: "Ten minutes to\n*box-fresh.*",
+        sub: "Lifts mud, salt and scuffs from knit, leather and suede.",
+        labelA: "BEFORE",
+        labelB: "AFTER",
+        imageA: `${DL}/sneaker-before.svg`,
+        imageB: `${DL}/sneaker-after.svg`,
+        style: "wipe",
+        direction: "rtl",
+        revealStart: 14,
+        revealLen: 40,
+        holdAt: 50,
+        sweep: true,
+        exit: "none",
+      },
+    },
+    {
+      cardId: "alds-reveal-dual-layer",
+      sec: 3.8,
+      label: "Product lift",
+      props: {
+        kicker: "ONE BOTTLE · 40 CLEANS",
+        headline: "One pump.\n*Any sneaker.*",
+        sub: "Plant-based foam. No soaking, no machine.",
+        imageA: `${DL}/sneaker-after.svg`,
+        imageB: `${DL}/foam-bottle.svg`,
+        fitB: "contain",
+        zoomB: 0.44,
+        focusBY: 58,
+        tintA: "background",
+        tintAmtA: 0.3,
+        style: "lift",
+        direction: "btt",
+        revealStart: 8,
+        revealLen: 34,
+        depthBlur: 12,
+        labels: false,
+        textPos: "top",
+        exit: "none",
+      },
+    },
+    {
+      cardId: "alds-cta-offer",
+      sec: 3.6,
+      label: "Offer + CTA",
+      props: {
+        product: `${DL}/foam-bottle.svg`,
+        headline: "The starter kit.",
+        oldPrice: "$32",
+        newPrice: "$24",
+        badge: "-25%",
+        cta: "Shop the kit",
+        fineprint: "Foam, soft brush and microfibre cloth. Free returns for 30 days.",
+        exit: "none",
+      },
+    },
+    { cardId: "alds-end-lockup", sec: 3.4, label: "End card", props: {} },
+  ]);
+  return project("Foamwell sneaker foam · 9:16", foamwell, clips, [
+    over("foam-t1", "alds-tr-band-wipe", cuts[0], 22, { direction: "up" }, "Wipe"),
+    over("foam-t2", "alds-tr-iris", cuts[1], 20, { originX: 50, originY: 55 }, "Iris"),
+    over("foam-t3", "alds-tr-band-wipe", cuts[2], 22, { direction: "right", bands: "2" }, "Wipe"),
+  ]);
+};
+
+// 5 — AI analytics SaaS (client: Querra, navy + periwinkle). Screenshot Feature Tour is the hero:
+// overview, three feature stops with callout cards, pull back to the closing line.
+const querraAd = (): CommercialProject => {
+  const { clips, cuts } = sequence("qra", [
+    {
+      cardId: "alds-type-headline",
+      sec: 2.4,
+      label: "Hook headline",
+      props: {
+        kicker: "QUERRA · AI ANALYTICS",
+        text: "Still writing SQL\nfor *one chart?*",
+        sub: "Ask your data in plain English instead.",
+        entrance: "slam",
+        stagger: 0.08,
+        exit: "none",
+      },
+    },
+    {
+      cardId: "alds-callout-screenshot-tour",
+      sec: 11.8,
+      label: "Product tour (hero)",
+      props: {
+        screenshot: "alds/demo/screenshot-tour/querra-dashboard.svg",
+        url: "app.querra.example/reports/q3-review",
+        kicker: "PLAIN-ENGLISH ANALYTICS",
+        headline: "Just ask *Querra.*",
+        outro: "Answers your whole team *can trust.*",
+        s1Title: "Ask in plain English",
+        s1Text: "Type a question. No SQL, no setup.",
+        s2Title: "Insights in seconds",
+        s2Text: "A chart and a clear answer, pinned to your report.",
+        s3Title: "Share with your team",
+        s3Text: "Invite anyone. Everyone sees the same live numbers.",
+        s4Title: "",
+        delay: 1.2,
+        exit: "none",
+      },
+    },
+    { cardId: "alds-end-lockup", sec: 3.4, label: "End card", props: {} },
+  ]);
+  return project("Querra AI analytics · 9:16", querra, clips, [
+    over("qra-t1", "alds-tr-band-wipe", cuts[0], 22, { direction: "left" }, "Wipe"),
+    over("qra-t2", "alds-tr-iris", cuts[1], 20, { originX: 50, originY: 45 }, "Iris"),
+  ]);
+};
+
+// 6 — sparkling water pack shot (client: Wavelet, deep sea teal + yuzu). Mixed DOM + WebGL: the
+// Label-Wrap Pack Shot (Three.js) between DOM type, transitions and the end card. A commercial with a
+// WebGL clip renders in one browser tab (workbench/scripts/render-slots.mjs).
+const LW = "alds/demo/label-wrap/sparkling-yuzu-can.svg";
+const waveletAd = (): CommercialProject => {
+  const { clips, cuts } = sequence("wave", [
+    {
+      cardId: "alds-type-headline",
+      sec: 2.2,
+      label: "Hook headline",
+      props: {
+        kicker: "NEW FROM WAVELET",
+        text: "Zero sugar.\n*All sparkle.*",
+        sub: "Yuzu and lime in lightly sparkling water.",
+        stagger: 0.08,
+        exit: "none",
+      },
+    },
+    {
+      cardId: "alds-pack-label-wrap",
+      sec: 5.4,
+      label: "3D pack shot (hero)",
+      props: {
+        label: LW,
+        shape: "can",
+        kicker: "NEW · LIGHTLY SPARKLING",
+        name: "Wavelet Yuzu & Lime",
+        sub: "Zero sugar · 330 ml · $2.49",
+        turns: 1,
+        spinDur: 2.6,
+        camAngle: "above",
+        exit: "none",
+      },
+    },
+    {
+      cardId: "alds-pack-label-wrap",
+      sec: 3.6,
+      label: "3D pack shot · lid angle",
+      props: {
+        label: LW,
+        shape: "can",
+        kicker: "PER CAN",
+        name: "0 g sugar · 2 kcal",
+        sub: "Natural yuzu and lime flavour. Serve ice cold.",
+        textPos: "top",
+        entrance: "none",
+        turns: 0.3,
+        restAngle: 6,
+        spinDur: 2,
+        camAngle: "high",
+        size: 1.08,
+        lightSide: "right",
+        dolly: 0.12,
+        exit: "none",
+      },
+    },
+    { cardId: "alds-end-lockup", sec: 3.4, label: "End card", props: {} },
+  ]);
+  return project("Wavelet Yuzu & Lime · 9:16", wavelet, clips, [
+    over("wave-t1", "alds-tr-iris", cuts[0], 20, { originX: 50, originY: 42 }, "Iris"),
+    over("wave-t2", "alds-tr-band-wipe", cuts[1], 22, { direction: "up" }, "Wipe"),
+    over("wave-t3", "alds-tr-band-wipe", cuts[2], 22, { direction: "right", bands: "2" }, "Wipe"),
+  ]);
+};
+
 export const ALDS_COMMERCIALS: Commercial[] = [
   {
     id: "tote",
@@ -284,6 +473,27 @@ export const ALDS_COMMERCIALS: Commercial[] = [
     summary: "Creator / brand service ad on the ALDS default theme, closing on the premium end card.",
     client: "ALDS default profile",
     build: service,
+  },
+  {
+    id: "sneaker-foam",
+    name: "Foamwell sneaker foam",
+    summary: "Before/after hook: Dual-Layer Reveal wipe, bottle lift over the clean shoe, starter-kit offer, end card.",
+    client: "Foamwell (example client profile)",
+    build: foam,
+  },
+  {
+    id: "querra-analytics",
+    name: "Querra AI analytics",
+    summary: "SaaS product tour: slam headline hook, Screenshot Feature Tour with three feature stops and a closing line, end card.",
+    client: "Querra (example client profile)",
+    build: querraAd,
+  },
+  {
+    id: "wavelet-sparkling",
+    name: "Wavelet sparkling water",
+    summary: "Mixed DOM + WebGL: headline hook, 3D Label-Wrap Pack Shot spin, a high angle onto the lid with the key facts, end card.",
+    client: "Wavelet (example client profile)",
+    build: waveletAd,
   },
 ];
 

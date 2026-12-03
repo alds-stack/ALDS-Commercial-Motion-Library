@@ -1,0 +1,22 @@
+{
+  "$comment": "Example client profile (fictional brand used by the sneaker-foam demo). Only overrides are stored; every other field falls back to alds/config/brand.json.",
+  "name": "Foamwell",
+  "overrides": {
+    "name": "Foamwell",
+    "tagline": "Box-fresh in ten minutes.",
+    "cta": "Get the starter kit",
+    "url": "foamwell.example",
+    "handle": "@foamwell",
+    "logo": "alds/clients/foamwell-mark.svg",
+    "background": "#0A1011",
+    "surface": "#142022",
+    "text": "#F2FAF8",
+    "muted": "#8EA5A2",
+    "accent": "#4DE1C6",
+    "accentText": "#032420",
+    "displayFont": "Inter",
+    "bodyFont": "Inter",
+    "radius": 16,
+    "grain": 0.04
+  }
+}

@@ -33,8 +33,40 @@ function fixture(t) {
   return dir;
 }
 
+// ALDS Phase 2C: the render slot registry (scripts/render-slots.mjs) is one folder for the whole machine. These
+// tests never touch the real one: ALDS_RENDER_SLOTS_DIR points at a temp folder for this file, and
+// slotRegistry(t) gives a test an empty folder of its own.
+const loadSlots = () => import(pathToFileURL(path.join(wb, "scripts/render-slots.mjs")).href);
+const SLOTS_BASE = fs.mkdtempSync(path.join(os.tmpdir(), "alds-slots-"));
+process.env.ALDS_RENDER_SLOTS_DIR = SLOTS_BASE;
+process.on("exit", () => fs.rmSync(SLOTS_BASE, { recursive: true, force: true }));
+const slotRegistry = t => {
+  const dir = fs.mkdtempSync(path.join(SLOTS_BASE, "t-"));
+  process.env.ALDS_RENDER_SLOTS_DIR = dir;
+  t.after(() => { process.env.ALDS_RENDER_SLOTS_DIR = SLOTS_BASE; });
+  return dir;
+};
+/** Sets an environment variable for one test. */
+const withEnv = (t, key, value) => {
+  const prev = process.env[key];
+  process.env[key] = value;
+  t.after(() => (prev === undefined ? delete process.env[key] : (process.env[key] = prev)));
+};
+const slotFiles = dir => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith(".json")) : []);
+const readSlots = dir => slotFiles(dir).map(f => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
+/** A slot entry as another render process writes it; by default that process is our parent, which is alive. */
+const writeSlot = (dir, entry = {}, name = `other-${Math.random().toString(36).slice(2)}.json`) => {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, JSON.stringify({ pid: process.ppid, label: "other render", webgl: false, started: new Date().toISOString(), host: os.hostname(), ...entry }));
+  return file;
+};
+const GL_PROJECT = { name: "Label wrap", tracks: [{ id: "a", clips: [{ cardId: "alds-end-lockup" }] }, { id: "b", clips: [{ cardId: "alds-pack-label-wrap" }] }] };
+const DOM_PROJECT = { name: "Spotlight", tracks: [{ id: "a", clips: [{ cardId: "alds-reveal-spotlight" }, { cardId: "alds-end-lockup" }] }] };
+
 test("failed asset copy ends the export response, cleans props and permits a retry", async t => {
   const dir = fixture(t);
+  const slots = slotRegistry(t);
   const broken = path.join(dir, "public/broken.png");
   fs.symlinkSync(path.join(dir, "missing.png"), broken);
   let launches = 0;
@@ -50,6 +82,7 @@ test("failed asset copy ends the export response, cleans props and permits a ret
     } },
     // ALDS R7: the export's public/ copy comes from this helper (real code, fixture folders)
     "./scripts/render-public.mjs": await import(pathToFileURL(path.join(wb, "scripts/render-public.mjs")).href),
+    "./scripts/render-slots.mjs": await loadSlots(),
   };
   const mod = { exports: {} };
   new Function("require", "module", "exports", compile("vite.config.ts", dir))(
@@ -77,6 +110,7 @@ test("failed asset copy ends the export response, cleans props and permits a ret
   assert.match(failed.body.error, /素材同步失败/);
   assert.equal(launches, 0);
   assert.deepEqual(fs.readdirSync(path.join(dir, "exports")), []);
+  assert.deepEqual(slotFiles(slots), [], "the failed export released its render slot");
 
   fs.unlinkSync(broken);
   fs.writeFileSync(path.join(dir, "public/asset.txt"), "valid asset");
@@ -306,8 +340,9 @@ test("R7: a render folder that cannot be removed yet does not fail the render", 
   assert.throws(() => failingCopy.prepareRenderPublic(root, "nospace"), /ENOSPC/, "the copy error is reported, not the cleanup error");
 });
 
-test("R7: a terminal render-commercials run does not delete the folder of a running Workbench export", async t => {
-  const helper = await loadRenderPublic().catch(() => null);
+// A fixture repository for the real alds/scripts/render-commercials.mjs: a workbench folder and the
+// commercial registry it compiles (alds/src/commercials/index.ts, which imports only JSON).
+function commercialsFixture(t, index) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "shotcraft-r7-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const w = path.join(root, "workbench");
@@ -315,6 +350,45 @@ test("R7: a terminal render-commercials run does not delete the folder of a runn
   fs.writeFileSync(path.join(w, "public/alds/tote.svg"), "<svg/>");
   fs.mkdirSync(path.join(w, "node_modules/@remotion/cli"), { recursive: true });
   fs.writeFileSync(path.join(w, "proj-stub.ts"), "");
+  fs.cpSync(path.join(repoRoot, "alds/config/clients"), path.join(root, "alds/config/clients"), { recursive: true });
+  fs.mkdirSync(path.join(root, "alds/src/commercials"), { recursive: true });
+  fs.writeFileSync(path.join(root, "alds/src/commercials/index.ts"), index ?? fs.readFileSync(path.join(repoRoot, "alds/src/commercials/index.ts"), "utf8"));
+  return { root, w };
+}
+
+// Runs the script with renders mocked (spawnSync) and its console captured.
+async function runCommercialsScript(root, { argv = [], spawnSync = () => ({ status: 0, stdout: "duration=1\n", stderr: "" }), env = {} } = {}) {
+  const scriptFile = path.join(root, "alds/scripts/render-commercials.mjs");
+  const source = fs.readFileSync(path.join(repoRoot, "alds/scripts/render-commercials.mjs"), "utf8")
+    .replace(/^#![^\n]*\n/, "")
+    .replaceAll("import.meta.url", JSON.stringify(pathToFileURL(scriptFile).href));
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const scriptMocks = {
+    "node:child_process": { spawnSync },
+    // the Workbench's own TypeScript, which createRequire(<workbench>/package.json) finds in a real checkout
+    "node:module": { createRequire: base => { assert.equal(base, path.join(root, "workbench", "package.json")); return require; } },
+    "../../workbench/scripts/render-public.mjs": await loadRenderPublic(),
+    "../../workbench/scripts/render-slots.mjs": await loadSlots(),
+  };
+  class Exit extends Error { constructor(c) { super(); this.code = c; } }
+  const out = { exitCode: undefined, logs: [], errors: [], warnings: [] };
+  const onExit = [];
+  try {
+    new Function("require", "module", "exports", "process", "console", code)(
+      id => Object.hasOwn(scriptMocks, id) ? scriptMocks[id] : require(id), { exports: {} }, {},
+      { argv: ["node", "render-commercials.mjs", ...argv], execPath: process.execPath, env, platform: process.platform,
+        on: (ev, fn) => { if (ev === "exit") onExit.push(fn); },
+        exit: c => { for (const fn of onExit) fn(c); throw new Exit(c); } },
+      { log: (...a) => out.logs.push(a.join(" ")), error: (...a) => out.errors.push(a.join(" ")), warn: (...a) => out.warnings.push(a.join(" ")) },
+    );
+  } catch (e) { if (!(e instanceof Exit)) throw e; out.exitCode = e.code; }
+  return out;
+}
+
+test("R7: a terminal render-commercials run does not delete the folder of a running Workbench export", async t => {
+  const helper = await loadRenderPublic();
+  const { root, w } = commercialsFixture(t);
+  const slots = slotRegistry(t);
 
   // 1. A Workbench export whose render never finishes
   let exportArgs;
@@ -328,7 +402,8 @@ test("R7: a terminal render-commercials run does not delete the folder of a runn
       child.stderr = new EventEmitter();
       return child; // never emits close
     }, spawnSync: () => ({ status: 1, stdout: "" }) },
-    ...(helper ? { "./scripts/render-public.mjs": helper } : {}),
+    "./scripts/render-public.mjs": helper,
+    "./scripts/render-slots.mjs": await loadSlots(),
   };
   const mod = { exports: {} };
   new Function("require", "module", "exports", compile("vite.config.ts", w))(
@@ -346,54 +421,41 @@ test("R7: a terminal render-commercials run does not delete the folder of a runn
   const publicDir = exportArgs.find(a => a.startsWith("--public-dir=")).slice("--public-dir=".length);
   assert.ok(fs.existsSync(path.join(publicDir, "alds/tote.svg")), "export has its assets");
 
-  // 2. Meanwhile, the ALDS commercial script runs in a terminal (renders mocked as instant successes)
-  const scriptFile = path.join(root, "alds/scripts/render-commercials.mjs");
-  const source = fs.readFileSync(path.join(repoRoot, "alds/scripts/render-commercials.mjs"), "utf8")
-    .replace(/^#![^\n]*\n/, "")
-    .replaceAll("import.meta.url", JSON.stringify(pathToFileURL(scriptFile).href));
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const scriptMocks = {
-    "node:child_process": { spawnSync: () => ({ status: 0, stdout: "duration=1\n", stderr: "" }) },
-    ...(helper ? { "../../workbench/scripts/render-public.mjs": helper } : {}),
-  };
-  class Exit extends Error { constructor(c) { super(); this.code = c; } }
-  let exitCode;
-  const onExit = [];
-  try {
-    new Function("require", "module", "exports", "process", "console", code)(
-      id => Object.hasOwn(scriptMocks, id) ? scriptMocks[id] : require(id), { exports: {} }, {},
-      { argv: ["node", "render-commercials.mjs", "power-puck"], execPath: process.execPath, env: {}, platform: process.platform,
-        on: (ev, fn) => { if (ev === "exit") onExit.push(fn); },
-        exit: c => { for (const fn of onExit) fn(c); throw new Exit(c); } },
-      { log() {}, error() {} },
-    );
-  } catch (e) { if (!(e instanceof Exit)) throw e; exitCode = e.code; }
+  // 2. Meanwhile, the ALDS commercial script runs in a terminal (renders mocked as instant successes).
+  // Both are DOM-only, so the script's render slot is granted beside the export's.
+  const { exitCode } = await runCommercialsScript(root, { argv: ["power-puck"] });
   assert.equal(exitCode, 0, "the script itself succeeded");
   assert.ok(fs.existsSync(path.join(publicDir, "alds/tote.svg")), "the running export's public folder must survive the script");
+  assert.deepEqual(readSlots(slots).map(s => s.label), ['Workbench export "Running export"'], "the script released its slot, the export still holds its own");
 });
 
 // —— ALDS R6: export endpoint reliability ——
 // The real vite.config.ts export middleware with mocked renderer processes and streams.
 async function exportHarness(t, { spawnSync = () => ({ status: 1, stdout: "", stderr: "" }), fsOverrides = {} } = {}) {
   const dir = fixture(t);
+  const slots = slotRegistry(t);
   fs.writeFileSync(path.join(dir, "public/asset.txt"), "asset");
   const children = [];
+  const ctl = { spawnError: null }; // set to make spawn throw synchronously
   const realFs = await import("node:fs");
   const mocks = {
     vite: { defineConfig: config => config },
     "@vitejs/plugin-react": () => ({}),
     "node:fs": { ...realFs, ...fsOverrides },
     "node:child_process": {
-      spawn: () => {
+      spawn: (_cmd, args) => {
+        if (ctl.spawnError) throw ctl.spawnError;
         const child = new EventEmitter();
         child.stdout = new EventEmitter();
         child.stderr = new EventEmitter();
+        child.args = args;
         children.push(child);
         return child;
       },
       spawnSync,
     },
     "./scripts/render-public.mjs": await import(pathToFileURL(path.join(wb, "scripts/render-public.mjs")).href),
+    "./scripts/render-slots.mjs": await loadSlots(),
   };
   const mod = { exports: {} };
   new Function("require", "module", "exports", compile("vite.config.ts", dir))(
@@ -405,13 +467,19 @@ async function exportHarness(t, { spawnSync = () => ({ status: 1, stdout: "", st
   const jsonRes = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(body) { this.body = JSON.parse(body); } });
   return {
     dir,
+    slots,
+    ctl,
     children,
-    post(body) {
+    send(body) {
       const req = Object.assign(new EventEmitter(), { method: "POST", url: "/" });
       const res = jsonRes();
       middleware(req, res);
       req.emit("data", JSON.stringify(body));
       req.emit("end");
+      return res;
+    },
+    post(body) {
+      const res = this.send(body);
       assert.equal(res.statusCode, 200, JSON.stringify(res.body));
       return res.body.id;
     },
@@ -513,4 +581,442 @@ test("R6c: when ffmpeg fails the alpha result says 'not inspected', and both pro
   const id2 = h2.post({ project: { name: "R6c-missing" }, format: "prores" });
   h2.children[0].emit("close", 0);
   assert.match(h2.status(id2).alpha, /not inspected/);
+});
+
+// —— ALDS Phase 2C: WebGL render policy (scripts/render-slots.mjs) ——
+// WebGL cards render in one browser tab (two only with ALDS_WEBGL_CONCURRENCY=2), and no tracked render
+// (Workbench export, verify-presets, render-commercials) overlaps a WebGL render. DOM renders are unchanged.
+test("WebGL policy: ALDS_WEBGL_CONCURRENCY allows 1 or 2 browser tabs and nothing else", async () => {
+  const { webglConcurrency } = await loadSlots();
+  for (const env of [{}, { ALDS_WEBGL_CONCURRENCY: "" }, { ALDS_WEBGL_CONCURRENCY: "1" }, { REMOTION_CONCURRENCY: "4" }]) {
+    assert.deepEqual(webglConcurrency(env), { concurrency: 1 }, JSON.stringify(env));
+  }
+  assert.deepEqual(webglConcurrency({ ALDS_WEBGL_CONCURRENCY: " 2 " }), { concurrency: 2 });
+  for (const v of ["3", "16"]) {
+    const r = webglConcurrency({ ALDS_WEBGL_CONCURRENCY: v });
+    assert.equal(r.concurrency, 2, v);
+    assert.match(r.warning, new RegExp(`ALDS_WEBGL_CONCURRENCY=${v} is above the WebGL limit of 2 browser tabs; using 2`));
+  }
+  for (const v of ["0", "abc", "1.5", "-2", "2x", "50%"]) {
+    const r = webglConcurrency({ ALDS_WEBGL_CONCURRENCY: v });
+    assert.equal(r.concurrency, 1, v);
+    assert.match(r.warning, /^ignoring ALDS_WEBGL_CONCURRENCY=".*" \(expected 1 or 2\)/);
+  }
+});
+
+test("WebGL policy: projectUsesWebgl finds a WebGL clip on any track; WEBGL_CARD_IDS matches the presets", async () => {
+  const { projectUsesWebgl, WEBGL_CARD_IDS } = await loadSlots();
+  assert.equal(projectUsesWebgl(GL_PROJECT), true);
+  assert.equal(projectUsesWebgl(DOM_PROJECT), false);
+  assert.equal(projectUsesWebgl({ tracks: [{ clips: [{ cardId: "x-alds-webgl-probe" }] }] }), true, "the hidden WebGL experiment card");
+  for (const junk of [null, undefined, {}, { tracks: "x" }, { tracks: [null, { clips: {} }, { clips: [null] }] }]) {
+    assert.equal(projectUsesWebgl(junk), false, JSON.stringify(junk));
+  }
+  // drift guard: every preset flagged `webgl: true` is listed, and every listed id exists
+  const presets = path.join(repoRoot, "alds/src/presets");
+  const flagged = [];
+  for (const f of fs.readdirSync(presets).filter(f => f.endsWith(".tsx"))) {
+    const src = fs.readFileSync(path.join(presets, f), "utf8");
+    if (/webgl: true/.test(src)) for (const m of src.matchAll(/^\s*id: "(alds-[\w-]+)"/gm)) flagged.push(m[1]);
+  }
+  const probe = /WEBGL_PROBE_ID = "([\w-]+)"/.exec(fs.readFileSync(path.join(repoRoot, "alds/experiments/webgl-feasibility/card.tsx"), "utf8"))[1];
+  assert.ok(flagged.includes("alds-pack-label-wrap"), "the label-wrap preset is flagged webgl: true");
+  assert.deepEqual([...WEBGL_CARD_IDS].sort(), [...flagged, probe].sort());
+});
+
+test("WebGL policy: a WebGL slot excludes every render, DOM renders share, release removes the file", async t => {
+  const { acquireRenderSlot } = await loadSlots();
+  const dir = slotRegistry(t);
+
+  const dom1 = acquireRenderSlot({ webgl: false, label: "dom one" });
+  const dom2 = acquireRenderSlot({ webgl: false, label: "dom two" });
+  assert.ok(dom1.ok && dom2.ok, "DOM renders run side by side as before");
+  assert.equal(slotFiles(dir).length, 2);
+  const gl = acquireRenderSlot({ webgl: true, label: "gl" });
+  assert.equal(gl.ok, false, "a WebGL render waits for every render");
+  assert.deepEqual(gl.holders.map(h => h.label).sort(), ["dom one", "dom two"]);
+  assert.match(gl.message, /^Another render is running: dom (one|two) \(process \d+, started \d\d:\d\d\); dom (one|two) /);
+  assert.match(gl.message, /this project contains a WebGL card, and WebGL renders run alone/);
+  assert.ok(gl.message.includes(`If no render is actually running, delete ${path.join(dir, String(process.pid))}-`), `names the slot files by full path: ${gl.message}`);
+  dom1.release();
+  dom1.release(); // idempotent
+  dom2.release();
+  assert.deepEqual(slotFiles(dir), []);
+
+  const gl2 = acquireRenderSlot({ webgl: true, label: "gl" });
+  assert.ok(gl2.ok);
+  const [entry] = readSlots(dir);
+  assert.deepEqual(Object.keys(entry).sort(), ["host", "label", "pid", "started", "webgl"]);
+  assert.deepEqual([entry.pid, entry.label, entry.webgl, entry.host], [process.pid, "gl", true, os.hostname()]);
+  for (const webgl of [false, true]) {
+    const r = acquireRenderSlot({ webgl, label: "late" });
+    assert.equal(r.ok, false, `${webgl ? "WebGL" : "DOM"} render refused while a WebGL render runs`);
+    assert.deepEqual(r.holders.map(h => h.label), ["gl"]);
+    if (!webgl) assert.match(r.message, /^Another render is running: gl \(WebGL, process \d+, started \d\d:\d\d\)\. This render cannot start now: nothing else renders while a WebGL render runs/);
+  }
+  gl2.release();
+  assert.deepEqual(fs.readdirSync(dir), [], "no slot file and no lock left behind");
+});
+
+test("WebGL policy: entries of ended processes are pruned, live ones respected, a stale lock recovered", async t => {
+  const { spawnSync } = await import("node:child_process");
+  const { acquireRenderSlot } = await loadSlots();
+  const dir = slotRegistry(t);
+
+  const deadPid = spawnSync(process.execPath, ["-e", ""]).pid;
+  writeSlot(dir, { pid: deadPid, label: "killed export", webgl: true });
+  writeSlot(dir, { pid: process.pid, label: "released but not deleted", webgl: true }); // ours, no longer held
+  writeSlot(dir, { label: "older than 6 hours", webgl: true, started: new Date(Date.now() - 7 * 3600e3).toISOString() });
+  fs.writeFileSync(path.join(dir, "torn.json"), "{\"pid\":");
+  const r = acquireRenderSlot({ webgl: true, label: "next" });
+  assert.ok(r.ok, r.message);
+  assert.deepEqual(readSlots(dir).map(s => s.label), ["next"], "stale entries removed");
+  r.release();
+
+  // another live process (our parent) renders WebGL: refused, naming it
+  const other = writeSlot(dir, { label: "render-commercials ALDS-gl-ad", webgl: true });
+  const blocked = acquireRenderSlot({ webgl: false, label: "dom" });
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.message, new RegExp(`render-commercials ALDS-gl-ad \\(WebGL, process ${process.ppid}, started`));
+  fs.rmSync(other);
+
+  // a lock left by a process that died inside the registry's critical section
+  const lock = path.join(dir, ".lock");
+  fs.mkdirSync(lock);
+  const old = new Date(Date.now() - 60_000);
+  fs.utimesSync(lock, old, old);
+  const after = acquireRenderSlot({ webgl: true, label: "after crash" });
+  assert.ok(after.ok, "stale lock recovered");
+  after.release();
+  assert.deepEqual(fs.readdirSync(dir), [], "lock and its moved-aside copy are gone");
+});
+
+test("WebGL policy: CLI renders wait with one line, continue when the slot frees, give up clearly", async t => {
+  const { spawn } = await import("node:child_process");
+  const { waitForRenderSlot } = await loadSlots();
+  const dir = slotRegistry(t);
+
+  // another process finishes its WebGL render 300 ms from now
+  const holder = writeSlot(dir, { label: 'Workbench export "Bottle"', webgl: true });
+  const finisher = spawn(process.execPath, ["-e", `setTimeout(() => require("fs").rmSync(${JSON.stringify(holder)}, { force: true }), 300)`], { stdio: "ignore" });
+  await new Promise((resolve, reject) => finisher.once("spawn", resolve).once("error", reject));
+  const lines = [];
+  const started = Date.now();
+  const slot = waitForRenderSlot({ webgl: false, label: "verify-presets alds-end-lockup" }, { timeoutMs: 20_000, pollMs: 25, log: l => lines.push(l) });
+  assert.ok(slot.ok, slot.message);
+  assert.ok(Date.now() - started >= 250, "it waited for the other render");
+  assert.equal(lines.length, 1, lines.join("\n"));
+  assert.match(lines[0], /^waiting for Workbench export "Bottle" \(WebGL, process \d+, started \d\d:\d\d\) to finish before verify-presets alds-end-lockup starts \(nothing else renders while a WebGL render runs/);
+  slot.release();
+
+  writeSlot(dir, { label: "render-commercials ALDS-tote" }); // a DOM render that does not end
+  const gaveUp = waitForRenderSlot({ webgl: true, label: "verify-presets alds-pack-label-wrap" }, { timeoutMs: 120, pollMs: 20, log: l => lines.push(l) });
+  assert.equal(gaveUp.ok, false);
+  assert.equal(gaveUp.release, undefined, "a wait that gave up holds no slot");
+  assert.match(gaveUp.message, /^Gave up after waiting 1 s\. Another render is running: render-commercials ALDS-tote/);
+  assert.equal(lines.length, 2, "one line per wait");
+
+  // the default time limit comes from ALDS_RENDER_SLOT_WAIT_SECONDS
+  withEnv(t, "ALDS_RENDER_SLOT_WAIT_SECONDS", "0.1");
+  const t0 = Date.now();
+  const quick = waitForRenderSlot({ webgl: true, label: "verify-presets alds-pack-label-wrap" }, { pollMs: 20, log: () => {} });
+  assert.equal(quick.ok, false);
+  assert.ok(Date.now() - t0 < 5_000, "gave up after about 0.1 s, not 30 min");
+});
+
+test("WebGL policy: the Workbench export renders a WebGL project in one tab and leaves DOM arguments unchanged", async t => {
+  const h = await exportHarness(t);
+  const warn = t.mock.method(console, "warn", () => {});
+  const flags = child => child.args.slice(7); // after cli, cmd, entry, composition, output, --props, --public-dir
+
+  h.post({ project: DOM_PROJECT });
+  assert.deepEqual(h.children[0].args.slice(1, 4), ["render", "src/remotion/index.ts", "Main"]);
+  assert.deepEqual(flags(h.children[0]), ["--codec=h264"], "DOM project: exactly the former arguments");
+  assert.deepEqual(readSlots(h.slots).map(s => [s.label, s.webgl]), [['Workbench export "Spotlight"', false]]);
+  h.children[0].emit("close", 0);
+  assert.deepEqual(slotFiles(h.slots), [], "slot released when the render ends");
+
+  h.post({ project: GL_PROJECT });
+  assert.deepEqual(flags(h.children[1]), ["--codec=h264", "--concurrency=1"]);
+  assert.deepEqual(readSlots(h.slots).map(s => [s.label, s.webgl]), [['Workbench export "Label wrap"', true]]);
+  h.children[1].emit("close", 0);
+
+  const prev = process.env.ALDS_WEBGL_CONCURRENCY;
+  t.after(() => (prev === undefined ? delete process.env.ALDS_WEBGL_CONCURRENCY : (process.env.ALDS_WEBGL_CONCURRENCY = prev)));
+  process.env.ALDS_WEBGL_CONCURRENCY = "2";
+  h.post({ project: GL_PROJECT, scale: 0.5, format: "png-seq" });
+  assert.deepEqual(flags(h.children[2]), ["--sequence", "--image-format=png", "--scale=0.5", "--concurrency=2"], "explicit opt-in to two tabs");
+  h.children[2].emit("close", 1);
+  process.env.ALDS_WEBGL_CONCURRENCY = "8";
+  h.post({ project: GL_PROJECT });
+  assert.deepEqual(flags(h.children[3]), ["--codec=h264", "--concurrency=2"], "never more than two");
+  assert.match(String(warn.mock.calls.at(-1)?.arguments[0]), /ALDS_WEBGL_CONCURRENCY=8 is above the WebGL limit of 2/);
+  h.children[3].emit("close", 0);
+  h.post({ project: GL_PROJECT, format: "still", frame: 3 });
+  assert.deepEqual(flags(h.children[4]), ["--frame=3", "--image-format=png"], "a still opens one tab anyway");
+  h.children[4].emit("close", 0);
+  assert.deepEqual(slotFiles(h.slots), []);
+});
+
+test("WebGL policy: the Workbench answers 409 in English while another process renders against the policy", async t => {
+  const h = await exportHarness(t);
+  const other = writeSlot(h.slots, { label: "verify-presets alds-pack-label-wrap", webgl: true });
+  const refused = h.send({ project: DOM_PROJECT });
+  assert.equal(refused.statusCode, 409);
+  assert.match(refused.body.error, /^Another render is running: verify-presets alds-pack-label-wrap \(WebGL, process \d+, started \d\d:\d\d\)\. This render cannot start now: nothing else renders while a WebGL render runs, to keep memory use in check\. Start it again when that render has finished\./);
+  assert.equal(h.children.length, 0, "no renderer started");
+  assert.equal(fs.existsSync(path.join(h.dir, "exports")), false, "no props file written");
+  assert.equal(fs.existsSync(path.join(h.dir, ".render-tmp")), false, "no public/ copy made");
+
+  // the other process renders DOM: a DOM export may run beside it, a WebGL export may not
+  fs.rmSync(other);
+  writeSlot(h.slots, { label: "render-commercials ALDS-tote", webgl: false });
+  const gl = h.send({ project: GL_PROJECT });
+  assert.equal(gl.statusCode, 409);
+  assert.match(gl.body.error, /^Another render is running: render-commercials ALDS-tote \(process \d+, .*this project contains a WebGL card, and WebGL renders run alone/);
+  h.post({ project: DOM_PROJECT });
+  assert.equal(h.children.length, 1);
+  h.children[0].emit("close", 0);
+  assert.deepEqual(readSlots(h.slots).map(s => s.label), ["render-commercials ALDS-tote"], "the export released only its own slot");
+});
+
+test("WebGL policy: the export slot is released on spawn errors and failures; WebGL failures are explained", async t => {
+  const h = await exportHarness(t);
+  const glFail = (log, project = GL_PROJECT) => {
+    const id = h.post({ project });
+    const child = h.children.at(-1);
+    child.stderr.emit("data", Buffer.from(log.join("\n") + "\n"));
+    child.emit("close", 1);
+    assert.deepEqual(slotFiles(h.slots), [], "released after a failed render");
+    return h.status(id);
+  };
+
+  h.post({ project: GL_PROJECT });
+  h.children[0].emit("error", Object.assign(new Error("spawn node ENOENT"), { code: "ENOENT" }));
+  assert.deepEqual(slotFiles(h.slots), [], "released after a spawn error");
+
+  const unavailable = glFail(["Rendered 0/90", "An error occurred:", "Error: THREE.WebGLRenderer: Error creating WebGL context.", "    at new WebGLRenderer (three.module.js:1)"]);
+  assert.equal(unavailable.status, "error");
+  assert.match(unavailable.lastLine, /^ALDS: WebGL is not available to the render browser on this machine.*\(log: Error: THREE\.WebGLRenderer: Error creating WebGL context\.\)/);
+  const crashed = glFail(["Rendered 31/90", "Error: Page crashed!", "    at Page._onTargetCrashed"]);
+  assert.match(crashed.lastLine, /^ALDS: The render browser lost its WebGL context or crashed.*leave ALDS_WEBGL_CONCURRENCY unset/);
+  // an ALDS stop message (a missing image) keeps priority over the WebGL explanation
+  const stop = 'CancelledError  Error: ALDS: Label artwork "uploads/x.png" could not be loaded. Choose another image.';
+  assert.equal(glFail([stop, "WebGL: CONTEXT_LOST_WEBGL: loseContext: context lost"]).lastLine, stop);
+  // a DOM project keeps the former behaviour: the raw error line
+  assert.equal(glFail(["Error: Page crashed!", "    at Page._onTargetCrashed"], DOM_PROJECT).lastLine, "Error: Page crashed!");
+});
+
+test("WebGL policy: render-commercials reads its list from the registry, renders WebGL commercials in one tab with a slot each", async t => {
+  const index = [
+    'import client from "../../config/clients/kilo-labs.json";',
+    "export interface Unused { id: string }",
+    "const clip = (cardId: string) => ({ id: cardId, cardId, start: 0, duration: 30, props: { client: client.name } });",
+    "export const ALDS_COMMERCIALS = [",
+    '  { id: "dom-ad", build: () => ({ tracks: [{ clips: [clip("alds-end-lockup")] }] }) },',
+    '  { id: "gl-ad", build: () => ({ tracks: [{ clips: [clip("alds-end-lockup")] }, { clips: [clip("alds-pack-label-wrap")] }] }) },',
+    "];",
+  ].join("\n");
+  const { root } = commercialsFixture(t, index);
+  const slots = slotRegistry(t);
+  const renders = [];
+  const spawnSync = (_cmd, args) => {
+    if (args?.[1] === "render") renders.push({ composition: args[3], flags: args.slice(6), slots: readSlots(slots).map(s => [s.label, s.webgl]) });
+    return { status: 0, stdout: "duration=1\n", stderr: "" };
+  };
+  const run = await runCommercialsScript(root, { argv: ["--scale=0.5", "--concurrency=4"], spawnSync });
+  assert.equal(run.exitCode, 0, run.errors.join("\n"));
+  assert.deepEqual(renders.map(r => r.composition), ["ALDS-dom-ad", "ALDS-gl-ad"], "all commercials of the registry");
+  assert.deepEqual(renders[0].flags, ["--codec=h264", "--scale=0.5", "--concurrency=4"], "DOM commercial: arguments unchanged");
+  assert.deepEqual(renders[1].flags, ["--codec=h264", "--scale=0.5", "--concurrency=1"], "WebGL commercial: one tab, --concurrency ignored");
+  assert.deepEqual(renders.map(r => r.slots), [[["render-commercials ALDS-dom-ad", false]], [["render-commercials ALDS-gl-ad", true]]]);
+  assert.match(run.warnings.join("\n"), /--concurrency is ignored for WebGL commercials \(gl-ad\); set ALDS_WEBGL_CONCURRENCY=2 for two browser tabs/);
+  assert.deepEqual(slotFiles(slots), [], "no slot left behind");
+
+  const two = await runCommercialsScript(root, { argv: ["gl-ad"], spawnSync, env: { ALDS_WEBGL_CONCURRENCY: "2" } });
+  assert.equal(two.exitCode, 0);
+  assert.deepEqual(renders.at(-1).flags, ["--codec=h264", "--concurrency=2"]);
+
+  const unknown = await runCommercialsScript(root, { argv: ["nope"], spawnSync });
+  assert.equal(unknown.exitCode, 1);
+  assert.deepEqual(unknown.errors, ['unknown commercial "nope" (choose: dom-ad, gl-ad)']);
+});
+
+// —— Review fixes: render slots shared by every checkout on the machine, slots never leaked or misused ——
+test("Render slots: one registry for the machine (temp folder or ALDS_RENDER_SLOTS_DIR); two checkouts see each other's renders", async t => {
+  const { renderSlotsDir, slotWaitMs } = await loadSlots();
+  const machineWide = path.join(os.tmpdir(), "alds-render-slots");
+  assert.equal(renderSlotsDir({}), machineWide, "default: the system temp folder, not a checkout");
+  assert.equal(renderSlotsDir({ ALDS_RENDER_SLOTS_DIR: "  " }), machineWide);
+  assert.equal(renderSlotsDir({ ALDS_RENDER_SLOTS_DIR: " some/dir " }), path.resolve("some/dir"));
+  assert.equal(slotWaitMs({}), 30 * 60_000);
+  for (const v of ["", "0", "-5", "soon"]) assert.equal(slotWaitMs({ ALDS_RENDER_SLOT_WAIT_SECONDS: v }), 30 * 60_000, v);
+  assert.equal(slotWaitMs({ ALDS_RENDER_SLOT_WAIT_SECONDS: "0.25" }), 250);
+
+  // checkout A: its Workbench exports a WebGL project; checkout B, another folder: render-commercials
+  const a = await exportHarness(t);
+  a.post({ project: GL_PROJECT });
+  const { root: b } = commercialsFixture(t);
+  withEnv(t, "ALDS_RENDER_SLOT_WAIT_SECONDS", "0.1");
+  const renders = [];
+  const spawnSync = (_cmd, args) => {
+    if (args?.[1] === "render") renders.push(args[3]);
+    return { status: 0, stdout: "duration=1\n", stderr: "" };
+  };
+  // the wait gives up: a clear message and exit 1 (the harness rethrows anything else, e.g. a TypeError in an exit handler)
+  const blocked = await runCommercialsScript(b, { argv: ["power-puck"], spawnSync });
+  assert.equal(blocked.exitCode, 1);
+  assert.equal(blocked.errors.length, 1, blocked.errors.join("\n"));
+  assert.match(blocked.errors[0], /^render-commercials: Gave up after waiting 1 s\. Another render is running: Workbench export "Label wrap" \(WebGL, process \d+, started \d\d:\d\d\)\. This render cannot start now: nothing else renders while a WebGL render runs/);
+  assert.deepEqual(renders, [], "nothing rendered beside the WebGL export");
+  assert.deepEqual(readSlots(a.slots).map(s => s.label), ['Workbench export "Label wrap"'], "the script holds nothing; the export keeps its slot");
+  a.children[0].emit("close", 0);
+  const after = await runCommercialsScript(b, { argv: ["power-puck"], spawnSync });
+  assert.equal(after.exitCode, 0, after.errors.join("\n"));
+  assert.deepEqual(renders, ["ALDS-power-puck"]);
+  assert.deepEqual(slotFiles(a.slots), []);
+});
+
+// A fixture repository for the real alds/scripts/verify-presets.mjs: one DOM and one WebGL preset.
+function presetsFixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "shotcraft-vp-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, "workbench/public"), { recursive: true });
+  fs.mkdirSync(path.join(root, "workbench/node_modules/@remotion/cli"), { recursive: true });
+  fs.mkdirSync(path.join(root, "alds/src/presets"), { recursive: true });
+  fs.writeFileSync(path.join(root, "alds/src/index.ts"), 'import { a } from "./presets/dom-card";\nimport { b } from "./presets/gl-card";\n');
+  fs.writeFileSync(path.join(root, "alds/src/presets/dom-card.tsx"), 'export const a = {\n  id: "alds-dom-card",\n};\n');
+  fs.writeFileSync(path.join(root, "alds/src/presets/gl-card.tsx"), 'export const b = {\n  id: "alds-gl-card",\n  alds: { webgl: true },\n};\n');
+  return root;
+}
+
+// Runs the script with processes (spawnSync) and the headless browser (@remotion/renderer) mocked.
+async function runVerifyPresets(root, { argv = [], spawnSync = () => ({ status: 0, stdout: "", stderr: "" }), onOpenBrowser = () => {} } = {}) {
+  const scriptFile = path.join(root, "alds/scripts/verify-presets.mjs");
+  const source = fs.readFileSync(path.join(repoRoot, "alds/scripts/verify-presets.mjs"), "utf8")
+    .replace(/^#![^\n]*\n/, "")
+    .replaceAll("import.meta.url", JSON.stringify(pathToFileURL(scriptFile).href));
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+  const browser = {
+    newPage: async () => ({ goto: async () => {}, evaluate: async () => ({ webgl: "Test GL", ua: "HeadlessChrome/1.0" }) }),
+    close: async () => {},
+  };
+  const wbModules = {
+    "remotion/package.json": { version: "0.0.0-test" },
+    "@remotion/renderer": { openBrowser: async () => { onOpenBrowser(); return browser; } },
+  };
+  const scriptMocks = {
+    "node:child_process": { spawnSync },
+    "node:module": { createRequire: () => spec => (Object.hasOwn(wbModules, spec) ? wbModules[spec] : assert.fail(`unexpected require ${spec}`)) },
+    "../../workbench/scripts/render-public.mjs": await loadRenderPublic(),
+    "../../workbench/scripts/render-slots.mjs": await loadSlots(),
+  };
+  class Exit extends Error { constructor(c) { super(); this.code = c; } }
+  const out = { exitCode: undefined, logs: [], errors: [] };
+  const onExit = [];
+  try {
+    await new AsyncFunction("require", "module", "exports", "process", "console", code)(
+      id => Object.hasOwn(scriptMocks, id) ? scriptMocks[id] : require(id), { exports: {} }, {},
+      { argv: ["node", "verify-presets.mjs", ...argv], execPath: process.execPath, env: {}, platform: process.platform, arch: process.arch, version: process.version,
+        stdout: { write: s => out.logs.push(String(s)) },
+        on: (ev, fn) => { if (ev === "exit") onExit.push(fn); },
+        exit: c => { for (const fn of onExit) fn(c); throw new Exit(c); } },
+      { log: (...a) => out.logs.push(a.join(" ")), error: (...a) => out.errors.push(a.join(" ")), warn: (...a) => out.errors.push(a.join(" ")) },
+    );
+  } catch (e) { if (!(e instanceof Exit)) throw e; out.exitCode = e.code; }
+  return out;
+}
+
+test("Render slots: verify-presets checks the machine's WebGL inside a DOM slot, then takes one slot per preset", async t => {
+  const dir = slotRegistry(t);
+  const root = presetsFixture(t);
+  const seen = { renders: [] };
+  const run = await runVerifyPresets(root, {
+    argv: ["--no-write"],
+    onOpenBrowser: () => (seen.browser = readSlots(dir).map(s => [s.label, s.webgl])),
+    spawnSync: (_cmd, args) => {
+      if (args?.[1] !== "render") return { status: 0, stdout: "", stderr: "" };
+      seen.renders.push([args[3], readSlots(dir).map(s => [s.label, s.webgl])]);
+      return { status: 1, stdout: "", stderr: "Error: not rendered in this test" };
+    },
+  });
+  assert.equal(run.exitCode, 1, "the mocked renders fail");
+  assert.deepEqual(seen.browser, [["verify-presets render environment", false]], "the headless browser opens inside a DOM slot");
+  assert.deepEqual(seen.renders, [
+    ["alds-dom-card", [["verify-presets alds-dom-card", false]]],
+    ["alds-gl-card", [["verify-presets alds-gl-card", true]]],
+  ], "the environment slot is released before the first render");
+  assert.deepEqual(slotFiles(dir), [], "no slot left behind");
+});
+
+test("Render slots: verify-presets waits for a WebGL render before opening its browser; a wait that gives up stops with the reason", async t => {
+  const dir = slotRegistry(t);
+  const root = presetsFixture(t);
+  withEnv(t, "ALDS_RENDER_SLOT_WAIT_SECONDS", "0.1");
+  let opened = 0;
+  const gl = writeSlot(dir, { label: "render-commercials ALDS-gl-ad", webgl: true });
+  const blocked = await runVerifyPresets(root, { argv: ["--no-write"], onOpenBrowser: () => opened++ });
+  assert.equal(blocked.exitCode, 1);
+  assert.equal(opened, 0, "no browser is opened beside a WebGL render");
+  assert.match(blocked.errors.join("\n"), /^verify-presets: Gave up after waiting 1 s\. Another render is running: render-commercials ALDS-gl-ad \(WebGL, process \d+/);
+  fs.rmSync(gl);
+
+  // a DOM render runs elsewhere: the machine check may run beside it, the WebGL preset waits and gives up
+  // (the harness rethrows anything but process.exit, so a TypeError in the exit handler would fail here)
+  writeSlot(dir, { label: "render-commercials ALDS-tote" });
+  const renders = [];
+  const glRun = await runVerifyPresets(root, {
+    argv: ["--only", "alds-gl-card", "--no-write"],
+    onOpenBrowser: () => opened++,
+    spawnSync: (_cmd, args) => {
+      if (args?.[1] === "render") renders.push(args[3]);
+      return { status: 0, stdout: "", stderr: "" };
+    },
+  });
+  assert.equal(glRun.exitCode, 1);
+  assert.equal(opened, 1, "the machine check ran beside the DOM render");
+  assert.deepEqual(renders, [], "the WebGL preset did not render");
+  assert.equal(glRun.errors.length, 1, glRun.errors.join("\n"));
+  assert.match(glRun.errors[0], /^verify-presets: Gave up after waiting 1 s\. Another render is running: render-commercials ALDS-tote \(process \d+.*this project contains a WebGL card/);
+  assert.deepEqual(readSlots(dir).map(s => s.label), ["render-commercials ALDS-tote"], "the run holds no slot after giving up");
+});
+
+test("Render slots: a non-string project name is used as text; a failure before the renderer starts releases the slot", async t => {
+  const h = await exportHarness(t);
+  h.post({ project: { ...DOM_PROJECT, name: 42 } });
+  assert.deepEqual(readSlots(h.slots).map(s => s.label), ['Workbench export "42"']);
+  assert.match(h.children[0].args[4], /^exports\/42-\d{4}-/);
+  h.children[0].emit("close", 0);
+  h.post({ project: { ...DOM_PROJECT, name: { en: "Tote" } } });
+  assert.match(h.children[1].args[4], /^exports\/_object_Object_-\d{4}-/);
+  h.children[1].emit("close", 0);
+  assert.deepEqual(slotFiles(h.slots), []);
+
+  // spawn can also throw synchronously (e.g. EAGAIN when the system runs out of processes)
+  h.ctl.spawnError = Object.assign(new Error("spawn EAGAIN"), { code: "EAGAIN" });
+  const failed = h.send({ project: GL_PROJECT });
+  assert.equal(failed.statusCode, 500);
+  assert.equal(failed.body.error, "Could not start the export: spawn EAGAIN");
+  assert.deepEqual(slotFiles(h.slots), [], "the slot is released");
+  assert.deepEqual(fs.readdirSync(path.join(h.dir, "exports")).filter(f => f.startsWith(".props-")), [], "no render settings left");
+  assert.deepEqual(fs.readdirSync(path.join(h.dir, ".render-tmp")), [], "no public/ copy left");
+  h.ctl.spawnError = null;
+  h.post({ project: GL_PROJECT }); // accepted: no job was left "running"
+  h.children.at(-1).emit("close", 0);
+  assert.deepEqual(slotFiles(h.slots), []);
+});
+
+test("WebGL policy: Chrome's software-WebGL notice is not reported as missing WebGL", async () => {
+  const { explainWebglFailure } = await loadSlots();
+  const notice = "[1203/101500.123:ERROR:gpu_init.cc(1)] Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.";
+  assert.equal(explainWebglFailure([notice]), null);
+  assert.equal(explainWebglFailure([notice, "Error: ALDS: the image could not be loaded"]), null, "an unrelated failure is not blamed on WebGL");
+  assert.match(explainWebglFailure([notice, "Error: Page crashed!"]), /^ALDS: The render browser lost its WebGL context or crashed/);
+  for (const line of [
+    "Error: THREE.WebGLRenderer: Error creating WebGL context.",
+    "Requested GL implementation (gl=none,angle=none) not found in allowed implementations: [(gl=egl-angle,angle=d3d11)].",
+    "WebGL is not supported",
+    "THREE.WebGLRenderer: A WebGL context could not be created. Reason: WebGL is currently disabled.",
+  ])
+    assert.match(explainWebglFailure([notice, line]), /^ALDS: WebGL is not available to the render browser on this machine/, line);
 });

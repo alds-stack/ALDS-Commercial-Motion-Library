@@ -1,0 +1,28 @@
+{
+  "name": "ALDS WebGL probe (experiment)",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0B0B0C",
+  "tracks": [
+    {
+      "id": "track_probe",
+      "name": "WebGL probe",
+      "clips": [
+        {
+          "id": "clip_probe",
+          "cardId": "x-alds-webgl-probe",
+          "start": 0,
+          "duration": 90,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": { "label": "experiments/label-probe.svg", "turns": 0.75, "capColor": "#C9CED3" }
+        }
+      ]
+    }
+  ]
+}

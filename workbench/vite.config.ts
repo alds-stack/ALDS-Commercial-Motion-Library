@@ -7,6 +7,8 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 // ALDS: each export renders from its own copy of public/ (shared with alds/scripts render tools)
 import { prepareRenderPublic } from "./scripts/render-public.mjs";
+// ALDS: WebGL render policy (one browser tab, no render jobs overlapping a WebGL render), shared with the alds/scripts render tools
+import { acquireRenderSlot, explainWebglFailure, projectUsesWebgl, webglConcurrency } from "./scripts/render-slots.mjs";
 
 // @proj = 外部成片工程源码（本机经 workbench/proj 符号链接接入，不进库；scripts/open.mjs 负责链接）。
 // 未链接时自动落到 proj-stub 降级实现：工程可构建可运行，素材 tab 显示接入提示。
@@ -115,114 +117,169 @@ const renderExportPlugin = (): Plugin => {
               send(400, { error: "缺少工程 JSON" });
               return;
             }
-            const id = Date.now().toString(36);
-            const outDir = path.join(root, "exports");
-            mkdirSync(outDir, { recursive: true });
-            const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-            const safeName =
-              (project.name ?? "工程").replace(/[^\w一-龥·-]+/g, "_").slice(0, 40) || "工程";
-            const plan = exportPlan(body.format, `exports/${safeName}-${stamp}`, body);
-            const output = plan.output;
-            const propsFile = path.join(outDir, `.props-${id}.json`);
-            writeFileSync(propsFile, JSON.stringify({ project, renderExact: true, transparent: plan.transparent }));
-            const dropProps = () => rmSync(propsFile, { force: true });
-
-            const job: ExportJob = {
-              status: "running",
-              progress: 0,
-              output,
-              format: typeof body.format === "string" ? body.format : "mp4",
-              lastLine: "同步素材…",
-              logTail: [],
-            };
-            jobs.set(id, job);
-
-            const onChunk = (buf: Buffer) => {
-              const lines = stripAnsi(buf.toString()).split(/[\r\n]+/).filter((l) => l.trim());
-              for (const line of lines) {
-                job.lastLine = line.trim();
-                job.logTail = [...job.logTail, line.trim()].slice(-40);
-                // Remotion CLI 进度形如 "Rendered 123/5544"，取最后一处 a/b
-                const m = [...line.matchAll(/(\d+)\/(\d+)/g)].pop();
-                if (m && Number(m[2]) > 0) job.progress = Number(m[1]) / Number(m[2]);
-              }
-            };
-
-            // Remotion 静态服务器默认拒绝服务符号链接（lstat 到 symlink 一律 404），
-            // 而 public/ 下全是指向成片工程 / 仓库素材库的符号链接——渲染前先解引用同步成
-            // 真实文件目录，再用 --public-dir 指过去。cardpreviews 仅 UI 用，排除。
-            // ALDS: the copy is private to this export (workbench/.render-tmp/export-*), so a render
-            // started from a terminal cannot delete it mid-export; it is removed when the job ends.
-            // Windows 无 rsync：改用 fs.cpSync 做同等的「解引用同步」（dereference 展开符号链接）
-            let renderPublic = "";
-            let dropRenderPublic = () => {};
-            const syncErr = (() => {
-              try {
-                const prepared = prepareRenderPublic(root, "export");
-                renderPublic = prepared.dir;
-                dropRenderPublic = () => {
-                  try {
-                    prepared.cleanup();
-                  } catch {
-                    // a locked file on Windows: the next start's 24 h sweep removes it
-                  }
-                };
-                return null;
-              } catch (e) {
-                return e instanceof Error ? e.message : String(e);
-              }
-            })();
-            if (syncErr) {
-              dropProps();
-              job.status = "error";
-              job.lastLine = `素材同步失败（无法解引用 public/）：${syncErr}`;
-              send(500, { error: job.lastLine });
+            // ALDS: render slot (scripts/render-slots.mjs): a WebGL project renders alone, nothing starts beside a
+            // WebGL render, across the Workbench and the alds/scripts render tools of every checkout on this machine.
+            const webgl = projectUsesWebgl(project);
+            let slot;
+            try {
+              slot = acquireRenderSlot({ webgl, label: `Workbench export "${String(project.name ?? "project")}"` });
+            } catch (e) {
+              send(500, { error: `Could not check for other running renders: ${e instanceof Error ? e.message : String(e)}` });
               return;
             }
-            {
-              // Windows 上 .bin/remotion 是 shell 脚本，直接 spawn 会 ENOENT；
-              // 统一走 node + CLI 的 JS 入口，跨平台可靠。
-              const cliEntry = path.join(root, "node_modules", "@remotion", "cli", "remotion-cli.js");
-              const child = spawn(
-                process.execPath,
-                [
-                  cliEntry,
-                  plan.cmd,
-                  "src/remotion/index.ts",
-                  "Main",
-                  output,
-                  `--props=${propsFile}`,
-                  `--public-dir=${renderPublic}`,
-                  ...plan.args,
-                ],
-                { cwd: root },
-              );
-              child.on("error", (e: Error) => {
-                dropProps();
-                dropRenderPublic();
-                job.status = "error";
-                job.lastLine = `渲染进程启动失败：${e.message}`;
-              });
-              child.stdout.on("data", onChunk);
-              child.stderr.on("data", onChunk);
-              child.on("close", (code) => {
-                dropProps(); // Remotion CLI 启动时已读完 props，成功失败都不再需要
-                dropRenderPublic();
-                job.status = code === 0 ? "done" : "error";
-                if (code === 0) job.progress = 1;
-                // R6: inspect alpha only after a successful transparent export, and promote an error line
-                // only on failure (a successful export used to be reported with any log line containing "Error")
-                if (code === 0) {
-                  if (plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");
-                } else {
-                  // 把最有信息量的错误行顶到 UI（否则 lastLine 常是堆栈尾行）
-                  // ALDS: skip Remotion's code-frame lines ("103 │ … new Error(…)"), which precede the message
-                  const err = job.logTail.find((l) => l.includes("Error") && !/^>?\s*\d+\s*[│|]/.test(l));
-                  if (err) job.lastLine = err;
-                }
-              });
+            if (!slot.ok) {
+              send(409, { error: slot.message });
+              return;
             }
-            send(200, { id });
+            const releaseSlot: () => void = slot.release;
+            const id = Date.now().toString(36);
+            const outDir = path.join(root, "exports");
+            const propsFile = path.join(outDir, `.props-${id}.json`);
+            const dropProps = () => rmSync(propsFile, { force: true });
+            let dropRenderPublic = () => {};
+            // ALDS: once the renderer process has started, its error / close handlers release the slot. Until then every
+            // way out releases it (finally below): an early answer, or an unexpected throw such as a synchronous spawn error.
+            let rendererStarted = false;
+            try {
+              const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+              const safeName =
+                String(project.name ?? "工程").replace(/[^\w一-龥·-]+/g, "_").slice(0, 40) || "工程"; // ALDS: String(): the name comes from JSON
+              const plan = exportPlan(body.format, `exports/${safeName}-${stamp}`, body);
+              // ALDS: WebGL videos render in one browser tab (two with ALDS_WEBGL_CONCURRENCY=2); DOM projects unchanged
+              const glTabs = webgl && plan.cmd === "render" ? webglConcurrency(process.env) : null;
+              if (glTabs?.warning) console.warn(`[render-slots] ${glTabs.warning}`);
+              const output = plan.output;
+              try {
+                mkdirSync(outDir, { recursive: true });
+                writeFileSync(propsFile, JSON.stringify({ project, renderExact: true, transparent: plan.transparent }));
+              } catch (e) {
+                // ALDS: a failed settings write must not keep the render slot (released below)
+                send(500, { error: `Could not write the render settings to exports/: ${e instanceof Error ? e.message : String(e)}` });
+                return;
+              }
+
+              const job: ExportJob = {
+                status: "running",
+                progress: 0,
+                output,
+                format: typeof body.format === "string" ? body.format : "mp4",
+                lastLine: "同步素材…",
+                logTail: [],
+              };
+              jobs.set(id, job);
+
+              const onChunk = (buf: Buffer) => {
+                const lines = stripAnsi(buf.toString()).split(/[\r\n]+/).filter((l) => l.trim());
+                for (const line of lines) {
+                  job.lastLine = line.trim();
+                  job.logTail = [...job.logTail, line.trim()].slice(-40);
+                  // Remotion CLI 进度形如 "Rendered 123/5544"，取最后一处 a/b
+                  const m = [...line.matchAll(/(\d+)\/(\d+)/g)].pop();
+                  if (m && Number(m[2]) > 0) job.progress = Number(m[1]) / Number(m[2]);
+                }
+              };
+
+              // Remotion 静态服务器默认拒绝服务符号链接（lstat 到 symlink 一律 404），
+              // 而 public/ 下全是指向成片工程 / 仓库素材库的符号链接——渲染前先解引用同步成
+              // 真实文件目录，再用 --public-dir 指过去。cardpreviews 仅 UI 用，排除。
+              // ALDS: the copy is private to this export (workbench/.render-tmp/export-*), so a render
+              // started from a terminal cannot delete it mid-export; it is removed when the job ends.
+              // Windows 无 rsync：改用 fs.cpSync 做同等的「解引用同步」（dereference 展开符号链接）
+              let renderPublic = "";
+              const syncErr = (() => {
+                try {
+                  const prepared = prepareRenderPublic(root, "export");
+                  renderPublic = prepared.dir;
+                  dropRenderPublic = () => {
+                    try {
+                      prepared.cleanup();
+                    } catch {
+                      // a locked file on Windows: the next start's 24 h sweep removes it
+                    }
+                  };
+                  return null;
+                } catch (e) {
+                  return e instanceof Error ? e.message : String(e);
+                }
+              })();
+              if (syncErr) {
+                dropProps();
+                job.status = "error";
+                job.lastLine = `素材同步失败（无法解引用 public/）：${syncErr}`;
+                send(500, { error: job.lastLine });
+                return;
+              }
+              {
+                // Windows 上 .bin/remotion 是 shell 脚本，直接 spawn 会 ENOENT；
+                // 统一走 node + CLI 的 JS 入口，跨平台可靠。
+                const cliEntry = path.join(root, "node_modules", "@remotion", "cli", "remotion-cli.js");
+                const child = spawn(
+                  process.execPath,
+                  [
+                    cliEntry,
+                    plan.cmd,
+                    "src/remotion/index.ts",
+                    "Main",
+                    output,
+                    `--props=${propsFile}`,
+                    `--public-dir=${renderPublic}`,
+                    ...plan.args,
+                    ...(glTabs ? [`--concurrency=${glTabs.concurrency}`] : []), // ALDS
+                  ],
+                  { cwd: root },
+                );
+                rendererStarted = true; // ALDS
+                child.on("error", (e: Error) => {
+                  dropProps();
+                  dropRenderPublic();
+                  releaseSlot(); // ALDS
+                  job.status = "error";
+                  job.lastLine = `渲染进程启动失败：${e.message}`;
+                });
+                child.stdout.on("data", onChunk);
+                child.stderr.on("data", onChunk);
+                child.on("close", (code) => {
+                  dropProps(); // Remotion CLI 启动时已读完 props，成功失败都不再需要
+                  dropRenderPublic();
+                  releaseSlot(); // ALDS
+                  job.status = code === 0 ? "done" : "error";
+                  if (code === 0) job.progress = 1;
+                  // R6: inspect alpha only after a successful transparent export, and promote an error line
+                  // only on failure (a successful export used to be reported with any log line containing "Error")
+                  if (code === 0) {
+                    if (plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");
+                  } else {
+                    // 把最有信息量的错误行顶到 UI（否则 lastLine 常是堆栈尾行）
+                    // ALDS: skip Remotion's code-frame lines ("103 │ … new Error(…)"), which precede the message
+                    const err = job.logTail.find((l) => l.includes("Error") && !/^>?\s*\d+\s*[│|]/.test(l));
+                    if (err) job.lastLine = err;
+                    // ALDS: a WebGL project that failed in the graphics environment says so in plain words
+                    // (an ALDS stop message, e.g. a missing image, keeps priority)
+                    const glError = webgl && !job.lastLine.includes("ALDS: ") ? explainWebglFailure(job.logTail) : null;
+                    if (glError) job.lastLine = glError;
+                  }
+                });
+              }
+              send(200, { id });
+            } catch (e) {
+              if (rendererStarted) throw e;
+              // ALDS: an unexpected error before the renderer started: answer 500, leave no running job and no files behind
+              const message = `Could not start the export: ${e instanceof Error ? e.message : String(e)}`;
+              const job = jobs.get(id);
+              if (job) {
+                job.status = "error";
+                job.lastLine = message;
+              }
+              try {
+                dropProps();
+              } catch {
+                // removed on the next Workbench start
+              }
+              dropRenderPublic();
+              send(500, { error: message });
+            } finally {
+              if (!rendererStarted) releaseSlot(); // ALDS
+            }
           });
           return;
         }

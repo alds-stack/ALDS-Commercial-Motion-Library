@@ -11,6 +11,8 @@ import { LEGACY_CARDS } from "./legacyCards";
 import { buildCardRegistry } from "./buildRegistry";
 // ALDS: curated, schema-editable commercial presets (alds/src)
 import { ALDS_CARDS } from "@alds/src/index";
+// ALDS Phase 2B: disposable WebGL feasibility probe — hidden compatibility card, NOT a preset (remove with alds/experiments/webgl-feasibility/)
+import { webglProbeCard } from "@alds/experiments/webgl-feasibility/card";
 
 /** 注册表（同 id 先到先得）：
  *  - ALDS 商业预设（alds/src）：品牌感知、按工程画幅排版、全部 schema 参数化
@@ -34,6 +36,6 @@ const ALL: CardDef[] = [
   ...DEMO_CARDS,
 ];
 
-const registry = buildCardRegistry(ALL, LEGACY_CARDS);
+const registry = buildCardRegistry(ALL, [...LEGACY_CARDS, webglProbeCard as CardDef]); // ALDS Phase 2B: probe stays hidden (compatibility list)
 export const CARD_LIST: CardDef[] = registry.cardList;
 export const CARDS: Record<string, CardDef> = registry.cards;
