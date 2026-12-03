@@ -1,0 +1,2284 @@
+{
+ "$comment": "ALDS external motion references (Phase 2A). Link-only: no prompt text, videos, posters, remake code or other third-party assets are stored, and nothing here loads or runs in the Workbench. Facts (creator, links, source tags, prompt availability, remake flag, date) come from the source list's data/videos.json at the pinned commit; titles, notes, categories, techniques, applications and reconstruction status are ALDS curation, written from the list's metadata and published prompt/post text, not from watching the videos. Check with: node alds/scripts/verify-references.mjs --data <videos.json>. Licensing: alds/docs/REFERENCES.md.",
+ "schemaVersion": 1,
+ "source": {
+  "list": "https://github.com/yihui-dev/awesome-opus5-5-videos",
+  "listLicense": "MIT",
+  "listLicenseScope": "The MIT licence covers the list's own text and data only. Linked videos, posts, prompts and Skillry remakes belong to their creators and are not licensed to ALDS.",
+  "dataFile": "data/videos.json",
+  "commit": "92aee2f586ac0715cb3cbcb6384834f98a33383d",
+  "retrieved": "2026-12-03",
+  "gallery": "https://skillry.dev/ai-videos/opus-5-5",
+  "entriesInSource": 703
+ },
+ "categories": [
+  {
+   "id": "product-ad",
+   "label": "Physical product ad"
+  },
+  {
+   "id": "brand-commercial",
+   "label": "Brand commercial"
+  },
+  {
+   "id": "kinetic-type",
+   "label": "Kinetic typography"
+  },
+  {
+   "id": "product-presentation",
+   "label": "Product presentation"
+  },
+  {
+   "id": "saas-commercial",
+   "label": "SaaS / digital product"
+  },
+  {
+   "id": "ugc-overlay",
+   "label": "UGC motion overlay"
+  },
+  {
+   "id": "feature-demo",
+   "label": "Feature demo"
+  },
+  {
+   "id": "explainer",
+   "label": "Commercial explainer"
+  },
+  {
+   "id": "transition",
+   "label": "Transition"
+  },
+  {
+   "id": "procedural-bg",
+   "label": "Procedural background"
+  },
+  {
+   "id": "logo",
+   "label": "Logo animation"
+  },
+  {
+   "id": "particles",
+   "label": "Particles"
+  }
+ ],
+ "pilots": [
+  {
+   "id": "dual-layer-reveal",
+   "label": "Dual-Layer Reveal (pilot 1)"
+  },
+  {
+   "id": "screenshot-feature-tour",
+   "label": "Screenshot Feature Tour (pilot 2)"
+  },
+  {
+   "id": "label-wrap-pack-shot",
+   "label": "Label-Wrap Pack Shot (pilot 3, needs WebGL feasibility)"
+  },
+  {
+   "id": "shape-morph-ui-story",
+   "label": "Shape-Morph UI Story (pilot 3 fallback)"
+  },
+  {
+   "id": "shader-brand-backdrop",
+   "label": "Shader Brand Backdrop (deferred)"
+  },
+  {
+   "id": "3d-logo-sting",
+   "label": "3D Logo Sting (deferred)"
+  }
+ ],
+ "items": [
+  {
+   "id": "ref-per-simmons-944727",
+   "slug": "per-simmons-944727",
+   "title": "3D drink can with generated label art",
+   "creator": {
+    "handle": "per_simmons_",
+    "url": "https://x.com/per_simmons_"
+   },
+   "links": {
+    "post": "https://x.com/per_simmons_/status/2103208157308944727",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/per-simmons-944727"
+   },
+   "categories": [
+    "product-ad",
+    "product-presentation"
+   ],
+   "techniques": [
+    "Three.js can model",
+    "label artwork painted onto the can",
+    "product photo variations"
+   ],
+   "applications": [
+    "beverage pack shot",
+    "label colourway variants"
+   ],
+   "sourceTech": [
+    "threejs",
+    "canvas",
+    "svg"
+   ],
+   "sourceCategory": "3d",
+   "prompt": "partial",
+   "reconstruction": "pilot-candidate",
+   "informs": "label-wrap-pack-shot",
+   "coveredBy": [],
+   "limitations": [
+    "partial-prompt"
+   ],
+   "added": "2026-09-28",
+   "note": "A can modelled in Three.js with its label painted on, rendered as product-photo variations. Closest reference for Label-Wrap Pack Shot."
+  },
+  {
+   "id": "ref-iamtanzil-120030",
+   "slug": "iamtanzil-120030",
+   "title": "E-bike hero with an x-ray spotlight reveal",
+   "creator": {
+    "handle": "iamtanzil_",
+    "url": "https://x.com/iamtanzil_"
+   },
+   "links": {
+    "post": "https://x.com/iamtanzil_/status/2103459843831120030",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/iamtanzil-120030"
+   },
+   "categories": [
+    "product-ad",
+    "product-presentation"
+   ],
+   "techniques": [
+    "two stacked product layers",
+    "circular mask reveals the inner layer",
+    "dark cinematic header"
+   ],
+   "applications": [
+    "hardware product hero",
+    "outside / inside reveal"
+   ],
+   "sourceTech": [
+    "canvas",
+    "css"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "dual-layer-reveal",
+   "coveredBy": [],
+   "limitations": [
+    "interactive"
+   ],
+   "added": "2026-09-26",
+   "note": "A spotlight mask shows an x-ray layer of the product under the visible one. In ALDS the mask path would be keyframed, not cursor-driven."
+  },
+  {
+   "id": "ref-bridgemindai-286423",
+   "slug": "bridgemindai-286423",
+   "title": "Merch launch video built in Remotion",
+   "creator": {
+    "handle": "bridgemindai",
+    "url": "https://x.com/bridgemindai"
+   },
+   "links": {
+    "post": "https://x.com/bridgemindai/status/2102462889160286423",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/bridgemindai-286423"
+   },
+   "categories": [
+    "product-ad",
+    "brand-commercial"
+   ],
+   "techniques": [
+    "Remotion",
+    "branded transitions",
+    "apparel product shots"
+   ],
+   "applications": [
+    "merch / apparel drop",
+    "limited-edition launch"
+   ],
+   "sourceTech": [
+    "svg",
+    "gsap",
+    "css"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "partial",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "gsap",
+    "partial-prompt"
+   ],
+   "added": "2026-09-29",
+   "note": "Hoodie merch launch made in Remotion, the same stack as ALDS. Only the post text is published."
+  },
+  {
+   "id": "ref-mouri45-575311",
+   "slug": "mouri45-575311",
+   "title": "Several promo variations for VR glasses",
+   "creator": {
+    "handle": "mouri45",
+    "url": "https://x.com/mouri45"
+   },
+   "links": {
+    "post": "https://x.com/mouri45/status/2107036053949575311",
+    "remake": null
+   },
+   "categories": [
+    "product-ad"
+   ],
+   "techniques": [
+    "multiple ad patterns for one product",
+    "hardware hero shots"
+   ],
+   "applications": [
+    "A/B creative variants",
+    "consumer hardware ad"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand"
+   ],
+   "added": "2026-10-12",
+   "note": "Asks for several different promo patterns for one hardware product: a reference for producing variants of one ad."
+  },
+  {
+   "id": "ref-thinkszyg-886066",
+   "slug": "thinkszyg-886066",
+   "title": "Phone ad production brief skeleton",
+   "creator": {
+    "handle": "thinkszyg",
+    "url": "https://x.com/thinkszyg"
+   },
+   "links": {
+    "post": "https://x.com/thinkszyg/status/2104525558050886066",
+    "remake": null
+   },
+   "categories": [
+    "product-ad",
+    "brand-commercial"
+   ],
+   "techniques": [
+    "style frames before build",
+    "copy sheet only",
+    "contact sheets and seam checks",
+    "self-check report"
+   ],
+   "applications": [
+    "hardware ad production process"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand"
+   ],
+   "added": "2026-10-12",
+   "note": "A production workflow rather than a look: style frames first, approved copy only, contact sheets per section, a final self-check."
+  },
+  {
+   "id": "ref-tanabe-fragm-322001",
+   "slug": "tanabe-fragm-322001",
+   "title": "Tile-mosaic ad that resolves into the final key visual",
+   "creator": {
+    "handle": "tanabe_fragm",
+    "url": "https://x.com/tanabe_fragm"
+   },
+   "links": {
+    "post": "https://x.com/tanabe_fragm/status/2107644501372322001",
+    "remake": null
+   },
+   "categories": [
+    "product-ad",
+    "transition"
+   ],
+   "techniques": [
+    "Three.js tiles",
+    "frame-by-frame capture at fixed time t",
+    "late reveal of the ad image"
+   ],
+   "applications": [
+    "retail key-visual reveal",
+    "poster / OOH adaptation"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "3d",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-10-12",
+   "note": "Every frame computed from time t and captured from Chrome, so it renders deterministically. Viewers only see the ad in the last seconds."
+  },
+  {
+   "id": "ref-aichrislee-408244",
+   "slug": "aichrislee-408244",
+   "title": "Camera lens exploded view with labelled parts",
+   "creator": {
+    "handle": "aichrislee",
+    "url": "https://x.com/aichrislee"
+   },
+   "links": {
+    "post": "https://x.com/aichrislee/status/2108709764817408244",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/aichrislee-408244"
+   },
+   "categories": [
+    "product-presentation",
+    "explainer"
+   ],
+   "techniques": [
+    "Three.js exploded view",
+    "part labels",
+    "material realism"
+   ],
+   "applications": [
+    "what's-inside feature spot",
+    "hardware breakdown"
+   ],
+   "sourceTech": [
+    "threejs",
+    "shader",
+    "svg"
+   ],
+   "sourceCategory": "explainer",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "interactive"
+   ],
+   "added": "2026-10-12",
+   "note": "Interactive 3D lens that separates into labelled parts. The labelling idea maps to Leader-Line Callouts; a 3D explode is not planned."
+  },
+  {
+   "id": "ref-chudry223-081860",
+   "slug": "chudry223-081860",
+   "title": "Interactive lens lab with depth of field",
+   "creator": {
+    "handle": "chudry223",
+    "url": "https://x.com/chudry223"
+   },
+   "links": {
+    "post": "https://x.com/chudry223/status/2103044654187081860",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/chudry223-081860"
+   },
+   "categories": [
+    "product-presentation"
+   ],
+   "techniques": [
+    "Three.js",
+    "depth of field",
+    "moving lens elements"
+   ],
+   "applications": [
+    "optics / camera explainer"
+   ],
+   "sourceTech": [
+    "threejs",
+    "shader"
+   ],
+   "sourceCategory": "explainer",
+   "prompt": "partial",
+   "reconstruction": "out-of-scope",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "interactive",
+    "partial-prompt"
+   ],
+   "added": "2026-09-28",
+   "note": "Real-time focus and lens controls. Live interaction does not map to a fixed-frame ad."
+  },
+  {
+   "id": "ref-0xwast3-222104",
+   "slug": "0xwast3-222104",
+   "title": "Text-to-3D product model, built part by part",
+   "creator": {
+    "handle": "0xWast3",
+    "url": "https://x.com/0xWast3"
+   },
+   "links": {
+    "post": "https://x.com/0xWast3/status/2103513328077222104",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/0xwast3-222104"
+   },
+   "categories": [
+    "product-presentation"
+   ],
+   "techniques": [
+    "procedural modelling",
+    "part-by-part assembly"
+   ],
+   "applications": [
+    "product assembly sequence"
+   ],
+   "sourceTech": [
+    "threejs",
+    "shader"
+   ],
+   "sourceCategory": "3d",
+   "prompt": "partial",
+   "reconstruction": "out-of-scope",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "partial-prompt"
+   ],
+   "added": "2026-09-28",
+   "note": "Builds a rigged 3D model from a sentence. ALDS does not promise arbitrary 3D product reconstruction."
+  },
+  {
+   "id": "ref-theparuchh-013286",
+   "slug": "theparuchh-013286",
+   "title": "Running watch teardown driven by scroll (WebGPU)",
+   "creator": {
+    "handle": "theparuchh",
+    "url": "https://x.com/theparuchh"
+   },
+   "links": {
+    "post": "https://x.com/theparuchh/status/2105009470292013286",
+    "remake": null
+   },
+   "categories": [
+    "product-presentation",
+    "product-ad"
+   ],
+   "techniques": [
+    "WebGPU / WGSL",
+    "exploded view",
+    "procedural geometry"
+   ],
+   "applications": [
+    "luxury product teardown"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "interactive",
+   "prompt": "full",
+   "reconstruction": "out-of-scope",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "webgpu",
+    "interactive"
+   ],
+   "added": "2026-10-12",
+   "note": "Scroll-driven teardown of a running watch. WebGPU is outside the Remotion render path used here."
+  },
+  {
+   "id": "ref-gabzofar-852359",
+   "slug": "gabzofar-852359",
+   "title": "Product film in 16:9 and 9:16 from one timeline",
+   "creator": {
+    "handle": "GabZoFar",
+    "url": "https://x.com/GabZoFar"
+   },
+   "links": {
+    "post": "https://x.com/GabZoFar/status/2105657821475852359",
+    "remake": null
+   },
+   "categories": [
+    "product-presentation",
+    "saas-commercial"
+   ],
+   "techniques": [
+    "one timeline, two aspect ratios",
+    "Apple-style pacing"
+   ],
+   "applications": [
+    "Reels / TikTok + YouTube cut-downs"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "explainer",
+   "prompt": "full",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-type-headline",
+    "alds-end-lockup"
+   ],
+   "limitations": [
+    "third-party-brand"
+   ],
+   "added": "2026-10-12",
+   "note": "One timeline delivered as 16:9 and 9:16. ALDS presets already lay themselves out per frame size."
+  },
+  {
+   "id": "ref-twoclipping-496100",
+   "slug": "twoclipping-496100",
+   "title": "Keynote-style launch film in one continuous take",
+   "creator": {
+    "handle": "twoclipping",
+    "url": "https://x.com/twoclipping"
+   },
+   "links": {
+    "post": "https://x.com/twoclipping/status/2103835273813496100",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/twoclipping-496100"
+   },
+   "categories": [
+    "brand-commercial",
+    "transition"
+   ],
+   "techniques": [
+    "continuous take",
+    "iris blades close over a label and open on a photo",
+    "wordmark build"
+   ],
+   "applications": [
+    "brand launch film",
+    "photo-led product story"
+   ],
+   "sourceTech": [
+    "canvas"
+   ],
+   "sourceCategory": "3d",
+   "prompt": "full",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-tr-iris",
+    "alds-end-lockup"
+   ],
+   "limitations": [
+    "real-footage"
+   ],
+   "added": "2026-09-26",
+   "note": "2D launch film where each scene grows out of the last. The ALDS Iris transition covers the iris move."
+  },
+  {
+   "id": "ref-notdwd-998633",
+   "slug": "notdwd-998633",
+   "title": "Brand vision film built around one coined word",
+   "creator": {
+    "handle": "notdwd",
+    "url": "https://x.com/notdwd"
+   },
+   "links": {
+    "post": "https://x.com/notdwd/status/2103995183255998633",
+    "remake": null
+   },
+   "categories": [
+    "brand-commercial",
+    "kinetic-type"
+   ],
+   "techniques": [
+    "short caption rules",
+    "coined-word reveal",
+    "old-way vs new-way contrast"
+   ],
+   "applications": [
+    "brand manifesto",
+    "vision film"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "real-footage"
+   ],
+   "added": "2026-10-12",
+   "note": "A prompt structure for a vision film: one coined word, captions of seven words or fewer, an archival old-way shot."
+  },
+  {
+   "id": "ref-humzaakhalid-537875",
+   "slug": "humzaakhalid-537875",
+   "title": "Brand-palette reel built in Remotion",
+   "creator": {
+    "handle": "humzaakhalid",
+    "url": "https://x.com/humzaakhalid"
+   },
+   "links": {
+    "post": "https://x.com/humzaakhalid/status/2106640261623537875",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/humzaakhalid-537875"
+   },
+   "categories": [
+    "brand-commercial",
+    "logo"
+   ],
+   "techniques": [
+    "Remotion",
+    "fixed brand palette and logo",
+    "glow, HUD details, fast transitions"
+   ],
+   "applications": [
+    "channel / community brand reel"
+   ],
+   "sourceTech": [
+    "canvas"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "partial",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "partial-prompt"
+   ],
+   "added": "2026-10-08",
+   "note": "24-second reel driven by one palette and logo, made in Remotion. The same idea as ALDS brand profiles feeding presets."
+  },
+  {
+   "id": "ref-brainextends-606193",
+   "slug": "brainextends-606193",
+   "title": "Music-app themed spot with a beat-synced logo reveal",
+   "creator": {
+    "handle": "brainextends",
+    "url": "https://x.com/brainextends"
+   },
+   "links": {
+    "post": "https://x.com/brainextends/status/2103801834930606193",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/brainextends-606193"
+   },
+   "categories": [
+    "brand-commercial",
+    "logo"
+   ],
+   "techniques": [
+    "entrances on musical events",
+    "logo reveal on the beat",
+    "shader accents"
+   ],
+   "applications": [
+    "audio / streaming product spot"
+   ],
+   "sourceTech": [
+    "shader",
+    "svg"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand"
+   ],
+   "added": "2026-09-26",
+   "note": "Themed on a real music service. Timing entrances to the soundtrack is the reusable idea; the brand is not."
+  },
+  {
+   "id": "ref-ultimaxbt-549714",
+   "slug": "ultimaxbt-549714",
+   "title": "App launch film with photo cards and a brand end card",
+   "creator": {
+    "handle": "ultimaxbt",
+    "url": "https://x.com/ultimaxbt"
+   },
+   "links": {
+    "post": "https://x.com/ultimaxbt/status/2108210884799549714",
+    "remake": null
+   },
+   "categories": [
+    "brand-commercial",
+    "saas-commercial"
+   ],
+   "techniques": [
+    "one take, no cuts",
+    "word-by-word lines",
+    "route animation into the brand mark"
+   ],
+   "applications": [
+    "delivery / marketplace app launch"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "3d",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "real-footage"
+   ],
+   "added": "2026-10-12",
+   "note": "One-take 2D film: a typed request, photo result cards, a route that ends on the brand mark."
+  },
+  {
+   "id": "ref-federicoaltepo1-312496",
+   "slug": "federicoaltepo1-312496",
+   "title": "15-second light-mode ad that ends on the logo",
+   "creator": {
+    "handle": "FedericoAltepo1",
+    "url": "https://x.com/FedericoAltepo1"
+   },
+   "links": {
+    "post": "https://x.com/FedericoAltepo1/status/2107883128610312496",
+    "remake": null
+   },
+   "categories": [
+    "brand-commercial",
+    "saas-commercial"
+   ],
+   "techniques": [
+    "bold light-mode type",
+    "15 s structure",
+    "logo end"
+   ],
+   "applications": [
+    "paid-social 15 s ad"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-type-headline",
+    "alds-end-lockup"
+   ],
+   "limitations": [
+    "third-party-brand"
+   ],
+   "added": "2026-10-12",
+   "note": "Short paid-social structure with a logo end. Kinetic Headline and End Lockup cover the core beats."
+  },
+  {
+   "id": "ref-techhalla-498547",
+   "slug": "techhalla-498547",
+   "title": "Kinetic identity bumper with per-glyph springs",
+   "creator": {
+    "handle": "techhalla",
+    "url": "https://x.com/techhalla"
+   },
+   "links": {
+    "post": "https://x.com/techhalla/status/2103411244468498547",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/techhalla-498547"
+   },
+   "categories": [
+    "kinetic-type",
+    "logo"
+   ],
+   "techniques": [
+    "per-glyph spring (y, opacity, blur)",
+    "lockup hold",
+    "last frame equals first frame"
+   ],
+   "applications": [
+    "channel / brand bumper",
+    "sting before an ad"
+   ],
+   "sourceTech": [
+    "canvas"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-type-headline",
+    "alds-end-lockup"
+   ],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "20-second identity bumper: per-glyph spring type that settles on a looping lockup."
+  },
+  {
+   "id": "ref-gdgtify-989608",
+   "slug": "gdgtify-989608",
+   "title": "Kinetic type film of a public-domain speech",
+   "creator": {
+    "handle": "Gdgtify",
+    "url": "https://x.com/Gdgtify"
+   },
+   "links": {
+    "post": "https://x.com/Gdgtify/status/2105669567036989608",
+    "remake": null
+   },
+   "categories": [
+    "kinetic-type"
+   ],
+   "techniques": [
+    "sentence moves along a trajectory",
+    "word-level choreography"
+   ],
+   "applications": [
+    "manifesto / mission statement spot"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "3d",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-10-12",
+   "note": "A speech set as kinetic type in which the sentence itself travels along a path."
+  },
+  {
+   "id": "ref-incognitoprince-849212",
+   "slug": "incognitoprince-849212",
+   "title": "One-minute explainer in After-Effects-style kinetic text",
+   "creator": {
+    "handle": "IncognitoPrince",
+    "url": "https://x.com/IncognitoPrince"
+   },
+   "links": {
+    "post": "https://x.com/IncognitoPrince/status/2107664651760849212",
+    "remake": null
+   },
+   "categories": [
+    "kinetic-type",
+    "explainer"
+   ],
+   "techniques": [
+    "timed text reveals",
+    "bold type",
+    "smooth transitions"
+   ],
+   "applications": [
+    "narrated product explainer"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "explainer",
+   "prompt": "full",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-type-headline"
+   ],
+   "limitations": [],
+   "added": "2026-10-12",
+   "note": "A template for a kinetic-text explainer; the topic is a placeholder."
+  },
+  {
+   "id": "ref-abhinayguptha-259981",
+   "slug": "abhinayguptha-259981",
+   "title": "Title sequence for a thriller that does not exist",
+   "creator": {
+    "handle": "abhinayguptha",
+    "url": "https://x.com/abhinayguptha"
+   },
+   "links": {
+    "post": "https://x.com/abhinayguptha/status/2103565090721259981",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/abhinayguptha-259981"
+   },
+   "categories": [
+    "kinetic-type",
+    "procedural-bg"
+   ],
+   "techniques": [
+    "WebGL shader textures",
+    "main-title typography"
+   ],
+   "applications": [
+    "cinematic teaser opener"
+   ],
+   "sourceTech": [
+    "shader",
+    "webgl",
+    "canvas"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "deferred",
+   "informs": "shader-brand-backdrop",
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "Main-title opener with shader textures behind the type. Reference for Shader Brand Backdrop (deferred)."
+  },
+  {
+   "id": "ref-heyiamnick-119558",
+   "slug": "heyiamnick-119558",
+   "title": "Showreel where one line changes material three times",
+   "creator": {
+    "handle": "heyiamnick",
+    "url": "https://x.com/heyiamnick"
+   },
+   "links": {
+    "post": "https://x.com/heyiamnick/status/2109174851412119558",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/heyiamnick-119558"
+   },
+   "categories": [
+    "kinetic-type",
+    "transition"
+   ],
+   "techniques": [
+    "one persistent line",
+    "material-change transitions",
+    "type clipped between rails"
+   ],
+   "applications": [
+    "continuity transition between scenes"
+   ],
+   "sourceTech": [
+    "canvas"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-10-12",
+   "note": "One line carries the film through paper, blueprint and light without leaving the screen: a continuity-transition idea."
+  },
+  {
+   "id": "ref-samaote-124569",
+   "slug": "samaote-124569",
+   "title": "Lyric motion graphics synced to vocals",
+   "creator": {
+    "handle": "samaote",
+    "url": "https://x.com/samaote"
+   },
+   "links": {
+    "post": "https://x.com/samaote/status/2103510974796124569",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/samaote-124569"
+   },
+   "categories": [
+    "kinetic-type",
+    "ugc-overlay"
+   ],
+   "techniques": [
+    "lyric-timed type",
+    "beat-synced animation"
+   ],
+   "applications": [
+    "music-led social ad captions"
+   ],
+   "sourceTech": [
+    "shader",
+    "canvas",
+    "svg"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "Lyrics timed to vocals and beat. A caption-timing reference for music-led social ads."
+  },
+  {
+   "id": "ref-noah-z-zhang-765393",
+   "slug": "noah-z-zhang-765393",
+   "title": "Dark-mode kinetic type at 120 BPM, no hard cuts",
+   "creator": {
+    "handle": "noah_z_zhang",
+    "url": "https://x.com/noah_z_zhang"
+   },
+   "links": {
+    "post": "https://x.com/noah_z_zhang/status/2104408692816765393",
+    "remake": null
+   },
+   "categories": [
+    "kinetic-type",
+    "transition"
+   ],
+   "techniques": [
+    "black canvas with grid texture",
+    "120 BPM type beats",
+    "one continuous timeline"
+   ],
+   "applications": [
+    "tech product teaser"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "explainer",
+   "prompt": "full",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-type-headline"
+   ],
+   "limitations": [],
+   "added": "2026-10-12",
+   "note": "Dark UI-style kinetic type paced to a fixed tempo on one continuous timeline."
+  },
+  {
+   "id": "ref-daniel-haida-636937",
+   "slug": "daniel-haida-636937",
+   "title": "App product film in Remotion with the real UI",
+   "creator": {
+    "handle": "daniel_haida",
+    "url": "https://x.com/daniel_haida"
+   },
+   "links": {
+    "post": "https://x.com/daniel_haida/status/2104139720829636937",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/daniel-haida-636937"
+   },
+   "categories": [
+    "saas-commercial",
+    "feature-demo"
+   ],
+   "techniques": [
+    "Remotion",
+    "real product UI",
+    "first product moment by ~2 s"
+   ],
+   "applications": [
+    "SaaS product film"
+   ],
+   "sourceTech": [
+    "canvas",
+    "svg",
+    "css"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "partial",
+   "reconstruction": "pilot-candidate",
+   "informs": "screenshot-feature-tour",
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "partial-prompt"
+   ],
+   "added": "2026-09-29",
+   "note": "Bookkeeping-app film in React + Remotion built from the real interface; the product appears within about two seconds."
+  },
+  {
+   "id": "ref-howdevelop-733090",
+   "slug": "howdevelop-733090",
+   "title": "15-second developer-tool launch film",
+   "creator": {
+    "handle": "HowDevelop",
+    "url": "https://x.com/HowDevelop"
+   },
+   "links": {
+    "post": "https://x.com/HowDevelop/status/2103840883812733090",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/howdevelop-733090"
+   },
+   "categories": [
+    "saas-commercial"
+   ],
+   "techniques": [
+    "fast, precise cuts",
+    "showreel instead of a feature list"
+   ],
+   "applications": [
+    "dev-tool / API launch"
+   ],
+   "sourceTech": [
+    "canvas"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand"
+   ],
+   "added": "2026-09-26",
+   "note": "A 15-second premium launch film for a developer tool."
+  },
+  {
+   "id": "ref-aschapmann-724497",
+   "slug": "aschapmann-724497",
+   "title": "30-second SaaS film with word-by-word type and a logo end",
+   "creator": {
+    "handle": "aschapmann",
+    "url": "https://x.com/aschapmann"
+   },
+   "links": {
+    "post": "https://x.com/aschapmann/status/2104230888812724497",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/aschapmann-724497"
+   },
+   "categories": [
+    "saas-commercial",
+    "kinetic-type",
+    "logo"
+   ],
+   "techniques": [
+    "word-by-word kinetic type",
+    "spring easing",
+    "camera push",
+    "logo, tagline and URL end"
+   ],
+   "applications": [
+    "SaaS launch"
+   ],
+   "sourceTech": [
+    "svg",
+    "gsap",
+    "css"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "partial",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-type-headline",
+    "alds-end-lockup"
+   ],
+   "limitations": [
+    "third-party-brand",
+    "gsap",
+    "partial-prompt"
+   ],
+   "added": "2026-09-29",
+   "note": "Motion-designer brief for a SaaS film that ends on an animated logo with tagline and URL."
+  },
+  {
+   "id": "ref-moritzkremb-466494",
+   "slug": "moritzkremb-466494",
+   "title": "SaaS launch video from the product's own assets",
+   "creator": {
+    "handle": "moritzkremb",
+    "url": "https://x.com/moritzkremb"
+   },
+   "links": {
+    "post": "https://x.com/moritzkremb/status/2103066071838466494",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/moritzkremb-466494"
+   },
+   "categories": [
+    "saas-commercial",
+    "feature-demo"
+   ],
+   "techniques": [
+    "real product screenshots",
+    "launch-video beats"
+   ],
+   "applications": [
+    "SaaS launch"
+   ],
+   "sourceTech": [
+    "svg",
+    "gsap"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "screenshot-feature-tour",
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "gsap"
+   ],
+   "added": "2026-09-26",
+   "note": "A widely remixed launch prompt that builds the film from the product's real screenshots."
+  },
+  {
+   "id": "ref-l3d1c-632524",
+   "slug": "l3d1c-632524",
+   "title": "Launch ad that imports the site's design tokens",
+   "creator": {
+    "handle": "l3d1c",
+    "url": "https://x.com/l3d1c"
+   },
+   "links": {
+    "post": "https://x.com/l3d1c/status/2104649028193632524",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/l3d1c-632524"
+   },
+   "categories": [
+    "saas-commercial",
+    "brand-commercial"
+   ],
+   "techniques": [
+    "Remotion",
+    "site CSS tokens and fonts reused"
+   ],
+   "applications": [
+    "on-brand launch ad"
+   ],
+   "sourceTech": [
+    "svg"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "partial",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "partial-prompt"
+   ],
+   "added": "2026-09-29",
+   "note": "A Remotion ad that reuses the website's CSS tokens and fonts, the same idea as ALDS brand profiles."
+  },
+  {
+   "id": "ref-redpersongpt-284430",
+   "slug": "redpersongpt-284430",
+   "title": "Direct-response app ad",
+   "creator": {
+    "handle": "redpersongpt",
+    "url": "https://x.com/redpersongpt"
+   },
+   "links": {
+    "post": "https://x.com/redpersongpt/status/2103807094554284430",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/redpersongpt-284430"
+   },
+   "categories": [
+    "saas-commercial"
+   ],
+   "techniques": [
+    "direct-response structure",
+    "hook, proof, offer"
+   ],
+   "applications": [
+    "app install ad"
+   ],
+   "sourceTech": [
+    "svg"
+   ],
+   "sourceCategory": "interactive",
+   "prompt": "full",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-cta-offer"
+   ],
+   "limitations": [
+    "third-party-brand",
+    "interactive"
+   ],
+   "added": "2026-09-26",
+   "note": "An ad written from a direct-response brief. Offer CTA covers the closing beat."
+  },
+  {
+   "id": "ref-jhylee95-452427",
+   "slug": "jhylee95-452427",
+   "title": "Launch video with product-proof beats",
+   "creator": {
+    "handle": "jhylee95",
+    "url": "https://x.com/jhylee95"
+   },
+   "links": {
+    "post": "https://x.com/jhylee95/status/2103604431627452427",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/jhylee95-452427"
+   },
+   "categories": [
+    "saas-commercial",
+    "feature-demo"
+   ],
+   "techniques": [
+    "hook in the first second",
+    "product-proof scenes"
+   ],
+   "applications": [
+    "B2B SaaS launch"
+   ],
+   "sourceTech": [
+    "svg",
+    "gsap"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "gsap"
+   ],
+   "added": "2026-09-26",
+   "note": "Opens on an immediate hook, then moves through separate scenes that each prove a product claim."
+  },
+  {
+   "id": "ref-deifosv-786581",
+   "slug": "deifosv-786581",
+   "title": "Launch video with live stats on desktop and mobile",
+   "creator": {
+    "handle": "deifosv",
+    "url": "https://x.com/deifosv"
+   },
+   "links": {
+    "post": "https://x.com/deifosv/status/2103197522382786581",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/deifosv-786581"
+   },
+   "categories": [
+    "saas-commercial",
+    "feature-demo"
+   ],
+   "techniques": [
+    "stat counters",
+    "desktop and phone frames",
+    "theme switch"
+   ],
+   "applications": [
+    "app launch",
+    "growth milestone"
+   ],
+   "sourceTech": [
+    "canvas",
+    "gsap",
+    "css"
+   ],
+   "sourceCategory": "interactive",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "screenshot-feature-tour",
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "gsap",
+    "interactive"
+   ],
+   "added": "2026-09-26",
+   "note": "Shows site statistics and the product on desktop and mobile with several themes."
+  },
+  {
+   "id": "ref-ishaaqahamed-107563",
+   "slug": "ishaaqahamed-107563",
+   "title": "Square 15-second product showreel with a 1-second hook",
+   "creator": {
+    "handle": "Ishaaqahamed",
+    "url": "https://x.com/Ishaaqahamed"
+   },
+   "links": {
+    "post": "https://x.com/Ishaaqahamed/status/2103837917538107563",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/ishaaqahamed-107563"
+   },
+   "categories": [
+    "saas-commercial"
+   ],
+   "techniques": [
+    "1:1 format",
+    "1-second hook",
+    "seamless loop"
+   ],
+   "applications": [
+    "square feed ad"
+   ],
+   "sourceTech": [
+    "canvas"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "A template brief: why the product wins, 1080×1080, a hook in the first second, loops."
+  },
+  {
+   "id": "ref-annacher-433425",
+   "slug": "annacher-433425",
+   "title": "Product promo from its own UI, one shape that never cuts",
+   "creator": {
+    "handle": "AnnaCher___",
+    "url": "https://x.com/AnnaCher___"
+   },
+   "links": {
+    "post": "https://x.com/AnnaCher___/status/2103571096549433425",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/annacher-433425"
+   },
+   "categories": [
+    "saas-commercial",
+    "transition"
+   ],
+   "techniques": [
+    "one element morphs size, radius and colour",
+    "no cuts"
+   ],
+   "applications": [
+    "SaaS feature story"
+   ],
+   "sourceTech": [
+    "svg"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "shape-morph-ui-story",
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand"
+   ],
+   "added": "2026-09-26",
+   "note": "Every state is the same element changing shape. Reference for Shape-Morph UI Story (fallback pilot)."
+  },
+  {
+   "id": "ref-0xnicc0-516612",
+   "slug": "0xnicc0-516612",
+   "title": "Single-shape launch story without cuts",
+   "creator": {
+    "handle": "0xnicc0",
+    "url": "https://x.com/0xnicc0"
+   },
+   "links": {
+    "post": "https://x.com/0xnicc0/status/2107217691505516612",
+    "remake": null
+   },
+   "categories": [
+    "saas-commercial",
+    "logo"
+   ],
+   "techniques": [
+    "one-shape story",
+    "wordmark end"
+   ],
+   "applications": [
+    "product launch"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "shape-morph-ui-story",
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-10-12",
+   "note": "One shape tells the whole story and ends on a one-word wordmark."
+  },
+  {
+   "id": "ref-screeendev-981790",
+   "slug": "screeendev-981790",
+   "title": "SaaS launch with zooms, cursor and typing",
+   "creator": {
+    "handle": "Screeendev",
+    "url": "https://x.com/Screeendev"
+   },
+   "links": {
+    "post": "https://x.com/Screeendev/status/2108333630623981790",
+    "remake": null
+   },
+   "categories": [
+    "feature-demo",
+    "saas-commercial"
+   ],
+   "techniques": [
+    "screen zooms",
+    "synthetic cursor",
+    "typing",
+    "several angles of the UI"
+   ],
+   "applications": [
+    "feature walkthrough ad"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "screenshot-feature-tour",
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-10-12",
+   "note": "A Remotion launch video built from the app's repo: zooms, cursor moves and typing across the interface."
+  },
+  {
+   "id": "ref-wani-shola-459278",
+   "slug": "wani-shola-459278",
+   "title": "Site pages animated in browser and phone frames",
+   "creator": {
+    "handle": "wani_shola",
+    "url": "https://x.com/wani_shola"
+   },
+   "links": {
+    "post": "https://x.com/wani_shola/status/2103769906638459278",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/wani-shola-459278"
+   },
+   "categories": [
+    "feature-demo"
+   ],
+   "techniques": [
+    "browser and phone device frames",
+    "page captures",
+    "dark-mode switch"
+   ],
+   "applications": [
+    "website / app tour"
+   ],
+   "sourceTech": [
+    "svg",
+    "gsap"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "screenshot-feature-tour",
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "gsap"
+   ],
+   "added": "2026-09-26",
+   "note": "Captured pages and sections animated inside browser and phone frames."
+  },
+  {
+   "id": "ref-jake11moran-414633",
+   "slug": "jake11moran-414633",
+   "title": "One continuous camera over a desktop UI",
+   "creator": {
+    "handle": "jake11moran",
+    "url": "https://x.com/jake11moran"
+   },
+   "links": {
+    "post": "https://x.com/jake11moran/status/2103237884564414633",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/jake11moran-414633"
+   },
+   "categories": [
+    "feature-demo",
+    "transition"
+   ],
+   "techniques": [
+    "continuous camera move",
+    "word-by-word line with a text wipe"
+   ],
+   "applications": [
+    "product teaser"
+   ],
+   "sourceTech": [
+    "canvas",
+    "svg",
+    "gsap",
+    "ai-image"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "screenshot-feature-tour",
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "gsap",
+    "ai-imagery"
+   ],
+   "added": "2026-09-26",
+   "note": "A slow, polished camera over one desktop with no hard cuts, matching the product UI."
+  },
+  {
+   "id": "ref-verbove-268381",
+   "slug": "verbove-268381",
+   "title": "UI-state story with real data in 1:1, 16:9 and 9:16",
+   "creator": {
+    "handle": "verbove",
+    "url": "https://x.com/verbove"
+   },
+   "links": {
+    "post": "https://x.com/verbove/status/2103483957266268381",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/verbove-268381"
+   },
+   "categories": [
+    "feature-demo",
+    "explainer"
+   ],
+   "techniques": [
+    "one draw(t) function",
+    "8–12 UI states",
+    "three aspect ratios"
+   ],
+   "applications": [
+    "multi-format product story"
+   ],
+   "sourceTech": [
+    "canvas"
+   ],
+   "sourceCategory": "explainer",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "screenshot-feature-tour",
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "One canvas and one draw(t) function, real data per state, delivered in three aspect ratios."
+  },
+  {
+   "id": "ref-twoclipping-402193",
+   "slug": "twoclipping-402193",
+   "title": "One shape morphs through 8–12 UI states",
+   "creator": {
+    "handle": "twoclipping",
+    "url": "https://x.com/twoclipping"
+   },
+   "links": {
+    "post": "https://x.com/twoclipping/status/2103273003555402193",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/twoclipping-402193"
+   },
+   "categories": [
+    "feature-demo",
+    "transition"
+   ],
+   "techniques": [
+    "shape morph between UI states",
+    "seamless loop"
+   ],
+   "applications": [
+    "UI feature story"
+   ],
+   "sourceTech": [
+    "svg"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "pilot-candidate",
+   "informs": "shape-morph-ui-story",
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "A single element becomes button, loader, player, slider and more. Basis for Shape-Morph UI Story (fallback pilot)."
+  },
+  {
+   "id": "ref-twoclipping-000267",
+   "slug": "twoclipping-000267",
+   "title": "Beat-cut vertical film: hook words, UI morph, real clips",
+   "creator": {
+    "handle": "twoclipping",
+    "url": "https://x.com/twoclipping"
+   },
+   "links": {
+    "post": "https://x.com/twoclipping/status/2102554209166000267",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/twoclipping-000267"
+   },
+   "categories": [
+    "ugc-overlay",
+    "saas-commercial"
+   ],
+   "techniques": [
+    "hook words on the beat",
+    "masked type reveals",
+    "vertical clips inside the design",
+    "match cuts"
+   ],
+   "applications": [
+    "creator-style launch ad"
+   ],
+   "sourceTech": [
+    "svg",
+    "css"
+   ],
+   "sourceCategory": "3d",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "real-footage"
+   ],
+   "added": "2026-09-26",
+   "note": "Vertical clips play inside the design; hook words land on the beat and one word morphs into the product UI."
+  },
+  {
+   "id": "ref-twoclipping-551116",
+   "slug": "twoclipping-551116",
+   "title": "Talking-head clips with die-cut sticker overlays",
+   "creator": {
+    "handle": "twoclipping",
+    "url": "https://x.com/twoclipping"
+   },
+   "links": {
+    "post": "https://x.com/twoclipping/status/2106101258834551116",
+    "remake": null
+   },
+   "categories": [
+    "ugc-overlay"
+   ],
+   "techniques": [
+    "talking-to-camera clips",
+    "die-cut sticker frames",
+    "op-art sunburst, film grain"
+   ],
+   "applications": [
+    "UGC launch trailer"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "real-footage"
+   ],
+   "added": "2026-10-12",
+   "note": "Creator clips and portrait photos dressed with die-cut stickers and graphic backgrounds."
+  },
+  {
+   "id": "ref-sab8a-475686",
+   "slug": "sab8a-475686",
+   "title": "Talking-head cut with subtitles and graphics",
+   "creator": {
+    "handle": "sab8a",
+    "url": "https://x.com/sab8a"
+   },
+   "links": {
+    "post": "https://x.com/sab8a/status/2103144778481475686",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/sab8a-475686"
+   },
+   "categories": [
+    "ugc-overlay"
+   ],
+   "techniques": [
+    "subtitle captions",
+    "graphic call-outs",
+    "punchy edit"
+   ],
+   "applications": [
+    "UGC testimonial ad"
+   ],
+   "sourceTech": [
+    "canvas",
+    "ai-image"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "real-footage",
+    "ai-imagery"
+   ],
+   "added": "2026-09-26",
+   "note": "A raw talking-head clip cut into a fast edit with subtitles and graphics."
+  },
+  {
+   "id": "ref-jackfriks-338762",
+   "slug": "jackfriks-338762",
+   "title": "9:16 mascot story that teases an app",
+   "creator": {
+    "handle": "jackfriks",
+    "url": "https://x.com/jackfriks"
+   },
+   "links": {
+    "post": "https://x.com/jackfriks/status/2103132260589338762",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/jackfriks-338762"
+   },
+   "categories": [
+    "ugc-overlay",
+    "brand-commercial"
+   ],
+   "techniques": [
+    "9:16 short story",
+    "mascot assets",
+    "app tease at the end"
+   ],
+   "applications": [
+    "vertical brand story"
+   ],
+   "sourceTech": [
+    "canvas",
+    "svg",
+    "gsap"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand",
+    "gsap"
+   ],
+   "added": "2026-09-26",
+   "note": "A short vertical story built from an app's mascot art, ending on an app tease."
+  },
+  {
+   "id": "ref-astrothewizard-618782",
+   "slug": "astrothewizard-618782",
+   "title": "60-second explainer made end to end",
+   "creator": {
+    "handle": "AstroTheWizard",
+    "url": "https://x.com/AstroTheWizard"
+   },
+   "links": {
+    "post": "https://x.com/AstroTheWizard/status/2103629247751618782",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/astrothewizard-618782"
+   },
+   "categories": [
+    "explainer"
+   ],
+   "techniques": [
+    "scripted explainer",
+    "kinetic type, zooms, data visuals"
+   ],
+   "applications": [
+    "product explainer"
+   ],
+   "sourceTech": [
+    "canvas"
+   ],
+   "sourceCategory": "explainer",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "A full explainer produced without check-ins; a pacing reference for longer spots."
+  },
+  {
+   "id": "ref-rossaxbt-707651",
+   "slug": "rossaxbt-707651",
+   "title": "Toggle, hero word, one graph, final card",
+   "creator": {
+    "handle": "rossaxbt",
+    "url": "https://x.com/rossaxbt"
+   },
+   "links": {
+    "post": "https://x.com/rossaxbt/status/2107121188027707651",
+    "remake": null
+   },
+   "categories": [
+    "explainer",
+    "kinetic-type"
+   ],
+   "techniques": [
+    "opening toggle",
+    "percentage graph",
+    "warm off-white canvas"
+   ],
+   "applications": [
+    "stat-led product ad"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "interactive",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "interactive"
+   ],
+   "added": "2026-10-12",
+   "note": "A small set of reusable beats: an opening toggle, a hero word, one percentage graph and a final card."
+  },
+  {
+   "id": "ref-archiveexplorer-560622",
+   "slug": "archiveexplorer-560622",
+   "title": "Wireframe-first launch ad in nine beats",
+   "creator": {
+    "handle": "ArchiveExplorer",
+    "url": "https://x.com/ArchiveExplorer"
+   },
+   "links": {
+    "post": "https://x.com/ArchiveExplorer/status/2106732275685560622",
+    "remake": null
+   },
+   "categories": [
+    "explainer",
+    "brand-commercial"
+   ],
+   "techniques": [
+    "pain, reframe, name, how, objection, offer, CTA",
+    "wireframe before styling"
+   ],
+   "applications": [
+    "direct-response launch ad"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "explainer",
+   "prompt": "full",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-cta-offer"
+   ],
+   "limitations": [],
+   "added": "2026-10-12",
+   "note": "Nine one-line beats, each built as a wireframe first. Offer CTA covers the offer and CTA beats."
+  },
+  {
+   "id": "ref-reflex-cloud-304046",
+   "slug": "reflex-cloud-304046",
+   "title": "Technique sampler reel: type, shape, shader",
+   "creator": {
+    "handle": "reflex_cloud",
+    "url": "https://x.com/reflex_cloud"
+   },
+   "links": {
+    "post": "https://x.com/reflex_cloud/status/2103552840027304046",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/reflex-cloud-304046"
+   },
+   "categories": [
+    "transition",
+    "kinetic-type"
+   ],
+   "techniques": [
+    "sequence of distinct techniques",
+    "hook in the first second"
+   ],
+   "applications": [
+    "transition and pacing index"
+   ],
+   "sourceTech": [
+    "shader",
+    "webgl",
+    "canvas",
+    "css"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "A 15-second reel built as a run of distinct techniques; useful as an index of transitions."
+  },
+  {
+   "id": "ref-tdinh-me-301409",
+   "slug": "tdinh-me-301409",
+   "title": "Slow-reveal transition that assembles a logo",
+   "creator": {
+    "handle": "tdinh_me",
+    "url": "https://x.com/tdinh_me"
+   },
+   "links": {
+    "post": "https://x.com/tdinh_me/status/2103704250329301409",
+    "remake": null
+   },
+   "categories": [
+    "logo",
+    "transition"
+   ],
+   "techniques": [
+    "assemble, then reveal",
+    "slow build"
+   ],
+   "applications": [
+    "logo sting",
+    "end card"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "covered",
+   "informs": null,
+   "coveredBy": [
+    "alds-end-lockup"
+   ],
+   "limitations": [
+    "third-party-brand"
+   ],
+   "added": "2026-10-12",
+   "note": "A slow assembly that resolves into a logo."
+  },
+  {
+   "id": "ref-0xvalure-331584",
+   "slug": "0xvalure-331584",
+   "title": "Logo turned into a 10-second Three.js reel",
+   "creator": {
+    "handle": "0xValure",
+    "url": "https://x.com/0xValure"
+   },
+   "links": {
+    "post": "https://x.com/0xValure/status/2103603025579331584",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/0xvalure-331584"
+   },
+   "categories": [
+    "logo"
+   ],
+   "techniques": [
+    "Three.js",
+    "logo-centred reel"
+   ],
+   "applications": [
+    "logo sting"
+   ],
+   "sourceTech": [
+    "threejs",
+    "canvas"
+   ],
+   "sourceCategory": "explainer",
+   "prompt": "full",
+   "reconstruction": "deferred",
+   "informs": "3d-logo-sting",
+   "coveredBy": [],
+   "limitations": [
+    "third-party-brand"
+   ],
+   "added": "2026-09-26",
+   "note": "A 10-second reel around one logo in Three.js. Reference for 3D Logo Sting (deferred)."
+  },
+  {
+   "id": "ref-juancarlos17626-429530",
+   "slug": "juancarlos17626-429530",
+   "title": "3D logo intro: pieces fly in and assemble",
+   "creator": {
+    "handle": "juancarlos17626",
+    "url": "https://x.com/juancarlos17626"
+   },
+   "links": {
+    "post": "https://x.com/juancarlos17626/status/2108663865936429530",
+    "remake": null
+   },
+   "categories": [
+    "logo",
+    "particles"
+   ],
+   "techniques": [
+    "SVG to 3D pieces",
+    "assemble, spin, glint",
+    "chrome, gold, glass, clay or neon materials"
+   ],
+   "applications": [
+    "logo sting",
+    "channel intro"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "3d",
+   "prompt": "full",
+   "reconstruction": "deferred",
+   "informs": "3d-logo-sting",
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-10-12",
+   "note": "Pieces of an SVG logo fly in, assemble and catch a glint before the name appears. Reference for 3D Logo Sting (deferred)."
+  },
+  {
+   "id": "ref-miaai-lab-774895",
+   "slug": "miaai-lab-774895",
+   "title": "Immersive WebGL shader piece",
+   "creator": {
+    "handle": "MiaAI_lab",
+    "url": "https://x.com/MiaAI_lab"
+   },
+   "links": {
+    "post": "https://x.com/MiaAI_lab/status/2103837519615774895",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/miaai-lab-774895"
+   },
+   "categories": [
+    "procedural-bg"
+   ],
+   "techniques": [
+    "fragment shader",
+    "immersive camera"
+   ],
+   "applications": [
+    "brand backdrop"
+   ],
+   "sourceTech": [
+    "shader",
+    "webgl",
+    "canvas"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "deferred",
+   "informs": "shader-brand-backdrop",
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "An open brief answered with an immersive shader scene. Reference for Shader Brand Backdrop (deferred)."
+  },
+  {
+   "id": "ref-monokern-832979",
+   "slug": "monokern-832979",
+   "title": "Hypnotic shader showreel",
+   "creator": {
+    "handle": "monokern",
+    "url": "https://x.com/monokern"
+   },
+   "links": {
+    "post": "https://x.com/monokern/status/2103563538828832979",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/monokern-832979"
+   },
+   "categories": [
+    "procedural-bg"
+   ],
+   "techniques": [
+    "psychedelic fragment shaders"
+   ],
+   "applications": [
+    "music / event backdrop"
+   ],
+   "sourceTech": [
+    "shader",
+    "webgl",
+    "canvas"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "deferred",
+   "informs": "shader-brand-backdrop",
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "A 20-second hypnotic shader reel. Reference for Shader Brand Backdrop (deferred)."
+  },
+  {
+   "id": "ref-jrayon-054015",
+   "slug": "jrayon-054015",
+   "title": "Fractal visualiser with a paper and cardboard look",
+   "creator": {
+    "handle": "jrayon",
+    "url": "https://x.com/jrayon"
+   },
+   "links": {
+    "post": "https://x.com/jrayon/status/2102861376184054015",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/jrayon-054015"
+   },
+   "categories": [
+    "procedural-bg"
+   ],
+   "techniques": [
+    "fractal shader",
+    "paper / cardboard material look",
+    "post-processing"
+   ],
+   "applications": [
+    "crafted brand backdrop"
+   ],
+   "sourceTech": [
+    "shader",
+    "webgl",
+    "canvas"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "deferred",
+   "informs": "shader-brand-backdrop",
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "Fractals rendered to look handmade from paper and cardboard. Reference for Shader Brand Backdrop (deferred)."
+  },
+  {
+   "id": "ref-nathanwilbanks-981110",
+   "slug": "nathanwilbanks-981110",
+   "title": "GPU fluid-simulation flame",
+   "creator": {
+    "handle": "NathanWilbanks_",
+    "url": "https://x.com/NathanWilbanks_"
+   },
+   "links": {
+    "post": "https://x.com/NathanWilbanks_/status/2103881538592981110",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/nathanwilbanks-981110"
+   },
+   "categories": [
+    "procedural-bg",
+    "particles"
+   ],
+   "techniques": [
+    "3D fluid simulation on the GPU"
+   ],
+   "applications": [
+    "hero backdrop"
+   ],
+   "sourceTech": [
+    "threejs",
+    "shader",
+    "audio"
+   ],
+   "sourceCategory": "explainer",
+   "prompt": "partial",
+   "reconstruction": "out-of-scope",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "code-audio",
+    "partial-prompt"
+   ],
+   "added": "2026-09-28",
+   "note": "A real-time GPU fluid simulation. Simulation state over time is hard to render frame-exact, so it is not planned."
+  },
+  {
+   "id": "ref-fornyapayzeka-795431",
+   "slug": "fornyapayzeka-795431",
+   "title": "Fireworks and light-particle show",
+   "creator": {
+    "handle": "FornYapayZeka",
+    "url": "https://x.com/FornYapayZeka"
+   },
+   "links": {
+    "post": "https://x.com/FornYapayZeka/status/2102888241443795431",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/fornyapayzeka-795431"
+   },
+   "categories": [
+    "particles"
+   ],
+   "techniques": [
+    "Three.js particles",
+    "light spilling onto the scene",
+    "finale moment"
+   ],
+   "applications": [
+    "celebration / sale moment"
+   ],
+   "sourceTech": [
+    "threejs",
+    "shader",
+    "particles"
+   ],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "A firework show designed around rhythm, depth and a finale."
+  },
+  {
+   "id": "ref-lukasersil-726495",
+   "slug": "lukasersil-726495",
+   "title": "Showreel of fluid, particles and distortion",
+   "creator": {
+    "handle": "lukasersil",
+    "url": "https://x.com/lukasersil"
+   },
+   "links": {
+    "post": "https://x.com/lukasersil/status/2103742861971726495",
+    "remake": "https://skillry.dev/ai-videos/opus-5-5/lukasersil-726495"
+   },
+   "categories": [
+    "particles",
+    "transition",
+    "procedural-bg"
+   ],
+   "techniques": [
+    "fluid simulation",
+    "particles",
+    "distortion transitions"
+   ],
+   "applications": [
+    "high-energy opener"
+   ],
+   "sourceTech": [
+    "threejs",
+    "shader",
+    "canvas",
+    "svg"
+   ],
+   "sourceCategory": "3d",
+   "prompt": "full",
+   "reconstruction": "reference-only",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [],
+   "added": "2026-09-26",
+   "note": "A 15-second technique showreel mixing fluids, particles and distortion."
+  },
+  {
+   "id": "ref-pluvio9yte-662953",
+   "slug": "pluvio9yte-662953",
+   "title": "Particle effects from depth-separated footage",
+   "creator": {
+    "handle": "Pluvio9yte",
+    "url": "https://x.com/Pluvio9yte"
+   },
+   "links": {
+    "post": "https://x.com/Pluvio9yte/status/2107087191738662953",
+    "remake": null
+   },
+   "categories": [
+    "particles",
+    "ugc-overlay"
+   ],
+   "techniques": [
+    "depth estimation",
+    "subject / background separation",
+    "particle dissolve on action beats"
+   ],
+   "applications": [
+    "action / sports social clip"
+   ],
+   "sourceTech": [],
+   "sourceCategory": "motion",
+   "prompt": "full",
+   "reconstruction": "out-of-scope",
+   "informs": null,
+   "coveredBy": [],
+   "limitations": [
+    "real-footage",
+    "ai-model"
+   ],
+   "added": "2026-10-12",
+   "note": "Turns filmed subjects into particles using depth and subject masks from separate models: outside this stack."
+  }
+ ]
+}

@@ -195,6 +195,10 @@ These are plain media files; no editor project format is produced.
 | `preview` | Plays live in the Workbench viewer |
 | `editable` | Text, images, colours, timing, easing and position are inspector fields |
 | `render-verified` | `alds/scripts/verify-presets.mjs` rendered it without error at default settings (1080×1920 H.264, through the CLI), the codec, size and fps probe as expected, and three sampled frames are not blank. It does **not** check layout, other aspect ratios or other machines. Recorded in `alds/catalog/verification.json` with the date and the machine (OS, CPU, graphics, Node, Remotion); never set by hand |
+| `reference` | **Not a preset.** A link to someone else's published work in the **References** sub-tab (Phase 2A): searchable by category, status, pilot and prompt availability, text and links only, nothing loads until you click. See `alds/docs/REFERENCES.md` |
+
+The WebGL feasibility probe (Phase 2B) in `alds/experiments/webgl-feasibility/` is a disposable test, not a
+preset; it is hidden from the library. See its README.
 
 ## Command line
 

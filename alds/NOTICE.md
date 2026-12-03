@@ -35,3 +35,33 @@ SIL Open Font License 1.1, taken unmodified from the Fontsource npm packages. Pe
 Rendering uses [Remotion](https://www.remotion.dev/), which has its own license: free for individuals and small
 teams, while companies above Remotion's threshold need a company license. Check
 https://github.com/remotion-dev/remotion/blob/main/LICENSE.md before producing client work commercially.
+
+## External motion references (Phase 2A)
+
+`alds/catalog/external-references.json` lists links to third-party videos and posts. It reuses facts
+(creator handles, links, flags, dates) from the `data/videos.json` file of
+[yihui-dev/awesome-opus5-5-videos](https://github.com/yihui-dev/awesome-opus5-5-videos) at commit
+`92aee2f586ac0715cb3cbcb6384834f98a33383d`, which carries this notice:
+
+> MIT License
+>
+> Copyright (c) 2026 yihui-dev
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+> associated documentation files (the "Software"), to deal in the Software without restriction, including
+> without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+> following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial
+> portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+> LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+> EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+> IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+> USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The linked videos, posts, prompts and Skillry remakes belong to their creators and are **not** covered by
+that licence or included here: no prompt text, media, posters or remake code is stored. Titles and notes
+in the catalogue are ALDS's own words. Policy and flags: `alds/docs/REFERENCES.md`.

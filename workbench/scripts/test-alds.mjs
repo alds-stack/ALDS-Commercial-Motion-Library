@@ -535,3 +535,129 @@ test("R8/D8: every render-verified entry records the machine it was checked on",
   const { EN } = { EN: load(path.join(wb, "src/i18n.ts")).STRINGS.en };
   assert.match(EN["alds.status.render-verified.title"], /does not check layout/);
 });
+
+// —— Phase 2A: external motion references (link-only) ——
+const refsDoc = JSON.parse(fs.readFileSync(path.join(repo, "alds/catalog/external-references.json"), "utf8"));
+const REF_KEYS = ["id", "slug", "title", "creator", "links", "categories", "techniques", "applications", "sourceTech", "sourceCategory", "prompt", "reconstruction", "informs", "coveredBy", "limitations", "added", "note"].sort();
+const REF_LIMITS = ["third-party-brand", "real-footage", "gsap", "interactive", "webgpu", "ai-imagery", "ai-model", "code-audio", "partial-prompt"];
+const PILOTS_APPROVED = ["dual-layer-reveal", "screenshot-feature-tour", "label-wrap-pack-shot", "shape-morph-ui-story"];
+const PILOTS_DEFERRED = ["shader-brand-backdrop", "3d-logo-sting"];
+
+test("2A: the reference catalog is a curated 40–60 set that covers every commercial category", () => {
+  const items = refsDoc.items;
+  assert.ok(items.length >= 40 && items.length <= 60, `${items.length} references`);
+  assert.equal(new Set(items.map((r) => r.id)).size, items.length, "unique ids");
+  assert.equal(new Set(items.map((r) => r.slug)).size, items.length, "one entry per source item");
+  const cats = refsDoc.categories.map((c) => c.id);
+  assert.equal(cats.length, 12, "twelve categories from the brief");
+  for (const c of cats) assert.ok(items.some((r) => r.categories.includes(c)), `category ${c} has references`);
+  const pilots = refsDoc.pilots.map((p) => p.id);
+  assert.deepEqual([...pilots].sort(), [...PILOTS_APPROVED, ...PILOTS_DEFERRED].sort());
+  for (const p of PILOTS_APPROVED) assert.ok(items.some((r) => r.informs === p), `pilot ${p} has a reference`);
+  for (const r of items) {
+    assert.ok(r.categories.length && r.categories.every((c) => cats.includes(c)), `${r.id}: categories`);
+    assert.ok(["pilot-candidate", "covered", "deferred", "reference-only", "out-of-scope"].includes(r.reconstruction), `${r.id}: status`);
+    if (r.reconstruction === "pilot-candidate") assert.ok(PILOTS_APPROVED.includes(r.informs), `${r.id}: informs an approved pilot`);
+    else if (r.reconstruction === "deferred") assert.ok(PILOTS_DEFERRED.includes(r.informs), `${r.id}: informs a deferred candidate`);
+    else assert.equal(r.informs, null, `${r.id}: informs nothing`);
+    assert.equal(r.coveredBy.length > 0, r.reconstruction === "covered", `${r.id}: names covering presets exactly when its status is "covered"`);
+    for (const id of r.coveredBy) assert.ok(CARDS[id]?.alds, `${r.id}: coveredBy ${id} is an ALDS preset`);
+    assert.ok(r.techniques.length && r.applications.length, `${r.id}: techniques and applications`);
+  }
+});
+
+test("2A: every reference is attributed and link-only (no prompt text, media or code)", () => {
+  assert.match(refsDoc.source.commit, /^[0-9a-f]{40}$/, "source pinned to a commit");
+  assert.equal(refsDoc.source.list, "https://github.com/yihui-dev/awesome-opus5-5-videos");
+  assert.match(refsDoc.source.listLicenseScope, /not licensed to ALDS/);
+  for (const r of refsDoc.items) {
+    assert.deepEqual(Object.keys(r).sort(), REF_KEYS, `${r.id}: only catalogue fields (no prompt, poster or media field)`);
+    assert.match(r.creator.handle, /^[A-Za-z0-9_]+$/, `${r.id}: creator handle`);
+    assert.equal(r.creator.url, `https://x.com/${r.creator.handle}`, `${r.id}: creator link`);
+    assert.match(r.links.post, new RegExp(`^https://x\\.com/${r.creator.handle}/status/\\d+$`), `${r.id}: post link is the creator's own post`);
+    assert.ok(r.links.remake === null || r.links.remake === `https://skillry.dev/ai-videos/opus-5-5/${r.slug}`, `${r.id}: remake link`);
+    assert.equal(r.id, `ref-${r.slug}`);
+    assert.ok(["full", "partial"].includes(r.prompt), `${r.id}: prompt availability is a flag, not text`);
+    assert.equal(r.prompt === "partial", r.limitations.includes("partial-prompt"), `${r.id}: partial prompt flagged`);
+    for (const l of r.limitations) assert.ok(REF_LIMITS.includes(l), `${r.id}: known limitation ${l}`);
+    assert.ok(r.title.length <= 80 && r.note.length <= 200, `${r.id}: short ALDS-written title and note`);
+  }
+  // every URL in the file points at the list, the gallery, or a creator on X: no media or code hosts
+  const urls = JSON.stringify(refsDoc).match(/https?:\/\/[^"\s)]+/g) ?? [];
+  for (const u of urls) assert.match(u, /^https:\/\/(x\.com\/[A-Za-z0-9_]+(\/status\/\d+)?|skillry\.dev\/ai-videos\/opus-5-5(\/[\w-]+)?|github\.com\/yihui-dev\/awesome-opus5-5-videos)$/, `allowed link: ${u}`);
+});
+
+test("2A: references stay out of the preset catalog and filter by text, category, status, pilot and prompt", () => {
+  const refs = load(path.join(wb, "src/alds/references.ts"));
+  const bridge = load(path.join(wb, "src/alds/bridge.ts"));
+  assert.equal(refs.REFERENCES.length, refsDoc.items.length);
+  assert.equal(aldsCards.length, 11, "the 11 ALDS presets are unchanged");
+  assert.ok(!bridge.CATALOG.some((i) => i.cardId.startsWith("ref-")), "no reference in the preset catalog");
+  assert.ok(!Object.keys(CARDS).some((id) => id.startsWith("ref-")), "no reference is a card");
+  const all = refs.searchReferences(refs.REFERENCES, {});
+  assert.equal(all.length, refs.REFERENCES.length, "no filter = everything");
+  const label = refs.searchReferences(refs.REFERENCES, { query: "LABEL" });
+  assert.ok(label.some((r) => r.slug === "per-simmons-944727"), "text search is case-insensitive over title / techniques");
+  assert.ok(refs.searchReferences(refs.REFERENCES, { query: "twoclipping" }).length >= 2, "search by creator");
+  const prod = refs.searchReferences(refs.REFERENCES, { category: "product-ad" });
+  assert.ok(prod.length && prod.every((r) => r.categories.includes("product-ad")));
+  const tour = refs.searchReferences(refs.REFERENCES, { pilot: "screenshot-feature-tour", status: "pilot-candidate" });
+  assert.ok(tour.length && tour.every((r) => r.informs === "screenshot-feature-tour"));
+  const partial = refs.searchReferences(refs.REFERENCES, { prompt: "partial" });
+  assert.ok(partial.length && partial.every((r) => r.prompt === "partial"));
+  assert.equal(refs.searchReferences(refs.REFERENCES, { query: "no-such-technique-xyz" }).length, 0);
+  for (const s of refs.REF_STATUSES) assert.ok(refs.REF_STATUS[s].label && refs.REF_STATUS[s].title, `status ${s} labelled`);
+  for (const l of REF_LIMITS) assert.ok(refs.REF_LIMITATION[l], `limitation ${l} explained`);
+});
+
+test("2A: the References panel shows text and plain links only, opened in a new tab without referrer", () => {
+  const src = fs.readFileSync(path.join(wb, "src/alds/ReferencesPanel.tsx"), "utf8");
+  for (const bad of ["<img", "<iframe", "<video", "<audio", "<embed", "<object", "<source", "dangerouslySetInnerHTML", "fetch(", "new Image", "import(", "draggable", "onDragStart", "setDragPayload", "setPreview"])
+    assert.ok(!src.includes(bad), `ReferencesPanel never uses ${bad}`);
+  // the reference styles load nothing either (no background images, fonts or imports)
+  const css = fs.readFileSync(path.join(wb, "src/styles.css"), "utf8");
+  const refRules = css.match(/[^{}]*(alds-ref|s-reference|\.r-(pilot-candidate|covered|deferred|out-of-scope))[^{}]*\{[^}]*\}/g) ?? [];
+  assert.ok(refRules.length >= 8, "reference styles found");
+  for (const rule of refRules) assert.ok(!/url\(|@import/.test(rule), `reference style loads nothing: ${rule.trim().slice(0, 60)}`);
+  const { ReferencesPanel } = load(path.join(wb, "src/alds/ReferencesPanel.tsx"));
+  const html = renderToStaticMarkup(React.createElement(ReferencesPanel));
+  assert.equal((html.match(/<article /g) ?? []).length, refsDoc.items.length, "one card per reference");
+  assert.ok(!/<(img|iframe|video|audio|embed|object|source)\b/.test(html), "no media elements rendered");
+  assert.ok(!/draggable="true"/.test(html), "nothing in the panel can be dragged onto the timeline");
+  const anchors = html.match(/<a [^>]*>/g) ?? [];
+  assert.ok(anchors.length >= refsDoc.items.length * 2, "creator and post links rendered");
+  for (const a of anchors) {
+    assert.match(a, /target="_blank"/, a);
+    assert.match(a, /rel="noopener noreferrer nofollow"/, a);
+    assert.match(a, /referrerPolicy="no-referrer"|referrerpolicy="no-referrer"/, a);
+    assert.match(a, /href="https:\/\/(x\.com|skillry\.dev)\//, a);
+  }
+  assert.ok(html.includes("not presets"), "the panel says references are not presets");
+});
+
+// —— Phase 2B: disposable WebGL probe ——
+test("2B: the WebGL probe is a hidden compatibility card, never a preset or library item", () => {
+  const registry = load(path.join(wb, "src/cards/registry.ts"));
+  const bridge = load(path.join(wb, "src/alds/bridge.ts"));
+  const id = "x-alds-webgl-probe";
+  assert.ok(registry.CARDS[id], "saved projects and exports can resolve the probe");
+  assert.equal(registry.CARDS[id].alds, undefined, "no ALDS preset metadata");
+  assert.ok(!registry.CARD_LIST.some((c) => c.id === id), "not offered in the library or Remotion Studio");
+  assert.ok(!bridge.CATALOG.some((i) => i.cardId === id), "not in the ALDS preset catalog");
+  const project = JSON.parse(fs.readFileSync(path.join(repo, "alds/experiments/webgl-feasibility/probe-project.json"), "utf8"));
+  assert.deepEqual(project.tracks.flatMap((t) => t.clips.map((c) => c.cardId)), [id], "probe project holds only the probe clip");
+  const src = fs.readFileSync(path.join(repo, "alds/experiments/webgl-feasibility/card.tsx"), "utf8");
+  assert.match(src, /import\("\.\/LabelWrapProbe"\)/, "Three.js scene is loaded on demand");
+  assert.ok(!/from "\.\/LabelWrapProbe"/.test(src.replace(/import type[^\n]+\n/g, "")), "no static import of the Three.js scene");
+});
+
+test("2B: the probe scene is a pure function of the frame and only loads uploaded labels", () => {
+  const raw = fs.readFileSync(path.join(repo, "alds/experiments/webgl-feasibility/LabelWrapProbe.tsx"), "utf8");
+  const code = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""); // comments mention what is not used
+  for (const bad of ["Math.random", "Date.now", "new Date", "useFrame", "setTimeout", "setInterval", "requestAnimationFrame", "clock."])
+    assert.ok(!code.includes(bad), `no ${bad} in the scene`);
+  // performance.now() is only the timestamp handed to advance(); no material or transform reads time
+  assert.deepEqual(code.match(/performance\.now\(\)/g), ["performance.now()"]);
+  assert.match(code, /advance\(performance\.now\(\)\)/);
+  assert.match(code, /if \(!isLocalAsset\(src\)\)/, "a label that is not an uploaded file stops the render");
+});
