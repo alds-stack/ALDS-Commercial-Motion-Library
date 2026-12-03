@@ -3,6 +3,9 @@
 // in this browser's localStorage and can be exported / imported as JSON.
 import tessel from "@alds/config/clients/tessel-goods.json";
 import kilo from "@alds/config/clients/kilo-labs.json";
+import foamwell from "@alds/config/clients/foamwell.json";
+import querra from "@alds/config/clients/querra.json";
+import wavelet from "@alds/config/clients/wavelet.json";
 import { brandOverrides, type BrandKit } from "@alds/src/index";
 
 export interface BrandProfile {
@@ -13,7 +16,7 @@ export interface BrandProfile {
 
 const KEY = "alds-brand-profiles-v1";
 
-export const EXAMPLE_PROFILES: BrandProfile[] = [tessel, kilo].map((p) => ({
+export const EXAMPLE_PROFILES: BrandProfile[] = [tessel, kilo, foamwell, querra, wavelet].map((p) => ({
   name: p.name,
   overrides: brandOverrides(p.overrides as Partial<BrandKit>),
   builtin: true,

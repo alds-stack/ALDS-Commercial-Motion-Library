@@ -1,0 +1,21 @@
+{
+  "$comment": "Example client profile (fictional AI-analytics product used by the screenshot-tour demo). Only overrides are stored; every other field falls back to alds/config/brand.json.",
+  "name": "Querra",
+  "overrides": {
+    "name": "Querra",
+    "tagline": "Ask your data anything.",
+    "cta": "Start free",
+    "url": "querra.example",
+    "handle": "@querra",
+    "logo": "alds/clients/querra-mark.svg",
+    "background": "#0A0C16",
+    "surface": "#151A2C",
+    "text": "#F4F5FF",
+    "muted": "#9CA3C7",
+    "accent": "#8C8CFF",
+    "accentText": "#0A0C16",
+    "displayFont": "Space Grotesk",
+    "bodyFont": "Inter",
+    "radius": 20
+  }
+}

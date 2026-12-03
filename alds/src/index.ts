@@ -9,6 +9,10 @@ import { offerCtaCard } from "./presets/offer-cta";
 import { endLockupCard } from "./presets/end-lockup";
 import { bandWipeCard, irisCard } from "./presets/transitions";
 import { stageBackgroundCard } from "./presets/stage-background";
+// Phase 2C pilots
+import { dualLayerRevealCard } from "./presets/dual-layer-reveal";
+import { screenshotTourCard } from "./presets/screenshot-tour";
+import { labelWrapCard } from "./presets/label-wrap";
 
 export type { AldsCardDef, AldsCategory, AldsStatus, PropField } from "./types";
 export { DEFAULT_BRAND, resolveBrand, brandOverrides, isLocalAsset, resolveColor, BRAND_KEYS, BRAND_COLOR_KEYS, BRAND_COLOR_LABELS } from "./brand";
@@ -31,4 +35,8 @@ export const ALDS_CARDS: AldsCardDef[] = [
   bandWipeCard,
   irisCard,
   stageBackgroundCard,
+  // Phase 2C pilots
+  dualLayerRevealCard,
+  screenshotTourCard,
+  labelWrapCard,
 ];

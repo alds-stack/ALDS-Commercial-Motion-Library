@@ -29,9 +29,10 @@
 
 > [!NOTE]
 > ### ALDS Commercial Motion Library
-> This fork adds an **ALDS commercial workspace** to the Motion Workbench: 11 brand-aware, editable 9:16 presets
-> (kinetic type incl. behind-subject, product reveals, leader-line callouts, offer/CTA, premium end card,
-> transitions), client brand profiles, three demo commercials, on-canvas editing and MP4 / PNG / alpha exports.
+> This fork adds an **ALDS commercial workspace** to the Motion Workbench: 14 brand-aware, editable 9:16 presets
+> (kinetic type incl. behind-subject, product reveals incl. dual-layer and a 3D label-wrap pack shot, leader-line
+> callouts, screenshot feature tour, offer/CTA, premium end card, transitions), client brand profiles, six demo
+> commercials, on-canvas editing and MP4 / PNG / alpha exports.
 > Start here: **[alds/README.md](alds/README.md)**. Everything below describes the upstream video-shotcraft skill,
 > which is unchanged.
 

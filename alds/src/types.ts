@@ -35,6 +35,9 @@ export interface AldsMeta {
   formats: ("9:16" | "4:5" | "16:9" | "1:1")[];
   /** Transparent background (overlay / transition presets). */
   overlay?: boolean;
+  /** Draws with WebGL (Three.js). Renders of a project that contains it follow the WebGL render policy:
+   *  one browser tab by default and no overlapping render jobs (workbench/scripts/render-slots.mjs). */
+  webgl?: boolean;
 }
 
 export interface AldsCardDef {

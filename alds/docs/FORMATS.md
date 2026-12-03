@@ -58,3 +58,26 @@ Behind-Subject, Crane, Loupe, End Card, Brand Stage, Band Wipe, Iris, Leader Cal
   fields and check every frame.
 - The safe zone is a conservative guide. Platform UIs differ and change, so it does not guarantee that nothing
   is covered on a given app.
+
+## Phase 2C pilots (checked on Windows)
+
+The three Phase 2C presets were checked differently from the table above: each was **exported through the
+Workbench export API** at every frame size (MP4 and a PNG still), plus alpha PNG sequence and ProRes 4444 at 9:16,
+by `alds/scripts/verify-pilot-exports.mjs` on Windows 11 (AMD Radeon iGPU, ANGLE / Direct3D 11), default content,
+and the contact sheets were looked at. Details and timings: [evidence/phase2c-pilots.md](evidence/phase2c-pilots.md).
+
+| Preset | 9:16 | 4:5 | 1:1 | 16:9 | Listed formats |
+|---|---|---|---|---|---|
+| Dual-Layer Reveal | ✓ | ✓ | ✓ | ⚠ renders, but the demo art is cropped (the shoe's top is cut off); not listed | 9:16 4:5 1:1 |
+| Screenshot Feature Tour | ✓ | ✓ | ✓ | ✓ | 9:16 4:5 16:9 1:1 |
+| Label-Wrap Pack Shot | ✓ | ✓ | ✓ | ✓ (text beside the pack) | 9:16 4:5 16:9 1:1 |
+
+Dual-Layer Reveal at 16:9 is reported **unsupported**: both layers are full-frame images framed for portrait. With
+landscape artwork and the *Focus / Scale* fields it can work, but that was not checked.
+
+Transparent exports: Label-Wrap with *Draw background* off has transparent corners in every drawn frame;
+Screenshot Feature Tour with *Draw background* off is transparent wherever the screenshot and callouts are not
+(while zoomed in, the screenshot covers most of the frame); Dual-Layer Reveal is opaque by design (both layers fill the frame).
+
+Contact sheets (three frames each): `evidence/phase2c/<preset id>-<9x16|4x5|1x1|16x9>.jpg`, alpha exports on grey
+in `…-9x16-alpha-png.jpg`.

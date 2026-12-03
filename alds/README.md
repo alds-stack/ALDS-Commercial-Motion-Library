@@ -2,24 +2,25 @@
 
 A focused workspace for short-form product commercials (1080×1920, 30 fps), built inside the existing
 **video-shotcraft Motion Workbench**. Nothing upstream was rebuilt: the same timeline, inspector, Remotion preview
-and export pipeline now have an **ALDS** tab with curated, brand-aware presets, client brand profiles, three
+and export pipeline now have an **ALDS** tab with curated, brand-aware presets, client brand profiles, six
 complete demo commercials, on-canvas editing and more export formats.
 
 ![ALDS workspace](docs/evidence/workspace.png)
 
 - [What you get](#what-you-get) · [Install and launch](#install-and-launch) · [Edit a commercial](#edit-a-commercial)
 - [Brand profiles](#brand-profiles) · [Replace images and logos](#replace-the-product-image-and-logo)
-- [Behind-subject type](#behind-subject-type-needs-your-cutout) · [Export](#export) · [Use exports in other editors](#use-exports-in-other-editors)
+- [Behind-subject type](#behind-subject-type-needs-your-cutout) · [Phase 2C presets](#phase-2c-presets) ·
+  [Export](#export) · [WebGL render policy](#webgl-render-policy) · [Use exports in other editors](#use-exports-in-other-editors)
 - [Status labels](#status-labels) · [Command line](#command-line) · [Windows](#windows) ·
   [Move a project to another machine](#move-a-project-to-another-machine) · [Limitations](#limitations) ·
   [Licenses](#licenses)
 
 ## What you get
 
-**11 ALDS presets** (in `alds/src/presets/`), each a Remotion component whose text, images, colours, timing,
-easing and position are inspector fields. They lay themselves out for 9:16, 16:9 and 1:1, and 7 of them also
-for 4:5. [docs/FORMATS.md](docs/FORMATS.md) shows what each frame size looked like when checked, including
-known layout issues.
+**14 ALDS presets** (in `alds/src/presets/`), each a Remotion component whose text, images, colours, timing,
+easing and position are inspector fields. The first 11 lay themselves out for 9:16, 16:9 and 1:1, and 7 of them
+also for 4:5; the three Phase 2C presets list their own formats below. [docs/FORMATS.md](docs/FORMATS.md) shows
+what each frame size looked like when checked, including known layout issues.
 
 | Preset | Category | What it does | Ported from (upstream recipe) |
 |---|---|---|---|
@@ -34,23 +35,33 @@ known layout issues.
 | Brand Band Wipe | Transition | Brand-colour bands sweep across and out (covered at the clip midpoint) | `wipe-transitions` |
 | Iris Punch | Transition | Brand disc bursts from a point and opens onto the next shot | `circle-match-iris` |
 | Brand Stage | Background | Brand background, soft glow, drifting dot grid, vignette, grain | new |
+| Dual-Layer Reveal | Product reveal | Two framed image layers and one reveal: wipe (6 directions, soft edge, divider, handle, stops part-way for before/after), iris, split or depth lift; type in front of or between the layers. 9:16, 4:5, 1:1 | new (Phase 2C) |
+| Screenshot Feature Tour | Feature callout | Your screenshot in a browser, app, card or phone frame; the camera flies to up to 4 regions, dims and blurs the rest, outlines the focus, clicks, and pairs each stop with a callout card. All 4 formats | new (Phase 2C) |
+| Label-Wrap Pack Shot | Product reveal | 3D can, slim can, tin or tub (straight cylinders) with your label wrapped round it, studio light, accent rim, a spin that lands on the front, contact shadow, clean type; background off exports with transparency. All 4 formats. **WebGL** | new (Phase 2C) |
 
 The catalog also lists **13 curated upstream shots** (status `recipe` + `preview`): they play in the viewer and
 can be retimed or fitted into 9:16, but their text and images are fixed. All 150 upstream shots stay in the
 **Motion** tab (now searchable). See [docs/UPSTREAM_INVENTORY.md](docs/UPSTREAM_INVENTORY.md) for what was
 checked upstream.
 
-**3 demo commercials** (9:16, about 20 s each, original placeholder products, no music):
+**6 demo commercials** (9:16, 15–21 s, original placeholder products and fictional brands, no music):
 
 | Demo | Brand profile | Shots |
 |---|---|---|
 | Everyday Tote | Tessel Goods (example client) | behind-subject hook → spotlight reveal → leader-line callouts → stitch loupe → end card |
 | Kilo Puck 10K | Kilo Labs (example client) | slam headline → crane reveal → spec callouts → launch offer → end card |
 | ALDS Studio service | ALDS default | headline → service reveal → "what you get" callouts → founding-client offer → premium end card |
+| Foamwell sneaker foam (16.0 s) | Foamwell (example client) | Dual-Layer before/after wipe → Dual-Layer lift of the bottle → starter-kit offer → end card |
+| Querra AI analytics (17.6 s) | Querra (example client) | headline → Screenshot Feature Tour of a dashboard (3 stops) → end card |
+| Wavelet sparkling water (14.6 s) | Wavelet (example client) | headline → Label-Wrap spin → Label-Wrap high angle onto the lid → end card (mixed DOM + WebGL) |
 
 Each demo is an ordinary editable project: every clip is a preset you can change.
 
 ![Demo contact sheets](docs/evidence/commercials.jpg)
+
+Phase 2C demos: [Foamwell](docs/evidence/phase2c/commercial-sneaker-foam.jpg) ·
+[Querra](docs/evidence/phase2c/commercial-querra-analytics.jpg) ·
+[Wavelet](docs/evidence/phase2c/commercial-wavelet-sparkling.jpg) (contact sheets).
 
 ## Install and launch
 
@@ -68,7 +79,8 @@ npm install
 npm run dev
 ```
 
-Then open **http://localhost:5198/?alds=tote** (or `?alds=power-puck`, `?alds=studio-service`).
+Then open **http://localhost:5198/?alds=tote** (or `?alds=power-puck`, `?alds=studio-service`, `?alds=sneaker-foam`,
+`?alds=querra-analytics`, `?alds=wavelet-sparkling`).
 Plain http://localhost:5198 opens your last saved project; the ALDS tab is the first tab of the library.
 
 The editor saves your project in the browser automatically. Use **Export JSON / Import** in the top bar to keep
@@ -94,7 +106,8 @@ On Windows, read [Windows](#windows) before cloning.
      It is a guide only and never rendered.
 4. **Properties panel** fields are grouped: *Content* (text), *Media* (images), *Style* (brand colours or custom
    colours), *Layout* (position, size, camera push), *Animation* (start delay, entrance length, easing, stagger,
-   exit style and length). Use `*word*` in headlines to mark the accent word.
+   exit style and length). The Phase 2C presets add their own groups (for example *Layer A*, *Reveal*, *Stop 1–4*,
+   *Camera*, *Packaging*, *Scene*). Use `*word*` in headlines to mark the accent word.
 5. **Timeline**: drag clip edges to change timing (presets time their exit to the clip end), drag clips between
    tracks, `S` splits, ⌘/Ctrl+D duplicates, ⌘/Ctrl+Z undoes. Put a transition on the track above two shots with its
    middle on the cut.
@@ -105,7 +118,7 @@ On Windows, read [Windows](#windows) before cloning.
 six colours (background, surface, text, muted, accent, text-on-accent), three fonts, corner radius and grain.
 
 - **Default**: `alds/config/brand.json` (near-black `#0B0B0C`, white text, teal `#2BAEB0`).
-- **Client profiles** store only the fields that differ from the default. Two examples ship in
+- **Client profiles** store only the fields that differ from the default. Five examples ship in
   `alds/config/clients/`. Your own profiles: **Save as client…** stores them in this browser; **Export JSON /
   Import JSON** moves them between machines.
 - **↺** resets one field; **Reset to ALDS default** resets the whole brand (undoable).
@@ -144,6 +157,38 @@ Every exported frame waits until the mask image has loaded. If the mask file can
 with a message naming it (`mask image "…" could not be loaded`) instead of drawing frames without the cut-out; the
 preview shows a *Missing mask* slot.
 
+## Phase 2C presets
+
+Three presets added in Phase 2C. Every field is in the Properties panel; the full list with defaults and ranges is
+in [docs/evidence/phase2c-pilots.md](docs/evidence/phase2c-pilots.md).
+
+**Dual-Layer Reveal.** Layer A (before / background) and layer B (after / foreground) are two images, each with its
+own fit (*Fill frame* or *Fit inside*), focus point, scale, tint and depth motion. The reveal is a wipe (six
+directions, edge tilt, soft edge, divider line and handle; *Wipe stops at* below 100 holds a before/after split), an
+iris, a split or a **lift** (layer B, ideally a transparent cutout, rises out of a blurred layer A with a shadow).
+Text sits in front of both layers or between them. Both images are required: an empty or missing image stops the
+export and names the field.
+
+**Screenshot Feature Tour.** Upload a website or app screenshot of any shape; *Screenshot shape* reads it from the
+image (or crops to a fixed ratio) and the frame can be a browser window, app window, card, phone or nothing. Up to
+four stops, each with a title (empty = skipped), a description, a focus box (left, top, width, height in % of the
+screenshot) and an optional cursor click. The camera flies to each box, dims and blurs the rest and pairs the stop
+with a callout card that keeps to the safe zone at every frame size; long titles shrink to fit. The clip length is
+split between the stops, so make the clip longer for more reading time.
+
+**Label-Wrap Pack Shot (WebGL).** A Three.js scene inside Remotion: a can, slim can, tin or tub (straight
+cylinders only) with your label artwork wrapped round the body. Diameter, height, label coverage, body and lid
+colours, finish (satin, gloss, matte), background and glow, contact shadow, key and rim light, spin (turns, resting
+angle, length, easing), float, tilt, product size, dolly-in and camera angle are fields. The label should be a
+wrap-around image: about 2.05 : 1 for the standard 330 ml can (see the field's hint for other shapes); *Label fit*
+*Auto* wraps it as is when the ratio is close and otherwise fits it without stretching. Turn off *Draw background*
+for a transparent export (PNG sequence or ProRes 4444). Arbitrary 3D models, bottles and image-to-3D are not
+supported.
+
+If WebGL cannot start, the label cannot be loaded, the WebGL context is lost, or the can is missing from a rendered
+frame, the export stops with a plain message instead of writing blank frames (for example *"Label-Wrap Pack Shot
+needs WebGL, and this browser could not start it…"*).
+
 ## Export
 
 Top bar: choose a format, optionally tick **Draft ½** for a half-resolution check, then **Export video**. Files go
@@ -173,6 +218,30 @@ links in `public/`, which a render reads while it starts. Folders left behind by
 this library was added. To letterbox or crop one, select the clip and set **Fit in frame** to *Fit inside*,
 *Fill* or *Stretch*. *Original (as before)* is the default.
 
+## WebGL render policy
+
+Label-Wrap Pack Shot draws with WebGL, which uses much more memory per browser tab than the other presets. On the
+reference Windows PC a WebGL render split across several tabs peaked at 1.6–2.5 GB, and multi-tab output could
+differ run to run by 1/255 on a few pixels, while one-tab renders repeated exactly. So
+(`workbench/scripts/render-slots.mjs`):
+
+- A project or commercial that contains a WebGL preset renders in **one browser tab**. Set
+  `ALDS_WEBGL_CONCURRENCY=2` before starting the dev server or script to allow two (never more). Projects
+  without WebGL keep their normal tab count.
+- A WebGL render starts only when no other render is running, and nothing else starts while it runs. Renders
+  without WebGL may still run side by side, as before.
+- This covers Workbench exports, `render-commercials.mjs`, `verify-presets.mjs` and `verify-pilot-exports.mjs`,
+  from every checkout of this repository on the machine (one registry per Windows user, in the system temp
+  folder; `ALDS_RENDER_SLOTS_DIR` moves it). Renders started directly with the Remotion CLI or from Remotion
+  Studio are **not** tracked.
+- When the Workbench is busy, **Export video** answers at once with the reason, for example *"Another render is
+  running: … Start it again when that one has finished."* Command-line scripts wait for their turn instead (up to
+  30 minutes; `ALDS_RENDER_SLOT_WAIT_SECONDS` changes that) and print what they are waiting for.
+- A render that was killed leaves an entry that the next render removes (its process is gone).
+
+The renderer uses Chrome's ANGLE backend (Direct3D 11 on Windows), the same setting as upstream. No browser
+security setting or software-GL flag is changed. If WebGL is unavailable, the export stops with a plain message.
+
 ## Use exports in other editors
 
 These are plain media files; no editor project format is produced.
@@ -198,7 +267,7 @@ These are plain media files; no editor project format is produced.
 | `reference` | **Not a preset.** A link to someone else's published work in the **References** sub-tab (Phase 2A): searchable by category, status, pilot and prompt availability, text and links only, nothing loads until you click. See `alds/docs/REFERENCES.md` |
 
 The WebGL feasibility probe (Phase 2B) in `alds/experiments/webgl-feasibility/` is a disposable test, not a
-preset; it is hidden from the library. See its README.
+preset; it is hidden from the library. See its README. The render policy above treats it as a WebGL card too.
 
 ## Command line
 
@@ -208,8 +277,8 @@ Run from the repository root after `npm install` in `workbench/`:
 node alds/scripts/render-commercials.mjs
 ```
 
-renders all three demos to `alds/out/commercials/<id>.mp4` with a contact sheet (pass `tote`, `power-puck` or
-`studio-service` for one, `--scale=0.5` for a draft).
+renders all six demos to `alds/out/commercials/<id>.mp4` with a contact sheet (pass `tote`, `power-puck`,
+`studio-service`, `sneaker-foam`, `querra-analytics` or `wavelet-sparkling` for one, `--scale=0.5` for a draft).
 
 ```bash
 node alds/scripts/verify-presets.mjs
@@ -223,8 +292,16 @@ npm --prefix workbench run test:alds
 
 checks preset schemas, brand validation and that every demo clip, field and image exists.
 
-Remotion Studio (`cd workbench && npm run studio`) also lists each preset and `ALDS-tote`, `ALDS-power-puck`,
-`ALDS-studio-service`.
+```bash
+node alds/scripts/verify-pilot-exports.mjs --workbench http://localhost:5198 --matrix --measure --concurrency-check
+```
+
+checks the three Phase 2C presets end to end with the dev server running: every export format at every frame
+size through the Workbench, WebGL memory and repeatability, and the render policy above. About 15 minutes;
+results in `alds/out/pilot-exports/<time>/summary.md`.
+
+Remotion Studio (`cd workbench && npm run studio`) also lists each preset and each demo as `ALDS-<id>`
+(`ALDS-tote`, `ALDS-wavelet-sparkling`, …).
 
 **Offline / sandboxed machines.** Remotion downloads a headless Chrome on first render. Where that is blocked,
 point it at a local `chrome-headless-shell` (used by the CLI, Studio and the editor's export):
@@ -331,8 +408,22 @@ These archive commands were not run on Windows or macOS for this guide.
   Playback looked correct in the frames checked here; it was not tested in third-party editors.
 - **Editors**: imports into Premiere, Resolve, Final Cut and CapCut were not tested in this environment.
 - **Remotion license**: companies above Remotion's size threshold need a Remotion company license.
-- Tested on Linux (headless Chromium, software WebGL) only. Windows and macOS have not been checked for this
-  library; the upstream project is primarily tested on macOS. See [Windows](#windows).
+- The first 11 presets were developed and format-checked on Linux (headless Chromium, software WebGL). The
+  Phase 2C presets, the current `verification.json` (all 14 presets) and the six demos were rendered on Windows 11
+  (AMD Radeon integrated GPU, ANGLE / Direct3D 11). macOS has not been checked for this library; the upstream
+  project is primarily tested on macOS. See [Windows](#windows).
+- **Dual-Layer Reveal**: not listed for 16:9 (full-frame portrait art crops). *Wipe stops at* applies to the wipe
+  only. With *Text depth: between* and text at the top, a tall layer B can cover the headline; check the frame.
+  Alpha exports are opaque because both layers fill the frame.
+- **Screenshot Feature Tour**: focus boxes are set with % sliders (no drawing on the canvas). Raster screenshots
+  soften above about 1.5× zoom; use a large or vector screenshot for close stops. In the *Phone* frame the camera
+  cutout covers the top centre of the screenshot.
+- **Label-Wrap Pack Shot**: straight cylinders only (no bottles, tapers, imported or image-generated 3D). The
+  shadow is a soft contact shadow, not a cast shadow. The demo labels' small print uses system fonts, so it can
+  differ slightly between machines. WebGL renders are slower and use one browser tab (see
+  [WebGL render policy](#webgl-render-policy)).
+- **Render policy scope**: only renders started by the Workbench or the ALDS scripts are coordinated; a raw
+  Remotion CLI or Studio render can still overlap a WebGL render. The policy is per Windows user account.
 - `verify-presets.mjs` rewrites `alds/catalog/verification.json`; use `--no-write` for a check that changes no
   files.
 
