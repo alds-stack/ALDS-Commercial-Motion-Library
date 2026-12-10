@@ -3,4 +3,4 @@ node_modules/
 /out/
 # fetched by scripts/media.cjs: the films as the site serves them, and the music excerpt
 /public/films/
-/public/audio/
+/public/audio/bed.wav

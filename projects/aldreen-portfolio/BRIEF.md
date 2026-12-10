@@ -1,9 +1,9 @@
 # Portfolio film for aldreensoriano.com — brief
 
-Status: **second cut built on 2026-12-10, waiting for the owner's review.** The owner found
-the first cut (sections 1 to 10) too slow and its opening too plain, and approved a fast
-cut made from moving clips of the films. That cut is section 11. The first cut is kept
-as it was.
+Status: **second cut with an effects pass, built on 2026-12-10, waiting for the owner's
+review.** The owner chose hook B, accepted the music and the clips, and asked for more
+sound and picture effects; that pass is section 12. The first cut (sections 1 to 10) and
+hook A are still in the project.
 
 ## 1. What this is
 
@@ -251,3 +251,63 @@ npm run render:fast-b
 ```
 
 write `out/aldreen-portfolio-fast-a-9x16.mp4` and `out/aldreen-portfolio-fast-b-9x16.mp4`.
+
+## 12. The effects pass on the fast cut
+
+The owner's note on the fast cut: hook B; the music works "but if you can add more sfx
+and vfx the better"; the clips are fine. The cut list and the timing did not change.
+
+### Sound effects
+
+29 cues, all in one table (`src/fast/Sfx.tsx`), each pinned to the frame where the
+picture does the thing the sound belongs to. Eleven files, all CC0 from Freesound, kept
+in `public/audio/sfx/` with `audio-manifest.json` and `FREESOUND-CREDITS.md` (CC0 needs
+no credit; the file is there so the sources can be traced). They are the MP3 previews
+Freesound serves, not the uploaders' originals.
+
+| Where | Sound |
+|---|---|
+| Hook, every cut | A camera shutter, two cameras taking turns, stepping down in the quarter-beat burst |
+| Hook, into the dark half-beat | White-noise riser, topping out where the picture goes dark |
+| Title | One low impact |
+| Each change of category | A whoosh, two samples taking turns |
+| Creative Storytelling landing | Last second of a reversed cymbal, then a low hit |
+| Studio | A long swoosh on the pull-back, a shutter as the count lands |
+| End card | A quiet swish as the letters rise, a reversed crash through the bar where the music drops out, a low hit and a sparkle as the address lands |
+
+The music is turned down a tenth, and dips for half a second under each of the three
+hits. Measured on the rendered file: -14.5 LUFS, true peak -1.4 dB, no clipped samples.
+Six cues were located in the final mix by cross-correlation; all sit within half a frame
+of their target frame.
+
+Nobody has listened to it. The sounds were chosen from their descriptions, loudness
+curves and frequency balance, which says where a sound peaks and how bright it is, not
+whether it sounds right against this track.
+
+`sfx: false` in the props renders the film without them; `bgm: false` without the music.
+
+### Picture effects
+
+All in `src/fast/fx.tsx`; each is a few frames long and sits on a cut or a landing.
+
+- Hook: a lens fringe (red and blue pulled apart) for two frames on every cut. In B the
+  number punches in on each cut, a row of fourteen marks fills under it, and "14 FILMS"
+  stays up through the dark half-beat instead of the frame going fully black.
+- Title: a short shake, a fringe and a teal flare through the letters on the landing;
+  its last two frames are thrown upward into the reel.
+- Between categories: a whip. The old shot is thrown and blurred along the move for two
+  frames, the new one arrives from the other side over three, with a light leak across
+  the change. Cuts inside a category are still hard cuts.
+- Creative Storytelling: lands through a zoom, with a flash, a fringe and a flare.
+- Studio: a flare where the count lands.
+- End card: the letters rise with a little blur, a teal glint crosses them, and the
+  address lands with a flare, a fringe and a glow on the letters.
+
+Kept as before: three full-frame flashes in the whole film (title, landing, address),
+several seconds apart; no flashing on the fast cuts; no handheld wobble.
+
+### Not done, not checked
+
+- Not listened to, not watched in motion, not played on a phone.
+- Hook A takes the same effects from the shared code but was not re-rendered or checked.
+- The music's licence is still for the owner to confirm (section 11).

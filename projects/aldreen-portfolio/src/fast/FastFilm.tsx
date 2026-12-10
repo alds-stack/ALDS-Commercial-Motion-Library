@@ -1,19 +1,37 @@
 // The fast cut, 9:16, 24 fps, 22 s. Built from moving clips of the films, cut on the
 // beat of the music (beats.ts). Two hooks on the same body: props.hook 'A' or 'B'.
+// The music (bgm) and the sound effects (sfx) can each be switched off from the props.
 import React from 'react';
-import { AbsoluteFill, Audio, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Audio, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import { AS, useSiteFonts } from '../brand';
 import { Grain, Vignette } from '../lib/Polish';
 import { AT, fb } from './beats';
-import { Body } from './Body';
+import { BODY_GROUP_FROM, Body, LAND_GROUP } from './Body';
 import { EndCard } from './EndCard';
 import { Hook, type HookKind } from './Hook';
+import { Sfx } from './Sfx';
 import { Studio } from './Studio';
 import { Title } from './Title';
 
-export type FastProps = { hook: HookKind; bgm: boolean };
+// The music sits a little lower than in the cut without effects, and dips for a few
+// frames under each of the three hits so the hit reads and the mix does not clip.
+const BED = 0.9;
+const DUCKS: [number, number][] = [
+  [fb(AT.title), 0.74],
+  [BODY_GROUP_FROM[LAND_GROUP], 0.8],
+  [fb(AT.hit), 0.8],
+];
+const bedVolume = (f: number) => {
+  let v = BED;
+  for (const [at, low] of DUCKS) {
+    if (f >= at - 1 && f < at + 12) v = Math.min(v, interpolate(f, [at - 1, at, at + 4, at + 12], [BED, low, low, BED]));
+  }
+  return v;
+};
 
-export const FastFilm: React.FC<FastProps> = ({ hook, bgm }) => {
+export type FastProps = { hook: HookKind; bgm: boolean; sfx?: boolean };
+
+export const FastFilm: React.FC<FastProps> = ({ hook, bgm, sfx = true }) => {
   const frame = useCurrentFrame();
   const fonts = useSiteFonts();
   const title = fb(AT.title);
@@ -35,7 +53,8 @@ export const FastFilm: React.FC<FastProps> = ({ hook, bgm }) => {
           <Grain opacity={0.055} />
         </>
       )}
-      {bgm && <Audio src={staticFile('audio/bed.wav')} />}
+      {bgm && <Audio src={staticFile('audio/bed.wav')} volume={bedVolume} />}
+      {sfx && <Sfx hook={hook} />}
     </AbsoluteFill>
   );
 };

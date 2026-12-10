@@ -1,6 +1,7 @@
 // Beats 34 to 40: the site. The film that is playing turns out to be the main screen of
 // the studio on the home page (a real capture), and it keeps playing there while the
-// camera pulls back. The count beside the title is the site's own.
+// camera pulls back. The count beside the title is the site's own; a small flare marks
+// the frame it lands on.
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
 import { AS, FONT, H, W } from '../brand';
@@ -11,6 +12,7 @@ import { Plate, c } from '../lib/Plate';
 import { EASE, bezier, mix, ramp } from '../lib/Polish';
 import { Clip, type ClipSpec } from './Clip';
 import edit from './edit.json';
+import { RgbSplit, Streak } from './fx';
 
 const SPEC = edit.site as ClipSpec;
 const L = layout.home;
@@ -19,9 +21,11 @@ const STUDIO_IN: View = { x: 5, y: 4, w: 420 };
 const tile = L.heroTileBox;
 const TILE_VIEW: View = { x: tile.x, y: tile.y + (tile.h - (tile.w * 16) / 9) / 2, w: tile.w };
 
-const PULL_FROM = 3;
+export const PULL_FROM = 3;
 const PULL_LAND = 25;
-const COUNT_AT = 31;
+export const COUNT_AT = 31;
+// the middle of the count, on the page
+const COUNT_PT: Pt = [372, L.title.y + L.title.h / 2];
 const PULL_EASE = bezier(0.5, 0, 0.12, 1);
 
 export const Studio: React.FC<{ f: number; len: number }> = ({ f, len }) => {
@@ -39,9 +43,12 @@ export const Studio: React.FC<{ f: number; len: number }> = ({ f, len }) => {
 
   const count = Math.round(TOTAL_FILMS * ramp(f, COUNT_AT, 12, EASE.out));
   const countIn = ramp(f, COUNT_AT, 7, EASE.out);
+  const glint = toFrame(view, COUNT_PT);
+  const fringe = f === 0 ? 12 : f === 1 ? 5 : 0;
 
   return (
     <AbsoluteFill style={{ background: AS.bg, overflow: 'hidden' }}>
+     <RgbSplit d={fringe}>
       {f >= PULL_FROM && (
         <Plate src="textures/home.jpg" cssHeight={L.h} view={view} blur={blur}>
           {f >= COUNT_AT && (
@@ -53,6 +60,8 @@ export const Studio: React.FC<{ f: number; len: number }> = ({ f, len }) => {
         </Plate>
       )}
       <Clip spec={SPEC} local={f} len={len} style={{ transformOrigin: '0 0', transform: quadMatrix(W, H, corners), filter: blur > 0.3 ? `blur(${(blur * 0.5).toFixed(2)}px)` : undefined }} />
+     </RgbSplit>
+      <Streak x={glint[0]} y={glint[1]} t={(f - COUNT_AT + 1) / 13} width={760} strength={0.9} />
     </AbsoluteFill>
   );
 };
