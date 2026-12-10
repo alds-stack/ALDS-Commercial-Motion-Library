@@ -1,0 +1,187 @@
+{
+  "name": "Aldreen Soriano portfolio · 9:16",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0B0B0C",
+  "brand": {
+    "name": "Aldreen Soriano",
+    "tagline": "AI Commercial Video Specialist",
+    "cta": "Message me",
+    "url": "aldreensoriano.com",
+    "handle": "@aldsolution"
+  },
+  "brandProfile": "Aldreen Soriano",
+  "tracks": [
+    {
+      "id": "trk-transitions",
+      "name": "Transitions",
+      "clips": [
+        {
+          "id": "aldreen-t1",
+          "cardId": "alds-tr-band-wipe",
+          "start": 85,
+          "duration": 22,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "direction": "right",
+            "colorA": "surface",
+            "colorB": "text",
+            "colorC": "accent"
+          },
+          "label": "Wipe"
+        },
+        {
+          "id": "aldreen-t2",
+          "cardId": "alds-tr-iris",
+          "start": 218,
+          "duration": 20,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "originX": 50,
+            "originY": 42
+          },
+          "label": "Iris"
+        },
+        {
+          "id": "aldreen-t3",
+          "cardId": "alds-tr-band-wipe",
+          "start": 450,
+          "duration": 24,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "direction": "up",
+            "bands": "3",
+            "colorA": "surface",
+            "colorB": "text",
+            "colorC": "accent"
+          },
+          "label": "Wipe"
+        }
+      ]
+    },
+    {
+      "id": "trk-shots",
+      "name": "Shots",
+      "clips": [
+        {
+          "id": "aldreen-s1",
+          "cardId": "alds-type-headline",
+          "start": 0,
+          "duration": 96,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "kicker": "ALDS",
+            "text": "Your product,\n*in motion.*",
+            "sub": "Brand and product commercials. UGC and presenter videos.",
+            "exit": "none"
+          },
+          "label": "Hook headline"
+        },
+        {
+          "id": "aldreen-s2",
+          "cardId": "alds-reveal-spotlight",
+          "start": 96,
+          "duration": 132,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "product": "alds/products/creator-camera.svg",
+            "kicker": "ALDS · THE STUDIO",
+            "name": "Aldreen Soriano",
+            "sub": "AI Commercial Video Specialist",
+            "exit": "none"
+          },
+          "label": "Who"
+        },
+        {
+          "id": "aldreen-s3",
+          "cardId": "alds-callout-leaders",
+          "start": 228,
+          "duration": 132,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "product": "alds/products/creator-camera.svg",
+            "title": "What I make.",
+            "c1Label": "Commercials",
+            "c1Detail": "Brand and product",
+            "c1X": 32,
+            "c1Y": 26,
+            "c2Label": "UGC videos",
+            "c2Detail": "With a presenter",
+            "c2X": 42,
+            "c2Y": 52,
+            "c3Label": "Creative range",
+            "c3Detail": "More in the studio",
+            "c3X": 22,
+            "c3Y": 60,
+            "exit": "none"
+          },
+          "label": "What I make"
+        },
+        {
+          "id": "aldreen-s4",
+          "cardId": "alds-type-headline",
+          "start": 360,
+          "duration": 102,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "kicker": "CONTACT",
+            "text": "Let's make\n*your ad.*",
+            "sub": "TikTok · Facebook · Telegram · WhatsApp",
+            "exit": "none"
+          },
+          "label": "Contact"
+        },
+        {
+          "id": "aldreen-s5",
+          "cardId": "alds-end-lockup",
+          "start": 462,
+          "duration": 138,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {},
+          "label": "End card"
+        }
+      ]
+    }
+  ]
+}

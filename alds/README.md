@@ -300,6 +300,16 @@ checks the three Phase 2C presets end to end with the dev server running: every 
 size through the Workbench, WebGL memory and repeatability, and the render policy above. About 15 minutes;
 results in `alds/out/pilot-exports/<time>/summary.md`.
 
+```bash
+node alds/scripts/render-project.mjs alds/projects/aldreen-portfolio.json
+```
+
+renders a saved project file (the JSON from **Export JSON**, or one kept in `alds/projects/`) to
+`alds/out/projects/<file name>.mp4` with a contact sheet; `--scale=0.5` for a draft. To edit one, use **Import** in
+the Workbench top bar. `alds/projects/aldreen-portfolio.json` is a 20 s 9:16 portfolio intro adapted from the ALDS
+Studio service demo: the name, role, URL and TikTok handle are taken from aldreensoriano.com, the camera is the
+placeholder art, and the demo's offer shot is replaced with a contact headline (no prices).
+
 Remotion Studio (`cd workbench && npm run studio`) also lists each preset and each demo as `ALDS-<id>`
 (`ALDS-tote`, `ALDS-wavelet-sparkling`, …).
 
