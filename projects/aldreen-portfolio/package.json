@@ -1,0 +1,22 @@
+{
+  "name": "aldreen-portfolio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Portfolio film for aldreensoriano.com (Remotion). See BRIEF.md.",
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "capture": "node scripts/capture.cjs",
+    "render": "remotion render src/index.ts PortfolioVertical out/aldreen-portfolio-9x16.mp4",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.484",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "remotion": "4.0.484"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.17",
+    "typescript": "~5.9.0"
+  }
+}

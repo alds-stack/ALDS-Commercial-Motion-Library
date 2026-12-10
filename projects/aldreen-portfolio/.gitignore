@@ -1,0 +1,3 @@
+node_modules/
+# rendered films (sent to the owner, not committed)
+/out/
