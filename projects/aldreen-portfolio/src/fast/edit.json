@@ -1,0 +1,84 @@
+{
+  "hook": [
+    { "film": "pistachio-cream-commercial", "at": 2.2, "rate": [1.6, 1] },
+    { "film": "orange-cat-storm-rescue", "at": 1.7 },
+    { "film": "the-kite-maker", "at": 18.5 },
+    { "film": "ginger-calamansi-refreshment", "at": 18.2 },
+    { "film": "five-steps-to-crunch", "at": 24.4 },
+    { "film": "coffee-in-your-body", "at": 11.2, "zoom": 1.4, "oy": 0 },
+    { "film": "what-if-lightning-strikes-you", "at": 6.2, "zoom": 1.5, "oy": 0 },
+    { "film": "empty-lot-to-finished-home", "at": 12.2, "rate": 4, "zoom": 1.17, "oy": 100 },
+    { "film": "the-shortest-war", "at": 2.5, "zoom": 1.18, "oy": 0 },
+    { "film": "bare-room-to-bedroom", "at": 12.2, "rate": 3, "zoom": 1.14, "oy": 100 },
+    { "film": "the-night-the-wall-opened", "at": 25.0 },
+    { "film": "sleep-and-your-brain", "at": 3.4 },
+    { "film": "excuse-me-the-talking-bottle", "at": 18.0, "zoom": 1.55, "oy": 10 },
+    { "film": "pistachio-cream-commercial", "at": 22.5 }
+  ],
+  "title": { "film": "the-kite-maker", "at": 16.2 },
+  "groups": [
+    {
+      "index": "01",
+      "label": ["BRAND & PRODUCT", "COMMERCIALS"],
+      "clips": [
+        { "film": "pistachio-cream-commercial", "at": 11.3, "beats": 1, "rate": 1.5 },
+        { "film": "pistachio-cream-commercial", "at": 13.0, "beats": 1, "rate": 1.5 },
+        { "film": "pistachio-cream-commercial", "at": 15.2, "beats": 2, "rate": [1.8, 1] }
+      ]
+    },
+    {
+      "index": "02",
+      "label": ["UGC & PRESENTER", "VIDEOS"],
+      "clips": [
+        { "film": "ginger-calamansi-refreshment", "at": 0.3, "beats": 1 },
+        { "film": "ginger-calamansi-refreshment", "at": 5.0, "beats": 0.5 },
+        { "film": "ginger-calamansi-refreshment", "at": 13.8, "beats": 0.5 },
+        { "film": "ginger-calamansi-refreshment", "at": 22.3, "beats": 1 }
+      ]
+    },
+    {
+      "index": "03",
+      "label": ["TRANSFORMATIONS"],
+      "clips": [
+        { "film": "empty-lot-to-finished-home", "at": 11.5, "beats": 1.5, "rate": [14, 8], "zoom": 1.17, "oy": 100 },
+        { "film": "bare-room-to-bedroom", "at": 4.5, "beats": 1.5, "rate": [16, 10], "zoom": 1.14, "oy": 100 },
+        { "film": "five-steps-to-crunch", "at": 16.2, "beats": 0.5 },
+        { "film": "five-steps-to-crunch", "at": 28.7, "beats": 0.5 }
+      ]
+    },
+    {
+      "index": "04",
+      "label": ["VISUAL", "EXPLAINERS"],
+      "clips": [
+        { "film": "coffee-in-your-body", "at": 9.9, "beats": 1, "rate": 1.5, "zoom": 1.4, "oy": 0 },
+        { "film": "coffee-in-your-body", "at": 13.4, "beats": 0.5, "zoom": 1.4, "oy": 0 },
+        { "film": "what-if-lightning-strikes-you", "at": 10.6, "beats": 1, "rate": 0.8, "zoom": 1.32, "oy": 0 },
+        { "film": "the-shortest-war", "at": 22.6, "beats": 0.5, "rate": 0.8, "zoom": 1.18, "oy": 0 },
+        { "film": "the-shortest-war", "at": 24.0, "beats": 0.5, "rate": 0.8, "zoom": 1.18, "oy": 0 },
+        { "film": "sleep-and-your-brain", "at": 17.6, "beats": 0.5 },
+        { "film": "the-night-the-wall-opened", "at": 5.0, "beats": 1, "wide": true }
+      ]
+    },
+    {
+      "index": "05",
+      "label": ["CREATIVE", "STORYTELLING"],
+      "clips": [
+        { "film": "orange-cat-storm-rescue", "at": 10.45, "beats": 0.5 },
+        { "film": "orange-cat-storm-rescue", "at": 25.3, "beats": 1 },
+        { "film": "orange-cat-storm-rescue", "at": 28.3, "beats": 0.5 },
+        { "film": "the-kite-maker", "at": 15.6, "beats": 1, "rate": [1.6, 1] },
+        { "film": "the-kite-maker", "at": 21.2, "beats": 1 }
+      ]
+    },
+    {
+      "index": "06",
+      "label": ["CREATIVE CONTENT"],
+      "clips": [
+        { "film": "excuse-me-the-talking-bottle", "at": 0.15, "beats": 1, "zoom": 1.25, "oy": 22 },
+        { "film": "excuse-me-the-talking-bottle", "at": 5.4, "beats": 1, "zoom": 1.25, "oy": 22 },
+        { "film": "excuse-me-the-talking-bottle", "at": 16.4, "beats": 1, "zoom": 1.25, "oy": 22 }
+      ]
+    }
+  ],
+  "site": { "film": "pistachio-cream-commercial", "at": 22.0 }
+}

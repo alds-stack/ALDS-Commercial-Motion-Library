@@ -1,3 +1,6 @@
 node_modules/
 # rendered films (sent to the owner, not committed)
 /out/
+# fetched by scripts/media.cjs: the films as the site serves them, and the music excerpt
+/public/films/
+/public/audio/

@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "remotion studio src/index.ts",
     "capture": "node scripts/capture.cjs",
+    "media": "node scripts/media.cjs",
     "render": "remotion render src/index.ts PortfolioVertical out/aldreen-portfolio-9x16.mp4 --codec=h264 --crf=20 --color-space=bt709",
+    "render:fast": "remotion render src/index.ts PortfolioFast out/aldreen-portfolio-fast-a-9x16.mp4 --codec=h264 --crf=18 --color-space=bt709",
+    "render:fast-b": "remotion render src/index.ts PortfolioFastB out/aldreen-portfolio-fast-b-9x16.mp4 --codec=h264 --crf=18 --color-space=bt709",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

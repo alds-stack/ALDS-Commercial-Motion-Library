@@ -1,7 +1,9 @@
 # Portfolio film for aldreensoriano.com — brief
 
-Status: **plan approved by the owner on 2026-12-10; first picture cut built the same day.**
-Picture only. Music and sound effects follow once the owner approves the cut (section 9).
+Status: **second cut built on 2026-12-10, waiting for the owner's review.** The owner found
+the first cut (sections 1 to 10) too slow and its opening too plain, and approved a fast
+cut made from moving clips of the films. That cut is section 11. The first cut is kept
+as it was.
 
 ## 1. What this is
 
@@ -154,3 +156,98 @@ is that day).
 
 On a machine where Remotion cannot download its browser, set
 `REMOTION_BROWSER_EXECUTABLE` to a local `chrome-headless-shell` first.
+
+## 11. The fast cut (second cut)
+
+The owner's note on the first cut: "Pacing is too slow, hook is very simple and too
+boring. I want to make this video look cinematic and fast-pacing introduction video."
+
+### What it is
+
+22.2 s, 9:16, 24 fps, with music. 43 shots, 42 cuts, median shot 0.46 s. Compositions
+`PortfolioFast` (hook A) and `PortfolioFastB` (hook B); everything is in `src/fast/`.
+The cut list, with every in-point, is `src/fast/edit.json`.
+
+| Beats | Time | What |
+|---|---|---|
+| 0 to 7.5 | 0 to 3.5 s | Hook: fourteen clips, each shorter than the last. A holds the role line over them; B counts up to the site's 14 films. |
+| 7.5 to 8 | 3.5 to 3.7 s | Black. |
+| 8 to 11 | 3.7 to 5.1 s | ALDS, cut out of black, a film playing inside the letters. |
+| 11 to 34 | 5.1 to 15.7 s | The work in the site's six categories, 26 clips, hard cuts on the beat. |
+| 34 to 40 | 15.7 to 18.5 s | The site: the film playing turns out to be the studio's main screen. Real capture. |
+| 40 to 48 | 18.5 to 22.2 s | End card: wordmark, role line, contact line, address. |
+
+### What changed from the first cut, and why
+
+- Moving clips of the films instead of stills. This reverses the earlier "use stills"
+  instruction; the owner approved it.
+- Music first. The cut is on the beat grid of the track, so the track was chosen and
+  measured before any shot was placed (`references/music-beat-sync.md`).
+- 24 fps, the films' own frame rate. The two 30 fps films play at 0.8 speed, which shows
+  every one of their frames.
+- The About and Process walk-throughs are gone. The site appears once, for 2.8 s, and in
+  the address.
+- The Shark spec ad is left out: its "not affiliated" label cannot be read at this speed.
+  It still appears, small and still, in the studio capture, as it does on the site.
+
+### Music
+
+"Cat Walk" by Arulo, from this library's candidates (`assets/audio/bgm/cat-walk.mp3`).
+`assets/audio/ATTRIBUTION.md` records it under the Mixkit Stock Music Free License. The
+licence text itself was not read for this project (the Mixkit page refused the request),
+so the owner should confirm the terms before posting, or supply a track of their own.
+
+Grid: 129.99 BPM, measured with librosa (least-squares fit over 247 beats, worst residual
+9 ms). The excerpt starts at track beat 54. The picture uses three moments in it: the
+step up in energy at beat 62 (the title), the one-bar drop-out at beat 94 (the end card
+arrives) and the return at beat 98 (the address lands).
+
+Nobody has listened to the result. The track was picked from tempo and energy
+measurements only. The film's audio measures -14.3 LUFS, true peak -2.7 dB.
+
+Sync, measured on the rendered file: the encoded audio comes out 42.7 ms late, and
+`scripts/media.cjs` starts the excerpt 43 ms further in to cancel it. The three moments
+above then sit within 0.4 frame of their picture cuts.
+
+A different track means a different grid: change `BEAT_S` in `src/fast/beats.ts` and the
+numbers in `scripts/media.cjs`, then check the three moments still fall on cuts.
+
+### Decisions made while building (the owner has not seen these yet)
+
+- Several films carry their own captions or corner tags. Where those collided with the
+  reel's words, the clip is cropped in (`zoom` in `edit.json`) so only one set of words
+  is on screen. The talking-bottle film keeps its captions, dimmed, below the label.
+- The hook counts fourteen cuts but shows thirteen films, with Pistachio Cream first and
+  last, because Shark is left out. "14 films" is the site's own count.
+- The two time-lapse films play at 8 to 16 times speed, so each transformation completes
+  inside its clip.
+- Full-frame hits are kept to three: the title, the first Creative Storytelling shot and
+  the address (`references/aesthetic-rules.md`, R4).
+- Three films are 720 px wide on the site (Ginger & Calamansi, Orange Cat, the talking
+  bottle), so their clips are softer than the rest.
+
+### Not done, not checked
+
+- Nobody has listened to it or watched it in motion; checks were on frames and
+  measurements.
+- No 16:9 version. No version without music (`bgm: false` in the props renders one).
+- Not played on a phone or uploaded anywhere.
+
+### Commands
+
+```bash
+npm run media
+```
+
+fetches the thirteen films from the owner's media host into `public/films/` and cuts the
+music excerpt into `public/audio/` (both git-ignored; needs curl and ffmpeg). Then:
+
+```bash
+npm run render:fast
+```
+
+```bash
+npm run render:fast-b
+```
+
+write `out/aldreen-portfolio-fast-a-9x16.mp4` and `out/aldreen-portfolio-fast-b-9x16.mp4`.
