@@ -27,7 +27,7 @@ const Line: React.FC<{ at: number; f: number; children: React.ReactNode; style?:
 const AT_TOP: Record<string, boolean> = { 'pistachio-cream-commercial': true };
 const SCRIM = {
   top: 'linear-gradient(180deg, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.78) 22%, rgba(0,0,0,0.3) 36%, rgba(0,0,0,0) 46%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.5) 100%)',
-  bottom: 'linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.6) 57%, rgba(0,0,0,0.84) 72%, rgba(0,0,0,0.9) 100%)',
+  bottom: 'linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 30%, rgba(0,0,0,0.5) 42%, rgba(0,0,0,0.74) 54%, rgba(0,0,0,0.86) 72%, rgba(0,0,0,0.9) 100%)',
 };
 
 const FilmFrame: React.FC<{ film: Film; n: number; lf: number; hold: number }> = ({ film, n, lf, hold }) => {
@@ -49,16 +49,16 @@ const FilmFrame: React.FC<{ film: Film; n: number; lf: number; hold: number }> =
           alignItems: 'flex-start',
         }}
       >
-        <Line at={t0} f={lf} style={{ font: `700 30px ${FONT.sans}`, letterSpacing: '0.16em', color: AS.accent }}>
+        <Line at={t0} f={lf} style={{ font: `700 30px ${FONT.sans}`, letterSpacing: '0.16em', color: AS.accent, textShadow: '0 2px 16px rgba(0,0,0,0.75)' }}>
           <span style={{ color: AS.text, marginRight: 18 }}>{String(n).padStart(2, '0')}</span>
           {film.category}
         </Line>
         <Line at={t0 + 2} f={lf} style={{ marginTop: 22, font: `800 82px/0.98 ${FONT.display}`, letterSpacing: '-0.012em', color: AS.text, textWrap: 'balance' as never }}>
           {film.title.join(' ')}
         </Line>
-        <Line at={t0 + 4} f={lf} style={{ marginTop: 26, font: `600 33px ${FONT.sans}`, letterSpacing: '0.12em', color: AS.text }}>
+        <Line at={t0 + 4} f={lf} style={{ marginTop: 26, font: `600 31px ${FONT.sans}`, letterSpacing: '0.12em', color: AS.text, whiteSpace: 'nowrap' }}>
           {film.type}
-          <span style={{ color: AS.soft, fontWeight: 500, marginLeft: 22 }}>{film.meta}</span>
+          <span style={{ color: AS.soft, fontWeight: 500, marginLeft: 20 }}>{film.meta}</span>
         </Line>
         <Line
           at={t0 + 6}
