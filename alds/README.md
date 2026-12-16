@@ -10,7 +10,8 @@ complete demo commercials, on-canvas editing and more export formats.
 - [What you get](#what-you-get) · [Install and launch](#install-and-launch) · [Edit a commercial](#edit-a-commercial)
 - [Brand profiles](#brand-profiles) · [Replace images and logos](#replace-the-product-image-and-logo)
 - [Behind-subject type](#behind-subject-type-needs-your-cutout) · [Phase 2C presets](#phase-2c-presets) ·
-  [Water Drip and the ALDS zero can](#water-drip-background-and-the-alds-zero-can-spin) · [Export](#export) · [WebGL render policy](#webgl-render-policy) · [Use exports in other editors](#use-exports-in-other-editors)
+  [Water Drip, zoom move, ALDS zero can](#water-drip-background-zoom-move-and-the-alds-zero-can-spin) ·
+  [Export](#export) · [WebGL render policy](#webgl-render-policy) · [Use exports in other editors](#use-exports-in-other-editors)
 - [Status labels](#status-labels) · [Command line](#command-line) · [Windows](#windows) ·
   [Move a project to another machine](#move-a-project-to-another-machine) · [Limitations](#limitations) ·
   [Licenses](#licenses)
@@ -181,7 +182,8 @@ split between the stops, so make the clip longer for more reading time.
 **Label-Wrap Pack Shot (WebGL).** A Three.js scene inside Remotion: a can, slim can, tin or tub (straight
 cylinders only) with your label artwork wrapped round the body. Diameter, height, label coverage, body and lid
 colours, finish (satin, gloss, matte), background and glow, contact shadow, key and rim light, spin (turns, resting
-angle, length, easing), float, tilt, product size, dolly-in and camera angle are fields. The label should be a
+angle, length, easing), float, tilt, product size, dolly-in, camera angle and a zoom move
+([below](#water-drip-background-zoom-move-and-the-alds-zero-can-spin)) are fields. The label should be a
 wrap-around image: about 2.05 : 1 for the standard 330 ml can (see the field's hint for other shapes); *Label fit*
 *Auto* wraps it as is when the ratio is close and otherwise fits it without stretching. Turn off *Draw background*
 for a transparent export (PNG sequence or ProRes 4444). Arbitrary 3D models, bottles and image-to-3D are not
@@ -191,7 +193,7 @@ If WebGL cannot start, the label cannot be loaded, the WebGL context is lost, or
 frame, the export stops with a plain message instead of writing blank frames (for example *"Label-Wrap Pack Shot
 needs WebGL, and this browser could not start it…"*).
 
-## Water Drip background and the ALDS zero can spin
+## Water Drip background, zoom move and the ALDS zero can spin
 
 **Water Drip Background** (`alds-bg-water-drip`). Dark wet glass in front of a backlit backdrop: condensation
 beads, drops that run down in short jumps and wipe a clear trail through the beads (the trail fogs over again
@@ -202,9 +204,21 @@ amount of condensation, the number of running drops and falling drips, drop size
 out the same on every render. Put it on the bottom track under a preset whose own background is off. It fills
 9:16, 4:5, 1:1 and 16:9 ([stills at frame 60](docs/evidence/alds-zero/water-drip-formats.jpg)).
 
+**Zoom move** (Label-Wrap Pack Shot and Water Drip Background, *Camera* group). *Zoom in, then out* starts at the
+normal framing, eases in to *Zoom amount* at the turning point, holds there for *Hold at the turning point* and
+eases back out by the end of the clip. *Zoom out, then in* does the reverse. The turning point is a percentage of
+the clip, so it follows the clip length. The move runs on clip time, so two clips with the same start, length and
+zoom settings move as one camera. Give the background a smaller amount than the product for a sense of depth: the
+defaults are 1.4× for Label-Wrap and 1.15× for Water Drip. Label-Wrap moves its 3D camera closer, so the label is
+drawn again at full resolution instead of being enlarged; Water Drip is vector and stays sharp. The default is
+*None*, and with it both presets draw the same frames as before the zoom move existed: the zoom factor is exactly
+1, and sample frames rendered before and after the change are pixel-identical.
+
 **ALDS zero can spin** (`alds/projects/alds-zero-can-spin.json`). A 4 s, 9:16 project: Label-Wrap Pack Shot with
-an off-black can, tan lid and green rim light over the Water Drip background. The can rises in, makes one turn,
-lands on the front at about 2 s and holds there. The label, `alds/public/demo/label-wrap/alds-zero-can.svg`, is
+an off-black can, tan lid and green rim light over the Water Drip background. The can rises in and turns once
+while the camera zooms in. It lands on the front as the camera reaches a 1.7× close-up of the label (held from
+1.95 s to 2.45 s), then the camera pulls back out to the full can by 4 s. The water zooms 1.22× with it, which
+gives a little depth. The label, `alds/public/demo/label-wrap/alds-zero-can.svg`, is
 original art for this repository at the 330 ml can ratio (2050 × 1000). Its lettering was set in the bundled
 Anton, Montserrat and Space Grotesk and converted to outlines. The "A" tile is the placeholder ALDS mark from
 `alds/public/brand/`, not a final logo.
@@ -216,7 +230,7 @@ The Label-Wrap clip makes it a WebGL render, so it renders in one browser tab (s
 
 Render evidence: [contact sheet, every 15th frame](docs/evidence/alds-zero/alds-zero-can-spin.jpg). Exported on
 Linux with **Import** → **Export video** (MP4 · H.264) in the Workbench: 1080×1920, 30 fps, 120 frames, 4.05 s,
-`yuvj420p`, 2.8 MB, with a silent audio track. The preview shows 5 s because the player adds 1 s after the last
+`yuvj420p`, 3.4 MB, with a silent audio track. The preview shows 5 s because the player adds 1 s after the last
 clip; the export is the exact 4 s. A command-line render of the same `Main` composition decoded to identical
 frames (same video MD5).
 
@@ -455,6 +469,10 @@ These archive commands were not run on Windows or macOS for this guide.
   shadow is a soft contact shadow, not a cast shadow. The demo labels' small print uses system fonts, so it can
   differ slightly between machines. WebGL renders are slower and use one browser tab (see
   [WebGL render policy](#webgl-render-policy)).
+- **Zoom move**: with Label-Wrap's text on, a large zoom can push the package into the text block, which does not
+  move. The Brand Stage that Label-Wrap draws with *Draw background* on does not zoom (the floor light under the
+  package does). Each clip has its own zoom fields: give every clip that should move together the same move,
+  turning point and hold.
 - **Water Drip Background**: drawn water, not a fluid simulation. Drops follow set paths, do not merge or react
   to the product in front, and the water is on the glass only (nothing wet on the product itself). Running drops
   repeat with a new path every 6.5–9.5 s (at speed 1). Alpha exports are opaque because the backdrop fills the

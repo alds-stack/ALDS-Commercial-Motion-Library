@@ -5,13 +5,15 @@ import { ALDS_FPS, EASE, clamp01 } from "../motion";
 import { useFrameBox } from "../layout";
 import { alpha, resolveColor } from "../brand";
 import { Grain, num, useBrand } from "../ui";
+import { zoomAt, zoomFields } from "../camera";
 
 /**
  * Water Drip background: a dark, wet pane of glass in front of a backlit backdrop. Condensation beads,
  * drops that run down in stick-slip jumps and clear a trail through the beads, out-of-focus drips
  * falling behind the glass, soft bokeh lights, a light sweep and an optional floor light. Put it on
  * the bottom track under a preset whose own background is off (Label-Wrap Pack Shot, Kinetic Headline,
- * Screenshot Feature Tour).
+ * Screenshot Feature Tour). Its zoom move uses the same fields as Label-Wrap's, so the two clips can zoom
+ * in and out as one camera.
  *
  * Every value is a pure function of the frame number and the props (a hash, not Math.random), so the
  * preview, every render tab and every re-render draw the same frame. SVG and CSS only; no WebGL.
@@ -43,6 +45,8 @@ export const WATER_DRIP_SCHEMA: PropField[] = [
   { type: "slider", key: "poolY", label: "Floor light height", default: 78, min: 40, max: 100, step: 1, unit: "%", group: g.light },
 
   { type: "slider", key: "push", label: "Camera push over the clip", default: 0.04, min: 0, max: 0.15, step: 0.01, unit: "×", group: g.camera },
+  // the same zoom move as Label-Wrap Pack Shot; a smaller amount than the product's gives depth
+  ...zoomFields(g.camera, { amount: 1.15 }),
 ];
 
 // ———————————————————————————————————————— props ————————————————————————————————————————
@@ -59,6 +63,12 @@ const slider = (p: Props, key: string) => {
 const flag = (p: Props, key: string) => {
   const f = FIELDS.get(key);
   return typeof p[key] === "boolean" ? (p[key] as boolean) : f?.type === "boolean" ? f.default : false;
+};
+/** Select value that is one of the schema options, else the default. */
+const choice = (p: Props, key: string) => {
+  const f = FIELDS.get(key);
+  if (f?.type !== "select") return "";
+  return f.options.some((o) => o.value === p[key]) ? (p[key] as string) : f.default;
 };
 
 // ———————————————————————————————————————— deterministic noise ————————————————————————————————————————
@@ -383,7 +393,8 @@ export const WaterDrip: React.FC<Props> = (p) => {
     lights.push(<circle key={`bokeh-${i}`} cx={x} cy={y} r={r} fill={warm ? light : glow} fillOpacity={(warm ? 0.07 : 0.12 + 0.14 * B(6)) * breathe * (0.5 + bokeh)} />);
   }
 
-  const pushNow = 1 + push * EASE.move(clamp01(t / clipSec));
+  const zoom = zoomAt({ move: choice(p, "zoomMove"), amount: slider(p, "zoomAmount"), peak: slider(p, "zoomPeak"), hold: slider(p, "zoomHold") }, t, clipSec);
+  const pushNow = (1 + push * EASE.move(clamp01(t / clipSec))) * zoom;
   const grain = grainRaw < 0 ? brand.grain : grainRaw;
   const soft = focus * 2.4 * u;
   const sweepBand = sweepOn ? Math.exp(-(((sweepP - 0.5) / 0.42) ** 2)) : 0;

@@ -33,7 +33,11 @@
             "spinDur": 2.6,
             "restAngle": -6,
             "size": 0.86,
-            "exit": "none"
+            "exit": "none",
+            "zoomMove": "in-out",
+            "zoomAmount": 1.7,
+            "zoomPeak": 55,
+            "zoomHold": 0.5
           }
         }
       ]
@@ -63,7 +67,11 @@
             "drips": 6,
             "focus": 0.25,
             "pool": 0.45,
-            "poolY": 72
+            "poolY": 72,
+            "zoomMove": "in-out",
+            "zoomAmount": 1.22,
+            "zoomPeak": 55,
+            "zoomHold": 0.5
           }
         }
       ]

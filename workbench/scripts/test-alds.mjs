@@ -876,6 +876,7 @@ test("2C: garbage props (strings for numbers, out-of-range numbers, unknown opti
     ...junk, labelFit: "squash", shape: "bottle", diameter: "wide", bodyHeight: 1e9, coverage: -20, bodyColor: "red", lidColor: 5, finish: "chrome", showBg: "yes", glowColor: null, glow: 9,
     shadow: "on", keyLight: -5, lightSide: "top", rimColor: [], rimLight: NaN, turns: "many", restAngle: 1e9, spinDur: 0, spinEase: "snappy", drift: -50, entrance: "teleport", float: 7,
     tilt: 90, posY: 1e5, dolly: 2, camAngle: "drone", showText: "true", name: {}, camera: "x",
+    zoomMove: "wobble", zoomAmount: "far", zoomPeak: 1e9, zoomHold: -5,
   };
   const cases = [
     ...["wipe", "iris", "split", "lift", "zigzag"].map((style) => ["alds-reveal-dual-layer", "dual-layer-reveal.tsx", "DualLayerReveal", { ...dualJunk, style }, 150]),
@@ -892,7 +893,7 @@ test("2C: garbage props (strings for numbers, out-of-range numbers, unknown opti
           assert.equal(r.thrown, null, `${where}: ${r.thrown}`);
           assert.ok(r.html.length > 1000, `${where}: the frame is drawn`);
           assert.ok(!/NaN|Infinity/.test(r.html), `${where}: no NaN / Infinity in the markup`);
-          assert.ok(!/explode|bouncy|sideways|teleport|rgb\(0,0,0\)/.test(r.html), `${where}: unknown option values are not used`);
+          assert.ok(!/explode|bouncy|sideways|teleport|wobble|rgb\(0,0,0\)/.test(r.html), `${where}: unknown option values are not used`);
         }
 });
 
@@ -1078,6 +1079,7 @@ test("Water Drip: garbage props never throw or reach the markup, at 9:16, 16:9, 
   const junk = {
     base: 5, glow: "teal", glowStrength: "max", glowY: 1e9, grain: NaN, density: -3, runners: "many", drips: 1e6, dropSize: 0, speed: Infinity, focus: -Infinity,
     seed: "x", light: [], shine: 1e9, sweep: "yes", bokeh: {}, pool: 9, poolY: -40, push: 5,
+    zoomMove: "wobble", zoomAmount: Infinity, zoomPeak: NaN, zoomHold: "long",
   };
   for (const duration of [120, "long", -30])
     for (const frame of [0, 60, 119])
@@ -1086,7 +1088,7 @@ test("Water Drip: garbage props never throw or reach the markup, at 9:16, 16:9, 
         const where = `${w}x${h} frame ${frame} duration ${duration}`;
         assert.equal(r.thrown, null, `${where}: ${r.thrown}`);
         assert.ok(r.html.length > 1000, `${where}: the frame is drawn`);
-        assert.ok(!/NaN|Infinity|teal/.test(r.html), `${where}: no NaN / Infinity / unknown colour in the markup`);
+        assert.ok(!/NaN|Infinity|teal|wobble/.test(r.html), `${where}: no NaN / Infinity / unknown value in the markup`);
       }
 });
 
@@ -1115,4 +1117,55 @@ test("ALDS zero project: a 4 s 9:16 project whose clips use registered cards, re
   const water = allClips(p).find((c) => c.cardId === "alds-bg-water-drip");
   assert.ok(p.tracks.findIndex((t) => t.clips.includes(can)) < p.tracks.findIndex((t) => t.clips.includes(water)), "the can is above the water");
   assert.equal(can.props.showBg, false, "the can's own backdrop is off, so the water shows");
+  for (const k of ["zoomMove", "zoomPeak", "zoomHold"]) assert.equal(can.props[k], water.props[k], `${k}: the can and the water zoom as one camera`);
+  assert.equal(can.props.zoomMove, "in-out");
+  assert.ok(water.props.zoomAmount > 1 && water.props.zoomAmount < can.props.zoomAmount, "the water zooms less than the can (depth)");
+  assert.equal([can.start, can.duration].join(), [water.start, water.duration].join(), "same clip timing, so the turning point is the same frame");
+});
+
+// —— zoom move (alds/src/camera.ts), shared by Label-Wrap Pack Shot and Water Drip Background ——
+test("Zoom move: zooms in to the amount at the turning point, holds, zooms back out; out-in mirrors it", () => {
+  const cam = load(path.join(wb, "alds-lib/src/camera.ts"));
+  const z = { move: "in-out", amount: 1.7, peak: 55, hold: 0.5 };
+  const clip = 4; // seconds; turning point 2.2 s, held 1.95–2.45 s
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.equal(cam.zoomAt(z, 0, clip), 1, "starts at 1×");
+  assert.ok(near(cam.zoomAt(z, clip, clip), 1), "back to 1× at the end of the clip");
+  for (const t of [2, 2.2, 2.4]) assert.ok(near(cam.zoomAt(z, t, clip), 1.7), `held at 1.7× at ${t} s`);
+  let prev = 1;
+  let biggest = 0;
+  for (let f = 1; f <= 120; f++) {
+    const v = cam.zoomAt(z, f / 30, clip);
+    if (f <= 58) assert.ok(v >= prev, `frame ${f}: still zooming in`);
+    if (f >= 74) assert.ok(v <= prev, `frame ${f}: still zooming out`);
+    biggest = Math.max(biggest, Math.abs(Math.log(v / prev)));
+    prev = v;
+  }
+  assert.ok(biggest < 0.05, `no jumps: the largest frame-to-frame change is ${(Math.exp(biggest) - 1) * 100} %`);
+  const o = { ...z, move: "out-in" };
+  assert.ok(near(cam.zoomAt(o, 0, clip), 1.7) && cam.zoomAt(o, 2.2, clip) === 1 && near(cam.zoomAt(o, clip, clip), 1.7), "out-in starts and ends close, widest at the turning point");
+  for (const off of [{ ...z, move: "none" }, { ...z, move: "wobble" }, { ...z, amount: 1 }, { ...z, amount: NaN }]) assert.equal(cam.zoomAt(off, 2.2, clip), 1, JSON.stringify(off));
+  for (const [t, c, zz] of [[NaN, 4, z], [2, NaN, z], [2, 0, z], [-1, 4, z], [2, 4, { ...z, peak: NaN, hold: -3 }], [3, 4, { ...z, hold: 1e9 }]]) {
+    const v = cam.zoomAt(zz, t, c);
+    assert.ok(Number.isFinite(v) && v >= 1 && v <= 1.7, `t=${t} clip=${c}: ${v}`);
+  }
+});
+
+test("Zoom move: both presets apply it at the turning point and draw the same frame when it is off", () => {
+  const zoom = { zoomMove: "in-out", zoomAmount: 1.7, zoomPeak: 50, zoomHold: 0.5 };
+  // Water Drip: the backdrop's transform is the camera push times the zoom
+  const scaleOf = (html) => Number(/transform:scale\(([\d.]+)\)/.exec(html)?.[1]);
+  const water = (props) => dripAt(props, 60).html;
+  assert.ok(Math.abs(scaleOf(water(zoom)) / scaleOf(water({})) - 1.7) < 1e-6, "Water Drip zooms by the amount at the turning point");
+  assert.equal(water({ ...zoom, zoomMove: "none" }), water({}), "Water Drip: zoom off changes nothing");
+  // Label-Wrap: the camera comes closer, so the lit floor under the package (drawn at its on-screen size) grows by the zoom
+  const wrap = (props) => renderPreset("alds-pack-label-wrap", "label-wrap-scene.tsx", "LabelWrapScene", { duration: 120, ...props }, { frame: 60, dur: 120, mocks: NO_WEBGL });
+  const poolW = (html) => Number(/width:([\d.]+)px;height:[\d.]+px;border-radius:50%/.exec(html)?.[1]);
+  const [w0, w1] = [wrap({}), wrap(zoom)];
+  assert.equal(w1.thrown, null, String(w1.thrown));
+  assert.ok(Math.abs(poolW(w1.html) / poolW(w0.html) - 1.7) < 1e-6, `Label-Wrap: the package is 1.7× larger at the turning point (${poolW(w1.html)} vs ${poolW(w0.html)})`);
+  assert.equal(wrap({ ...zoom, zoomMove: "none" }).html, w0.html, "Label-Wrap: zoom off changes nothing");
+  const schemaKeys = (id) => CARDS[id].schema.filter((f) => f.key.startsWith("zoom")).map((f) => `${f.key}:${f.type}:${f.default === "none" ? "none" : typeof f.default}`);
+  assert.deepEqual(schemaKeys("alds-pack-label-wrap"), schemaKeys("alds-bg-water-drip"), "the same zoom fields on both presets");
+  assert.ok(CARDS["alds-bg-water-drip"].schema.find((f) => f.key === "zoomAmount").default < CARDS["alds-pack-label-wrap"].schema.find((f) => f.key === "zoomAmount").default, "the background's default zoom is smaller than the product's");
 });
