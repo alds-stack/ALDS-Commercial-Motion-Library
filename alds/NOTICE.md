@@ -30,6 +30,21 @@ SIL Open Font License 1.1, taken unmodified from the Fontsource npm packages. Pe
 - The demo commercials ship **without music or sound effects**. Upstream BGM in `assets/audio/bgm` keeps its own
   terms (`assets/audio/ATTRIBUTION.md`); review them before using any track in a client export.
 
+## Sound effects (`alds/public/sfx`)
+
+The WAV files in `alds/public/sfx/film/` were rendered by [earshot](https://github.com/Leonxlnx/earshot) 1.0.0
+(MIT, © 2026 Leon Lin) at commit `7a7f7c5c70d4a763a1eca4b3666af7c77e313f97`, through
+`alds/scripts/make-sfx.mjs`. earshot itself is **not** included in this repository: the script fetches it with uv
+at that commit when someone runs it.
+
+- earshot's licence section says everything it renders belongs to whoever rendered it, free for any use,
+  commercial too, without credit.
+- The sounds are computed from models of recordings released under CC0 or a public-domain dedication
+  (BigSoundBank, CC0 uploads on Freesound, Kenney, VCSL, VSCO-2 CE, Karoryfer). earshot credits each recording in
+  its `earshot/data/*/CREDITS.md` files. No recording and no file from earshot's repository is stored here.
+- These terms were read from earshot's `LICENSE`, `README.md` and credits files at that commit. The individual
+  source pages were not opened.
+
 ## Remotion
 
 Rendering uses [Remotion](https://www.remotion.dev/), which has its own license: free for individuals and small
