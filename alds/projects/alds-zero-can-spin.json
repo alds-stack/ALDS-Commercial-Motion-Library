@@ -1,0 +1,72 @@
+{
+  "name": "ALDS zero · can spin · 9:16",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0B0B0C",
+  "tracks": [
+    {
+      "id": "trk-can",
+      "name": "Can",
+      "clips": [
+        {
+          "id": "zero-can",
+          "cardId": "alds-pack-label-wrap",
+          "start": 0,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "3D can spin",
+          "props": {
+            "label": "alds/demo/label-wrap/alds-zero-can.svg",
+            "shape": "can",
+            "bodyColor": "#151613",
+            "lidColor": "#B89C74",
+            "showBg": false,
+            "showText": false,
+            "rimColor": "#5AA672",
+            "turns": 1,
+            "spinDur": 2.6,
+            "restAngle": -6,
+            "size": 0.86,
+            "exit": "none"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-bg",
+      "name": "Background",
+      "clips": [
+        {
+          "id": "zero-water",
+          "cardId": "alds-bg-water-drip",
+          "start": 0,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Dripping water background",
+          "props": {
+            "base": "#0C0D0B",
+            "glow": "#2F6A45",
+            "glowStrength": 0.42,
+            "light": "#E9D6B2",
+            "density": 0.65,
+            "drips": 6,
+            "focus": 0.25,
+            "pool": 0.45,
+            "poolY": 72
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -25,6 +25,9 @@ SIL Open Font License 1.1, taken unmodified from the Fontsource npm packages. Pe
 
 - Product art, logos and marks in `alds/public/{products,brand,clients}` are original placeholder vectors drawn
   for this repository by `alds/scripts/build-placeholder-art.py`.
+- The ALDS zero can label (`alds/public/demo/label-wrap/alds-zero-can.svg`) is original art drawn for this
+  repository. Its lettering was set in the bundled OFL fonts Anton, Montserrat and Space Grotesk and converted to
+  outlines; the "A" tile is the placeholder ALDS mark.
 - "Tessel Goods", "Kilo Labs" and their products are fictional demo brands. The "ALDS Studio" mark is a
   placeholder; replace it with the real ALDS logo through the Brand panel.
 - The demo commercials ship **without music or sound effects**. Upstream BGM in `assets/audio/bgm` keeps its own

@@ -63,6 +63,8 @@ const ORIGINAL_PRESET_IDS = [
   "alds-cta-offer", "alds-end-lockup", "alds-tr-band-wipe", "alds-tr-iris", "alds-bg-stage",
 ];
 const PILOT_PRESET_IDS = ["alds-reveal-dual-layer", "alds-callout-screenshot-tour", "alds-pack-label-wrap"];
+// Added after Phase 2C.
+const ADDED_PRESET_IDS = ["alds-bg-water-drip"];
 
 test("curated preset set covers the brief and every preset is schema-editable", () => {
   assert.ok(aldsCards.length >= 8, `expected ≥ 8 ALDS presets, got ${aldsCards.length}`);
@@ -598,7 +600,11 @@ test("2A: references stay out of the preset catalog and filter by text, category
   const refs = load(path.join(wb, "src/alds/references.ts"));
   const bridge = load(path.join(wb, "src/alds/bridge.ts"));
   assert.equal(refs.REFERENCES.length, refsDoc.items.length);
-  assert.deepEqual(aldsCards.map((c) => c.id).sort(), [...ORIGINAL_PRESET_IDS, ...PILOT_PRESET_IDS].sort(), "the 14-preset library: the 11 original presets plus the 3 Phase 2C pilots");
+  assert.deepEqual(
+    aldsCards.map((c) => c.id).sort(),
+    [...ORIGINAL_PRESET_IDS, ...PILOT_PRESET_IDS, ...ADDED_PRESET_IDS].sort(),
+    "the 15-preset library: the 11 original presets, the 3 Phase 2C pilots and the Water Drip background",
+  );
   assert.ok(!bridge.CATALOG.some((i) => i.cardId.startsWith("ref-")), "no reference in the preset catalog");
   assert.ok(!Object.keys(CARDS).some((id) => id.startsWith("ref-")), "no reference is a card");
   const all = refs.searchReferences(refs.REFERENCES, {});
@@ -1045,4 +1051,68 @@ test("2C: the Wavelet commercial's summary names the camera angle its pack shots
   for (const [word, angle] of [["low", "low"], ["high", "high"], ["eye", "eye"]])
     if (new RegExp(`\\b${word}\\b`, "i").test(c.summary)) assert.ok(angles.includes(angle), `the summary says "${word}" but the pack shots use ${angles.join(", ")}`);
   assert.match(c.summary, /\bhigh angle\b/);
+});
+
+// —— Water Drip background (added after Phase 2C) ——
+const dripAt = (props, frame, { w = 1080, h = 1920 } = {}) =>
+  renderPreset("alds-bg-water-drip", "water-drip.tsx", "WaterDrip", { duration: 120, ...props }, { frame, dur: 120, w, h });
+
+test("Water Drip: a pure function of the frame whose water moves, and every water control changes the drawing", () => {
+  const card = CARDS["alds-bg-water-drip"];
+  assert.equal(card.alds.category, "background");
+  assert.equal(card.durationProp, "duration");
+  assert.ok(!card.alds.webgl, "SVG and CSS only");
+  const a = dripAt({}, 45);
+  assert.equal(a.thrown, null, String(a.thrown));
+  assert.equal(dripAt({}, 45).html, a.html, "the same frame draws the same markup (no Math.random, no clock)");
+  assert.notEqual(dripAt({}, 46).html, a.html, "the next frame differs: the water moves");
+  assert.notEqual(dripAt({ seed: 2 }, 45).html, a.html, "Variation gives another arrangement");
+  const drops = (html) => (html.match(/<ellipse/g) ?? []).length;
+  assert.ok(drops(a.html) > 100, `the default glass carries drops (${drops(a.html)})`);
+  assert.equal(drops(dripAt({ density: 0, runners: 0, drips: 0 }, 45).html), 0, "condensation, running drops and drips off: no drops");
+  for (const [key, value] of [["density", 0.2], ["runners", 0], ["drips", 0], ["dropSize", 1.5], ["speed", 2], ["focus", 0], ["bokeh", 0], ["pool", 0.6], ["sweep", false], ["push", 0]])
+    assert.notEqual(dripAt({ [key]: value }, 45).html, a.html, `${key} changes the frame`);
+});
+
+test("Water Drip: garbage props never throw or reach the markup, at 9:16, 16:9, 1:1 and 4:5", () => {
+  const junk = {
+    base: 5, glow: "teal", glowStrength: "max", glowY: 1e9, grain: NaN, density: -3, runners: "many", drips: 1e6, dropSize: 0, speed: Infinity, focus: -Infinity,
+    seed: "x", light: [], shine: 1e9, sweep: "yes", bokeh: {}, pool: 9, poolY: -40, push: 5,
+  };
+  for (const duration of [120, "long", -30])
+    for (const frame of [0, 60, 119])
+      for (const [w, h] of [[1080, 1920], [1920, 1080], [1080, 1080], [1080, 1350]]) {
+        const r = dripAt({ ...junk, duration }, frame, { w, h });
+        const where = `${w}x${h} frame ${frame} duration ${duration}`;
+        assert.equal(r.thrown, null, `${where}: ${r.thrown}`);
+        assert.ok(r.html.length > 1000, `${where}: the frame is drawn`);
+        assert.ok(!/NaN|Infinity|teal/.test(r.html), `${where}: no NaN / Infinity / unknown colour in the markup`);
+      }
+});
+
+// —— the ALDS zero can-spin project (alds/projects/alds-zero-can-spin.json, opened with Import JSON) ——
+test("ALDS zero project: a 4 s 9:16 project whose clips use registered cards, real fields and a local label", async () => {
+  const { projectUsesWebgl } = await import(pathToFileURL(path.join(wb, "scripts/render-slots.mjs")).href);
+  const p = JSON.parse(fs.readFileSync(path.join(repo, "alds/projects/alds-zero-can-spin.json"), "utf8"));
+  assert.deepEqual([p.width, p.height, p.fps], [1080, 1920, 30]);
+  assert.ok(Array.isArray(p.tracks), "Import JSON accepts it");
+  assert.equal(alds.commercialEnd(p), 120, "4 seconds");
+  assert.equal(projectUsesWebgl(p), true, "renders under the WebGL policy (one tab)");
+  for (const clip of allClips(p)) {
+    const card = CARDS[clip.cardId];
+    assert.ok(card?.alds, `${clip.id}: ${clip.cardId} is an ALDS preset`);
+    for (const k of ["id", "cardId", "start", "duration", "inOffset", "speed", "opacity", "scale", "x", "y", "props"]) assert.ok(k in clip, `${clip.id}.${k}`);
+    const fields = new Map(card.schema.map((f) => [f.key, f]));
+    for (const [key, value] of Object.entries(clip.props)) {
+      const f = fields.get(key);
+      assert.ok(f, `${clip.id}: "${key}" is a field of ${card.name}`);
+      if (f.type === "select") assert.ok(f.options.some((o) => o.value === value), `${clip.id}.${key}: ${value} is an option`);
+      if (f.type === "slider") assert.ok(value >= f.min && value <= f.max, `${clip.id}.${key}: ${value} in range`);
+      if (f.type === "image") assert.ok(fs.existsSync(path.join(repo, "alds/public", value.replace(/^alds\//, ""))), `${clip.id}.${key}: ${value} exists`);
+    }
+  }
+  const can = allClips(p).find((c) => c.cardId === "alds-pack-label-wrap");
+  const water = allClips(p).find((c) => c.cardId === "alds-bg-water-drip");
+  assert.ok(p.tracks.findIndex((t) => t.clips.includes(can)) < p.tracks.findIndex((t) => t.clips.includes(water)), "the can is above the water");
+  assert.equal(can.props.showBg, false, "the can's own backdrop is off, so the water shows");
 });

@@ -10,17 +10,18 @@ complete demo commercials, on-canvas editing and more export formats.
 - [What you get](#what-you-get) · [Install and launch](#install-and-launch) · [Edit a commercial](#edit-a-commercial)
 - [Brand profiles](#brand-profiles) · [Replace images and logos](#replace-the-product-image-and-logo)
 - [Behind-subject type](#behind-subject-type-needs-your-cutout) · [Phase 2C presets](#phase-2c-presets) ·
-  [Export](#export) · [WebGL render policy](#webgl-render-policy) · [Use exports in other editors](#use-exports-in-other-editors)
+  [Water Drip and the ALDS zero can](#water-drip-background-and-the-alds-zero-can-spin) · [Export](#export) · [WebGL render policy](#webgl-render-policy) · [Use exports in other editors](#use-exports-in-other-editors)
 - [Status labels](#status-labels) · [Command line](#command-line) · [Windows](#windows) ·
   [Move a project to another machine](#move-a-project-to-another-machine) · [Limitations](#limitations) ·
   [Licenses](#licenses)
 
 ## What you get
 
-**14 ALDS presets** (in `alds/src/presets/`), each a Remotion component whose text, images, colours, timing,
+**15 ALDS presets** (in `alds/src/presets/`), each a Remotion component whose text, images, colours, timing,
 easing and position are inspector fields. The first 11 lay themselves out for 9:16, 16:9 and 1:1, and 7 of them
-also for 4:5; the three Phase 2C presets list their own formats below. [docs/FORMATS.md](docs/FORMATS.md) shows
-what each frame size looked like when checked, including known layout issues.
+also for 4:5; the three Phase 2C presets and the Water Drip background list their own formats below.
+[docs/FORMATS.md](docs/FORMATS.md) shows what each frame size looked like when checked, including known layout
+issues.
 
 | Preset | Category | What it does | Ported from (upstream recipe) |
 |---|---|---|---|
@@ -38,6 +39,7 @@ what each frame size looked like when checked, including known layout issues.
 | Dual-Layer Reveal | Product reveal | Two framed image layers and one reveal: wipe (6 directions, soft edge, divider, handle, stops part-way for before/after), iris, split or depth lift; type in front of or between the layers. 9:16, 4:5, 1:1 | new (Phase 2C) |
 | Screenshot Feature Tour | Feature callout | Your screenshot in a browser, app, card or phone frame; the camera flies to up to 4 regions, dims and blurs the rest, outlines the focus, clicks, and pairs each stop with a callout card. All 4 formats | new (Phase 2C) |
 | Label-Wrap Pack Shot | Product reveal | 3D can, slim can, tin or tub (straight cylinders) with your label wrapped round it, studio light, accent rim, a spin that lands on the front, contact shadow, clean type; background off exports with transparency. All 4 formats. **WebGL** | new (Phase 2C) |
+| Water Drip Background | Background | Dark wet glass: condensation, drops that run down and wipe a trail, out-of-focus drips falling behind the glass, bokeh, a light sweep, optional floor light. All 4 formats | new |
 
 The catalog also lists **13 curated upstream shots** (status `recipe` + `preview`): they play in the viewer and
 can be retimed or fitted into 9:16, but their text and images are fixed. All 150 upstream shots stay in the
@@ -189,6 +191,35 @@ If WebGL cannot start, the label cannot be loaded, the WebGL context is lost, or
 frame, the export stops with a plain message instead of writing blank frames (for example *"Label-Wrap Pack Shot
 needs WebGL, and this browser could not start it…"*).
 
+## Water Drip background and the ALDS zero can spin
+
+**Water Drip Background** (`alds-bg-water-drip`). Dark wet glass in front of a backlit backdrop: condensation
+beads, drops that run down in short jumps and wipe a clear trail through the beads (the trail fogs over again
+afterwards), out-of-focus drips falling behind the glass, a few bokeh lights, a light sweep and an optional floor
+light. Backdrop, backlight and highlight colours take a brand colour or any hex value. The *Water* group sets the
+amount of condensation, the number of running drops and falling drips, drop size, speed, glass softness and a
+*Variation* number for a different arrangement. It is drawn with SVG and CSS (no WebGL), and a given frame comes
+out the same on every render. Put it on the bottom track under a preset whose own background is off. It fills
+9:16, 4:5, 1:1 and 16:9 ([stills at frame 60](docs/evidence/alds-zero/water-drip-formats.jpg)).
+
+**ALDS zero can spin** (`alds/projects/alds-zero-can-spin.json`). A 4 s, 9:16 project: Label-Wrap Pack Shot with
+an off-black can, tan lid and green rim light over the Water Drip background. The can rises in, makes one turn,
+lands on the front at about 2 s and holds there. The label, `alds/public/demo/label-wrap/alds-zero-can.svg`, is
+original art for this repository at the 330 ml can ratio (2050 × 1000). Its lettering was set in the bundled
+Anton, Montserrat and Space Grotesk and converted to outlines. The "A" tile is the placeholder ALDS mark from
+`alds/public/brand/`, not a final logo.
+
+To use it: in the Workbench top bar click **Import** and pick the file (this replaces the current project; Ctrl+Z
+restores it until you reload). Change any field (label image, can colours, spin, water), then **Export video**.
+The Label-Wrap clip makes it a WebGL render, so it renders in one browser tab (see
+[WebGL render policy](#webgl-render-policy)).
+
+Render evidence: [contact sheet, every 15th frame](docs/evidence/alds-zero/alds-zero-can-spin.jpg). Exported on
+Linux with **Import** → **Export video** (MP4 · H.264) in the Workbench: 1080×1920, 30 fps, 120 frames, 4.05 s,
+`yuvj420p`, 2.8 MB, with a silent audio track. The preview shows 5 s because the player adds 1 s after the last
+clip; the export is the exact 4 s. A command-line render of the same `Main` composition decoded to identical
+frames (same video MD5).
+
 ## Export
 
 Top bar: choose a format, optionally tick **Draft ½** for a half-resolution check, then **Export video**. Files go
@@ -290,7 +321,8 @@ renders every preset at 1080×1920, checks it and updates `alds/catalog/verifica
 npm --prefix workbench run test:alds
 ```
 
-checks preset schemas, brand validation and that every demo clip, field and image exists.
+checks preset schemas, brand validation and that every demo clip, field and image exists (the ALDS zero project
+file included).
 
 ```bash
 node alds/scripts/verify-pilot-exports.mjs --workbench http://localhost:5198 --matrix --measure --concurrency-check
@@ -409,9 +441,10 @@ These archive commands were not run on Windows or macOS for this guide.
 - **Editors**: imports into Premiere, Resolve, Final Cut and CapCut were not tested in this environment.
 - **Remotion license**: companies above Remotion's size threshold need a Remotion company license.
 - The first 11 presets were developed and format-checked on Linux (headless Chromium, software WebGL). The
-  Phase 2C presets, the current `verification.json` (all 14 presets) and the six demos were rendered on Windows 11
-  (AMD Radeon integrated GPU, ANGLE / Direct3D 11). macOS has not been checked for this library; the upstream
-  project is primarily tested on macOS. See [Windows](#windows).
+  Phase 2C presets, the `verification.json` entries of the first 14 presets and the six demos were rendered on
+  Windows 11 (AMD Radeon integrated GPU, ANGLE / Direct3D 11). The Water Drip entry and the ALDS zero render were
+  made on Linux (headless Chromium, SwiftShader) and have not been rendered on Windows. macOS has not been
+  checked for this library; the upstream project is primarily tested on macOS. See [Windows](#windows).
 - **Dual-Layer Reveal**: not listed for 16:9 (full-frame portrait art crops). *Wipe stops at* applies to the wipe
   only. With *Text depth: between* and text at the top, a tall layer B can cover the headline; check the frame.
   Alpha exports are opaque because both layers fill the frame.
@@ -422,6 +455,10 @@ These archive commands were not run on Windows or macOS for this guide.
   shadow is a soft contact shadow, not a cast shadow. The demo labels' small print uses system fonts, so it can
   differ slightly between machines. WebGL renders are slower and use one browser tab (see
   [WebGL render policy](#webgl-render-policy)).
+- **Water Drip Background**: drawn water, not a fluid simulation. Drops follow set paths, do not merge or react
+  to the product in front, and the water is on the glass only (nothing wet on the product itself). Running drops
+  repeat with a new path every 6.5–9.5 s (at speed 1). Alpha exports are opaque because the backdrop fills the
+  frame.
 - **Render policy scope**: only renders started by the Workbench or the ALDS scripts are coordinated; a raw
   Remotion CLI or Studio render can still overlap a WebGL render. The policy is per Windows user account.
 - `verify-presets.mjs` rewrites `alds/catalog/verification.json`; use `--no-write` for a check that changes no
