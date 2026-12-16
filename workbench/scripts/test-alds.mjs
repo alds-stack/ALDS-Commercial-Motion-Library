@@ -1046,3 +1046,52 @@ test("2C: the Wavelet commercial's summary names the camera angle its pack shots
     if (new RegExp(`\\b${word}\\b`, "i").test(c.summary)) assert.ok(angles.includes(angle), `the summary says "${word}" but the pack shots use ${angles.join(", ")}`);
   assert.match(c.summary, /\bhigh angle\b/);
 });
+
+// —— Sound effects: the earshot step (alds/scripts/make-sfx.mjs) and the kit it wrote into alds/public/sfx ——
+const sfx = await import(pathToFileURL(path.join(repo, "alds/scripts/make-sfx.mjs")).href);
+
+test("SFX: earshot always runs through uv at one reviewed commit, never an unpinned or installed copy", () => {
+  assert.match(sfx.EARSHOT.commit, /^[0-9a-f]{40}$/, "a full commit id, not a branch or tag that can move");
+  const plans = [sfx.parseArgs([]), sfx.parseArgs(["--set", "ui"]), sfx.parseArgs(["a soft whoosh", "--name", "card-whoosh", "--seed", "2", "--dur", "0.6"])];
+  for (const plan of plans) {
+    const argv = sfx.uvArgs(plan, "/somewhere/out");
+    assert.deepEqual(argv.slice(0, 2), ["tool", "run"], "uv tool run: nothing is installed on PATH");
+    assert.equal(argv[argv.indexOf("--from") + 1], `earshot @ git+${sfx.EARSHOT.repo}@${sfx.EARSHOT.commit}`);
+    assert.equal(argv.filter((a) => a.includes("git+")).length, 1, "one source only");
+    assert.ok(!argv.includes("--listen"), "the listening models (torch, 2 GB) are never pulled in");
+  }
+  assert.deepEqual(sfx.parseArgs([]), { mode: "set", set: "film" }, "no arguments: the film kit");
+  assert.deepEqual(sfx.uvArgs(plans[2], "/o/x.wav").slice(-9), ["make", "a soft whoosh", "-o", "/o/x.wav", "--json", "--seed", "2", "--dur", "0.6"]);
+});
+
+test("SFX: a custom sound needs a plain file name, and unknown options are refused before anything runs", () => {
+  assert.equal(sfx.parseArgs(["a paper slide", "--name", "card-slide_2"]).name, "card-slide_2");
+  for (const name of ["../escape", "a/b", "a\\b", ".hidden", "x.wav", "with space", ""])
+    assert.throws(() => sfx.parseArgs(["a paper slide", "--name", name]), /--name/, `name ${JSON.stringify(name)}`);
+  assert.throws(() => sfx.parseArgs(["a paper slide"]), /--name/, "a custom sound without a name");
+  assert.throws(() => sfx.parseArgs(["--set", "arcade"]), /film, ui/, "a set this library does not offer");
+  assert.throws(() => sfx.parseArgs(["a whoosh", "--name", "w", "--listen"]), /--listen/, "an earshot option this script does not pass on");
+  assert.throws(() => sfx.parseArgs(["a whoosh", "--name", "w", "--seed", "abc"]), /--seed/);
+  assert.throws(() => sfx.parseArgs(["a whoosh", "--name", "w", "--dur", "-1"]), /--dur/);
+  assert.equal(sfx.parseArgs(["a paper slide", "--name", "s", "--sound", "slide/paper"]).sound, "slide/paper");
+  assert.throws(() => sfx.parseArgs(["a paper slide", "--name", "s", "--sound", "--listen"]), /--sound/, "a design id, never another option");
+  assert.throws(() => sfx.parseArgs(["one sound", "another sound", "--name", "w"]), /one sound at a time/i);
+});
+
+test("SFX: the film kit matches its manifest, was made by the pinned earshot and is listed for the Sound tab", () => {
+  const dir = path.join(repo, "alds/public/sfx/film");
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
+  const source = JSON.parse(fs.readFileSync(path.join(dir, "source.json"), "utf8"));
+  assert.equal(source.commit, sfx.EARSHOT.commit, "the kit was rendered by another earshot commit than the script pins: run node alds/scripts/make-sfx.mjs");
+  assert.equal(manifest.sounds.length, 17);
+  const { MEDIA_ITEMS } = load(path.join(wb, "src/mediaManifest.ts"));
+  for (const s of manifest.sounds) {
+    assert.equal(s.ok, true, `${s.file}: earshot's own check (clicks, cut tails, clipping, DC)`);
+    const wav = fs.readFileSync(path.join(dir, s.file));
+    assert.equal(wav.toString("latin1", 0, 4) + wav.toString("latin1", 8, 16), "RIFFWAVEfmt ", `${s.file} is a WAV file`);
+    assert.equal(wav.readUInt32LE(24), 48000, `${s.file}: 48 kHz`);
+    assert.ok(MEDIA_ITEMS.some((m) => m.kind === "audio" && m.file === `alds/sfx/film/${s.file}`), `${s.file} is in the Sound tab's project audio`);
+  }
+  const onDisk = fs.readdirSync(dir).filter((f) => f.endsWith(".wav")).sort();
+  assert.deepEqual(onDisk, manifest.sounds.map((s) => s.file).sort(), "no stray or missing sound files");
+});

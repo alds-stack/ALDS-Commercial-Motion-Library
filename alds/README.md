@@ -10,7 +10,7 @@ complete demo commercials, on-canvas editing and more export formats.
 - [What you get](#what-you-get) · [Install and launch](#install-and-launch) · [Edit a commercial](#edit-a-commercial)
 - [Brand profiles](#brand-profiles) · [Replace images and logos](#replace-the-product-image-and-logo)
 - [Behind-subject type](#behind-subject-type-needs-your-cutout) · [Phase 2C presets](#phase-2c-presets) ·
-  [Export](#export) · [WebGL render policy](#webgl-render-policy) · [Use exports in other editors](#use-exports-in-other-editors)
+  [Sound effects](#sound-effects) · [Export](#export) · [WebGL render policy](#webgl-render-policy) · [Use exports in other editors](#use-exports-in-other-editors)
 - [Status labels](#status-labels) · [Command line](#command-line) · [Windows](#windows) ·
   [Move a project to another machine](#move-a-project-to-another-machine) · [Limitations](#limitations) ·
   [Licenses](#licenses)
@@ -56,6 +56,9 @@ checked upstream.
 | Wavelet sparkling water (14.6 s) | Wavelet (example client) | headline → Label-Wrap spin → Label-Wrap high angle onto the lid → end card (mixed DOM + WebGL) |
 
 Each demo is an ordinary editable project: every clip is a preset you can change.
+
+**17 sound effects** (whooshes, hits, ticks, a riser, a logo thump) ship in the Sound tab; see
+[Sound effects](#sound-effects). No music is included.
 
 ![Demo contact sheets](docs/evidence/commercials.jpg)
 
@@ -189,6 +192,69 @@ If WebGL cannot start, the label cannot be loaded, the WebGL context is lost, or
 frame, the export stops with a plain message instead of writing blank frames (for example *"Label-Wrap Pack Shot
 needs WebGL, and this browser could not start it…"*).
 
+## Sound effects
+
+**17 short effects ship in `alds/public/sfx/film/`** and appear in the editor under **Sound → Project audio**.
+Click one to hear it, drag it onto the timeline, and it is part of the MP4 export. They are 48 kHz stereo WAV files
+made with [earshot](https://github.com/Leonxlnx/earshot), which computes each sound from a model of a
+public-domain (CC0) recording. They are free to use in client work with no credit line ([NOTICE.md](NOTICE.md)).
+
+**Status: measured and export-checked, not listened to.** They were made and checked on a machine without
+speakers ([docs/evidence/sfx-earshot.md](docs/evidence/sfx-earshot.md)), and earshot's author lists this set as not
+yet judged by ear either. Listen before you use one in a client video. The six demos stay silent.
+
+| File | What it is, per earshot | Typical use | Length | Loudest at |
+|---|---|---|---|---|
+| `whoosh` | a stick swung through the air | a fast move or cut | 9 f | 1 f |
+| `whoosh_soft` | a broom's stroke | a slower move | 13 f | 9 f |
+| `slide` | a sheet of paper sliding | a card or panel sliding in | 10 f | 7 f |
+| `pop` | a door falling shut, deep and short | something appears | 6 f | 1 f |
+| `tick` | the top of a mechanical key | a small arrival, a counter step | 2 f | 0 f |
+| `click` | a mouse button | a cursor click | 4 f | 0 f |
+| `type` | a mechanical key pressed softly | typed text | 9 f | 0 f |
+| `shutter` | a camera shutter | a snapshot, a confirmation | 11 f | 3 f |
+| `hit` | a stick swung into a heavy bag dropped | under a headline | 14 f | 7 f |
+| `impact` | a car door with the bag under it | a hard landing | 16 f | 8 f |
+| `drop` | a heavy bag on a deep thud | the beat after a stop | 7 f | 1 f |
+| `riser` | a breath of air growing to a cut | the build before a reveal | 45 f | 44 f |
+| `swell` | a slam played backwards | into a reveal | 36 f | 35 f |
+| `glint` | a sword drawn, only its edge | a highlight or shine | 11 f | 6 f |
+| `success` | a click | a confirmed action | 9 f | 0 f |
+| `sting` | air played backwards into a low hit | a short reveal | 24 f | 20 f |
+| `logo` | a heavy bag dropped, low and short | under the logo | 14 f | 9 f |
+
+Lengths and *Loudest at* are frames at 30 fps.
+
+**Landing a sound on a frame.** A sound's loudest moment comes some frames after the clip starts (last column), and
+the exported MP4 plays sound about 43 ms (1.3 frames) later than the timeline shows. That delay was measured on
+this pipeline; [references/sound-design.md](../references/sound-design.md) §4.6 explains where it comes from. To land a sound on frame F, start its
+clip at F − *Loudest at* − 1. Example: `hit` under a headline that lands on frame 30 starts at frame 22.
+
+Sounds dropped from the Sound tab start at volume 0.4; change *Volume* in the inspector.
+
+**Make more.** From the repository root:
+
+```bash
+node alds/scripts/make-sfx.mjs "a paper slide" --name card-slide
+```
+
+writes `alds/public/sfx/custom/card-slide.wav` (plus a small `.json` note of what made it) and lists it in the Sound
+tab. Name the sound itself; words about the product or the scene choose nothing. earshot prints the design it
+picked and an `also:` line of alternatives: add `--sound slide/paper` to take one, `--seed 1` for another take,
+`--dur 0.6` for another length in seconds. If it has no such sound it still writes its nearest one and says so in
+the line it prints, so read that line.
+
+```bash
+node alds/scripts/make-sfx.mjs --set ui
+```
+
+writes earshot's 17 interface sounds (taps, toggles, a notification, an error) to `alds/public/sfx/ui/` for app
+demos. `node alds/scripts/make-sfx.mjs` with no arguments remakes the film kit.
+
+The script needs [uv](https://docs.astral.sh/uv/). It runs earshot at one reviewed commit inside uv's own cache:
+nothing is installed globally and no model is downloaded. The first run
+downloads about 400 MB of Python packages. earshot makes effects and short ambience, not music or speech.
+
 ## Export
 
 Top bar: choose a format, optionally tick **Draft ½** for a half-resolution check, then **Export video**. Files go
@@ -290,7 +356,13 @@ renders every preset at 1080×1920, checks it and updates `alds/catalog/verifica
 npm --prefix workbench run test:alds
 ```
 
-checks preset schemas, brand validation and that every demo clip, field and image exists.
+checks preset schemas, brand validation, that every demo clip, field and image exists, and the sound effects kit.
+
+```bash
+node alds/scripts/make-sfx.mjs "a paper slide" --name card-slide
+```
+
+makes a sound effect for the Sound tab (needs uv); see [Sound effects](#sound-effects).
 
 ```bash
 node alds/scripts/verify-pilot-exports.mjs --workbench http://localhost:5198 --matrix --measure --concurrency-check
@@ -398,8 +470,9 @@ These archive commands were not run on Windows or macOS for this guide.
 - **Translations** (deferred): the Chinese and Russian interfaces show some ALDS labels in English. No effect on
   exports.
 - **No automatic segmentation** for behind-subject type; a cutout or mask is required.
-- **No music or SFX in the demos.** Add licensed audio from the Sound tab; check `assets/audio/ATTRIBUTION.md`
-  before using upstream BGM in client work.
+- **The demos are silent and no music is included.** The effects kit ([Sound effects](#sound-effects)) was
+  measured and export-checked but not listened to here, and `make-sfx.mjs` has run on Linux only. Check
+  `assets/audio/ATTRIBUTION.md` before using upstream BGM in client work.
 - **Fonts**: the brand panel offers the six bundled OFL families. Adding another means dropping a WOFF2 into
   `alds/public/fonts/` and registering it in `alds/src/fonts.ts`.
 - **Uploads** need the dev server (`npm run dev`); a static build of the editor cannot upload or export.
@@ -429,6 +502,7 @@ These archive commands were not run on Windows or macOS for this guide.
 
 ## Licenses
 
-See [NOTICE.md](NOTICE.md). Code: Apache-2.0 (as upstream). Fonts: SIL OFL 1.1. Placeholder art: original to this
+See [NOTICE.md](NOTICE.md). Code: Apache-2.0 (as upstream). Fonts: SIL OFL 1.1. Sound effects: made with earshot
+(MIT) from CC0 recordings, free to use. Placeholder art: original to this
 repository. huashu-motion and claude-motion were studied as references only; none of their code, assets, fonts or
 music are included.
