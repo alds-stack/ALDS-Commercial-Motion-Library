@@ -19,7 +19,7 @@ export type PropField = (
   | { type: "brandColor"; key: string; label: string; default: string }
 ) & { group?: string };
 
-export type AldsCategory = "typography" | "reveal" | "callout" | "cta" | "endcard" | "transition" | "background";
+export type AldsCategory = "typography" | "reveal" | "callout" | "cta" | "endcard" | "transition" | "effect" | "background";
 
 /** Technical status labels from the ALDS brief. `render-verified` is never declared here:
  *  it is read from alds/catalog/verification.json, written only by scripts/verify-presets.mjs. */

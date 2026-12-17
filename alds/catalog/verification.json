@@ -28,6 +28,33 @@
         }
       }
     },
+    "alds-bg-water-drip": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-16T22:32:33.461Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 300,
+      "durationSec": 10.05,
+      "codec": "h264",
+      "sampledFrames": [
+        90,
+        195,
+        291
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v2641 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.88"
+        }
+      }
+    },
     "alds-callout-leaders": {
       "status": "render-verified",
       "checkedAt": "2026-12-03T15:30:24.191Z",
@@ -160,6 +187,33 @@
           "browserExecutable": "Remotion-managed chrome-headless-shell",
           "webglRenderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
           "browser": "HeadlessChrome/149.0.7790.0"
+        }
+      }
+    },
+    "alds-fx-impact-splash": {
+      "status": "render-verified",
+      "checkedAt": "2026-12-16T23:51:28.670Z",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "frames": 75,
+      "durationSec": 2.56,
+      "codec": "h264",
+      "sampledFrames": [
+        11,
+        47,
+        60
+      ],
+      "environment": {
+        "os": "Linux 6.18.44-fc-v2641 (linux x64)",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz × 4",
+        "node": "v22.23.5",
+        "remotion": "4.0.484",
+        "graphics": {
+          "chromiumGl": "angle",
+          "browserExecutable": "REMOTION_BROWSER_EXECUTABLE",
+          "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "browser": "HeadlessChrome/158.0.8127.88"
         }
       }
     },

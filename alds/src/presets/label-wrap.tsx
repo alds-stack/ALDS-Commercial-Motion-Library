@@ -3,6 +3,7 @@ import { cancelRender, continueRender, delayRender, getRemotionEnvironment } fro
 import type { AldsCardDef, PropField } from "../types";
 import { EASE_OPTIONS } from "../motion";
 import { animationFields } from "../schema";
+import { zoomFields } from "../camera";
 
 /**
  * Label-Wrap Pack Shot — a procedural 3D pack shot for simple cylindrical packaging (cans, slim cans,
@@ -92,6 +93,8 @@ export const LABEL_WRAP_SCHEMA: PropField[] = [
   { type: "slider", key: "posY", label: "Vertical position", default: 0, min: -15, max: 15, step: 0.5, unit: "%", group: g.camera },
   { type: "slider", key: "dolly", label: "Dolly-in", default: 0.08, min: 0, max: 0.3, step: 0.01, unit: "×", group: g.camera },
   { type: "select", key: "camAngle", label: "Camera angle", default: "above", options: CAMERA_OPTIONS, group: g.camera },
+  // added after Phase 2C: the camera moves in to the package and back out (default off)
+  ...zoomFields(g.camera, { amount: 1.4 }),
 
   { type: "boolean", key: "showText", label: "Show text", default: true, group: g.text },
   {
