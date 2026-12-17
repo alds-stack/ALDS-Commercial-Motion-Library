@@ -13,7 +13,7 @@ import verification from "@alds/catalog/verification.json";
 import upstream from "@alds/catalog/upstream-curated.json";
 
 export type AldsStatus = "recipe" | "preview" | "editable" | "render-verified";
-export type CatalogCategory = "typography" | "reveal" | "callout" | "cta" | "endcard" | "transition" | "background";
+export type CatalogCategory = "typography" | "reveal" | "callout" | "cta" | "endcard" | "transition" | "effect" | "background";
 
 const NO_BRAND: Record<string, unknown> = {};
 

@@ -30,8 +30,11 @@ SIL Open Font License 1.1, taken unmodified from the Fontsource npm packages. Pe
   outlines; the "A" tile is the placeholder ALDS mark.
 - "Tessel Goods", "Kilo Labs" and their products are fictional demo brands. The "ALDS Studio" mark is a
   placeholder; replace it with the real ALDS logo through the Brand panel.
-- The demo commercials ship **without music or sound effects**. Upstream BGM in `assets/audio/bgm` keeps its own
-  terms (`assets/audio/ATTRIBUTION.md`); review them before using any track in a client export.
+- The six demo commercials ship **without music or sound effects**. Upstream BGM in `assets/audio/bgm` keeps its
+  own terms (`assets/audio/ATTRIBUTION.md`); review them before using any track in a client export.
+- The sound effects of the ALDS zero spot (`alds/public/audio/alds-zero/`) are synthesised from noise and sine
+  waves by `alds/scripts/build-sfx.py`. No recordings, samples or sound libraries were used; the files are original
+  to this repository and fall under its Apache-2.0 license.
 
 ## Remotion
 

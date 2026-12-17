@@ -64,7 +64,7 @@ const ORIGINAL_PRESET_IDS = [
 ];
 const PILOT_PRESET_IDS = ["alds-reveal-dual-layer", "alds-callout-screenshot-tour", "alds-pack-label-wrap"];
 // Added after Phase 2C.
-const ADDED_PRESET_IDS = ["alds-bg-water-drip"];
+const ADDED_PRESET_IDS = ["alds-bg-water-drip", "alds-fx-impact-splash"];
 
 test("curated preset set covers the brief and every preset is schema-editable", () => {
   assert.ok(aldsCards.length >= 8, `expected ≥ 8 ALDS presets, got ${aldsCards.length}`);
@@ -603,7 +603,7 @@ test("2A: references stay out of the preset catalog and filter by text, category
   assert.deepEqual(
     aldsCards.map((c) => c.id).sort(),
     [...ORIGINAL_PRESET_IDS, ...PILOT_PRESET_IDS, ...ADDED_PRESET_IDS].sort(),
-    "the 15-preset library: the 11 original presets, the 3 Phase 2C pilots and the Water Drip background",
+    "the 16-preset library: the 11 original presets, the 3 Phase 2C pilots, the Water Drip background and the Impact Splash effect",
   );
   assert.ok(!bridge.CATALOG.some((i) => i.cardId.startsWith("ref-")), "no reference in the preset catalog");
   assert.ok(!Object.keys(CARDS).some((id) => id.startsWith("ref-")), "no reference is a card");
@@ -1102,8 +1102,9 @@ test("ALDS zero project: a 4 s 9:16 project whose clips use registered cards, re
   assert.equal(projectUsesWebgl(p), true, "renders under the WebGL policy (one tab)");
   for (const clip of allClips(p)) {
     const card = CARDS[clip.cardId];
-    assert.ok(card?.alds, `${clip.id}: ${clip.cardId} is an ALDS preset`);
     for (const k of ["id", "cardId", "start", "duration", "inOffset", "speed", "opacity", "scale", "x", "y", "props"]) assert.ok(k in clip, `${clip.id}.${k}`);
+    if (card?.kind === "audio") continue; // the SFX tracks, checked in "ALDS zero sound" below
+    assert.ok(card?.alds, `${clip.id}: ${clip.cardId} is an ALDS preset`);
     const fields = new Map(card.schema.map((f) => [f.key, f]));
     for (const [key, value] of Object.entries(clip.props)) {
       const f = fields.get(key);
@@ -1168,4 +1169,165 @@ test("Zoom move: both presets apply it at the turning point and draw the same fr
   const schemaKeys = (id) => CARDS[id].schema.filter((f) => f.key.startsWith("zoom")).map((f) => `${f.key}:${f.type}:${f.default === "none" ? "none" : typeof f.default}`);
   assert.deepEqual(schemaKeys("alds-pack-label-wrap"), schemaKeys("alds-bg-water-drip"), "the same zoom fields on both presets");
   assert.ok(CARDS["alds-bg-water-drip"].schema.find((f) => f.key === "zoomAmount").default < CARDS["alds-pack-label-wrap"].schema.find((f) => f.key === "zoomAmount").default, "the background's default zoom is smaller than the product's");
+});
+
+// —— Impact Splash FX (added after Phase 2C): the transparent hit layer of the ALDS zero spot ——
+const fxAt = (props, frame, { w = 1080, h = 1920, dur = 75 } = {}) =>
+  renderPreset("alds-fx-impact-splash", "impact-fx.tsx", "ImpactFx", { duration: dur, ...props }, { frame, dur, w, h });
+// what each part draws: flash rect, lens streak, droplets (one ellipse each), glints (one halo each)
+const fxParts = (html) => ({
+  flash: /-flash\)/.test(html),
+  streak: /-streak\)/.test(html),
+  drops: (html.match(/-drop\)/g) ?? []).length,
+  glints: (html.match(/-halo\)/g) ?? []).length,
+});
+
+test("Impact Splash FX: nothing before the hit, then flash, streak and droplets, then glints; every control works", () => {
+  const card = CARDS["alds-fx-impact-splash"];
+  assert.equal(card.alds.category, "effect");
+  assert.equal(card.alds.overlay, true, "an overlay: no backdrop of its own");
+  assert.equal(card.durationProp, "duration");
+  assert.ok(!card.alds.webgl, "SVG only");
+  for (const locale of ["en", "zh", "ru"])
+    for (const c of aldsCards) assert.ok(load(path.join(wb, "src/i18n.ts")).STRINGS[locale][`alds.cat.${c.alds.category}`], `${locale}: ${c.alds.category} has a label`);
+  const panel = fs.readFileSync(path.join(wb, "src/alds/AldsPanel.tsx"), "utf8");
+  for (const c of aldsCards) assert.ok(panel.includes(`"${c.alds.category}"`), `the library panel has a ${c.alds.category} tab`);
+  // hit at 1 s (frame 30); glints at 1.6, 1.9 and 2.2 s (frames 48, 57, 66)
+  const base = { hitAt: 1, glintDelay: 0.6, glintGap: 0.3, glints: 3 };
+  const at = (frame, props = {}) => fxAt({ ...base, ...props }, frame);
+  const before = at(29);
+  assert.equal(before.thrown, null, String(before.thrown));
+  assert.ok(!before.html.includes("<svg"), "before the hit the layer is empty");
+  assert.deepEqual(fxParts(at(30).html), { flash: true, streak: true, drops: 0, glints: 0 }, "the hit frame: flash and streak");
+  const burst = fxParts(at(33).html);
+  assert.ok(burst.drops > 20, `0.1 s later the droplets fly (${burst.drops})`);
+  assert.equal(fxParts(at(50).html).glints, 1, "the first glint");
+  assert.equal(fxParts(at(60).html).glints, 2, "the first two glints overlap as one fades");
+  assert.equal(at(33).html, at(33).html, "the same frame draws the same markup");
+  for (const [key, value, frame] of [["seed", 2, 33], ["dropSize", 1.5, 33], ["light", "#FF0000", 33], ["tint", "#00FF00", 33], ["flash", 0.9, 31], ["streak", 0.3, 31], ["glintSize", 2, 50], ["cx", 30, 50], ["boxH", 70, 50]])
+    assert.notEqual(at(frame, { [key]: value }).html, at(frame).html, `${key} changes frame ${frame}`);
+  assert.ok(!fxParts(at(31, { flash: 0 }).html).flash, "flash 0: no flash");
+  assert.ok(!fxParts(at(31, { streak: 0 }).html).streak, "streak 0: no streak");
+  assert.equal(fxParts(at(33, { droplets: 0 }).html).drops, 0, "droplets 0: no droplets");
+  assert.equal(fxParts(at(50, { glints: 0 }).html).glints, 0, "glints 0: no glints");
+  const off = { flash: 0, streak: 0, droplets: 0, glints: 0 };
+  for (const frame of [30, 33, 50, 60]) assert.ok(!at(frame, off).html.includes("<svg"), `everything off: empty at frame ${frame}`);
+});
+
+test("Impact Splash FX: the glints follow the zoom move on the product box; the flash and streak do not", () => {
+  // 2.5 s clip, 2× close-up held 1.05–1.45 s; the first glint (1.2 s) is drawn at 1.3 s (frame 39)
+  const props = { hitAt: 0.2, glintDelay: 1, glints: 1, cx: 50, cy: 45 };
+  const zoom = { zoomMove: "in-out", zoomAmount: 2, zoomPeak: 50, zoomHold: 0.4 };
+  const pos = (html) => html.match(/translate\(([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number);
+  const [x1, y1] = pos(fxAt(props, 39).html);
+  const [x2, y2] = pos(fxAt({ ...props, ...zoom }, 39).html);
+  const [cx, cy] = [540, 0.45 * 1920];
+  assert.ok(Math.abs((x2 - cx) / (x1 - cx) - 2) < 1e-3 && Math.abs((y2 - cy) / (y1 - cy) - 2) < 1e-3, "twice as far from the box centre at 2×");
+  assert.ok(x1 < cx && y1 < cy, "the first glint catches the top-left of the lid");
+  assert.equal(fxAt({ ...props, ...zoom }, 6).html, fxAt(props, 6).html, "the hit frame is the same with and without the zoom");
+});
+
+test("Impact Splash FX: glint i starts at hitAt + glintDelay + i × glintGap, within the fields' ranges", () => {
+  const { glintTimes } = load(path.join(wb, "alds-lib/src/presets/impact-fx.tsx"));
+  const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  assert.ok(near(glintTimes({ hitAt: 1.95, glintDelay: 1.05, glintGap: 0.27, glints: 3 }), [3, 3.27, 3.54]));
+  assert.ok(near(glintTimes({}), [1.35, 1.62, 1.89]), "defaults");
+  assert.deepEqual(glintTimes({ glints: 0 }), []);
+  assert.equal(glintTimes({ glints: 99 }).length, 6, "at most six");
+  assert.ok(near(glintTimes({ hitAt: "soon", glintDelay: NaN, glintGap: 0, glints: 2.4 }), [1.35, 1.4]), "junk falls back, the gap is at least 0.05 s, the count is rounded");
+});
+
+test("Impact Splash FX: garbage props never throw or reach the markup, at 9:16, 16:9, 1:1 and 4:5", () => {
+  const junk = {
+    hitAt: "soon", cx: NaN, cy: Infinity, boxW: -5, boxH: 1e9, light: [], tint: {}, flash: "max", streak: -Infinity, droplets: 1e6, dropSize: 0,
+    seed: "x", glints: 99, glintDelay: NaN, glintGap: 0, glintSize: "big", zoomMove: "wobble", zoomAmount: Infinity, zoomPeak: NaN, zoomHold: "long",
+  };
+  for (const duration of [75, "long", -30])
+    for (const frame of [0, 10, 14, 42, 74])
+      for (const [w, h] of [[1080, 1920], [1920, 1080], [1080, 1080], [1080, 1350]]) {
+        const r = fxAt({ ...junk, duration }, frame, { w, h });
+        const where = `${w}x${h} frame ${frame} duration ${duration}`;
+        assert.equal(r.thrown, null, `${where}: ${r.thrown}`);
+        assert.ok(!/NaN|Infinity|wobble|soon|big/.test(r.html), `${where}: no NaN / Infinity / unknown value in the markup`);
+      }
+  assert.ok(fxParts(fxAt(junk, 14).html).drops > 0, "junk props still draw the burst after the default hit time");
+});
+
+// —— the ALDS zero sound: alds/scripts/build-sfx.py writes the stems and the SFX tracks ——
+const ZERO = () => JSON.parse(fs.readFileSync(path.join(repo, "alds/projects/alds-zero-can-spin.json"), "utf8"));
+const wavInfo = (file) => {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString("latin1", 0, 4) + b.toString("latin1", 8, 12), "RIFFWAVE", `${file} is a WAV file`);
+  let fmt = null;
+  let data = 0;
+  for (let o = 12; o + 8 <= b.length; ) {
+    const id = b.toString("latin1", o, o + 4);
+    const size = b.readUInt32LE(o + 4);
+    if (id === "fmt ") fmt = { format: b.readUInt16LE(o + 8), channels: b.readUInt16LE(o + 10), rate: b.readUInt32LE(o + 12), bits: b.readUInt16LE(o + 22) };
+    if (id === "data") data = size;
+    o += 8 + size + (size & 1);
+  }
+  return { ...fmt, samples: data / (fmt.channels * (fmt.bits / 8)) };
+};
+
+test("ALDS zero sound: seven stems on their own tracks, each clip exactly as long as its 48 kHz file", () => {
+  const p = ZERO();
+  const sfx = p.tracks.filter((t) => t.id.startsWith("trk-sfx-"));
+  assert.deepEqual(sfx.map((t) => t.id.slice(8)), ["water-bed", "spin-whoosh", "zoom-riser", "impact", "can-open", "pull-back", "sparkle"]);
+  assert.deepEqual(p.tracks.slice(-sfx.length), sfx, "the sound tracks come after the picture tracks");
+  for (const t of sfx) {
+    assert.equal(t.clips.length, 1, t.id);
+    const [c] = t.clips;
+    assert.equal(CARDS[c.cardId]?.kind, "audio", `${c.id}: an audio clip`);
+    assert.equal(c.props.volume, 1, `${c.id}: the stems are balanced as one mix, at volume 1`);
+    assert.match(c.props.file, /^alds\/audio\/alds-zero\/[a-z-]+\.wav$/);
+    const file = path.join(repo, "alds/public", c.props.file.replace(/^alds\//, ""));
+    assert.ok(fs.existsSync(file), `${c.props.file} exists`);
+    const w = wavInfo(file);
+    assert.deepEqual([w.format, w.channels, w.rate, w.bits], [1, 2, 48000, 16], `${c.id}: 16-bit stereo PCM at 48 kHz`);
+    assert.equal(w.samples, c.duration * 1600, `${c.id}: the file is exactly ${c.duration} frames long`);
+    assert.ok(Number.isInteger(c.start) && c.start >= 0 && c.start + c.duration <= 120, `${c.id}: inside the 4 s spot`);
+    assert.equal([c.inOffset, c.speed].join(), "0,1");
+  }
+});
+
+test("ALDS zero: the hit effect and the sounds are timed to the can's zoom", () => {
+  const p = ZERO();
+  const clips = allClips(p);
+  const can = clips.find((c) => c.cardId === "alds-pack-label-wrap");
+  const fxc = clips.find((c) => c.cardId === "alds-fx-impact-splash");
+  const sfx = (name) => clips.find((c) => c.id === `sfx-${name}`);
+  assert.equal(p.tracks.findIndex((t) => t.clips.includes(fxc)), 0, "the effect is the top layer");
+  assert.equal([fxc.start, fxc.duration].join(), [can.start, can.duration].join(), "same clip timing as the can");
+  for (const k of ["zoomMove", "zoomAmount", "zoomPeak", "zoomHold"]) assert.equal(fxc.props[k], can.props[k], `${k}: the glints zoom with the can`);
+  // camera.ts: the close-up is reached at peak − hold / 2 and left at peak + hold / 2
+  const peak = (can.props.zoomPeak / 100) * (can.duration / 30);
+  const [reach, leave] = [peak - can.props.zoomHold / 2, peak + can.props.zoomHold / 2];
+  assert.ok(Math.abs(fxc.props.hitAt - reach) < 1e-9, `the hit is where the camera reaches the close-up (${reach} s)`);
+  const hitFrame = Math.ceil(fxc.props.hitAt * 30 - 1e-6);
+  const fxFrame = (f) => renderPreset("alds-fx-impact-splash", "impact-fx.tsx", "ImpactFx", { duration: fxc.duration, ...fxc.props }, { frame: f, dur: fxc.duration });
+  assert.ok(!fxFrame(hitFrame - 1).html.includes("<svg") && fxParts(fxFrame(hitFrame).html).flash, `the flash first shows on frame ${hitFrame}`);
+  assert.equal(sfx("impact").start, hitFrame, "the hit sound starts on the flash frame");
+  assert.ok(sfx("zoom-riser").start + sfx("zoom-riser").duration <= hitFrame, "the riser stops before the hit");
+  assert.ok(sfx("can-open").start >= Math.floor(leave * 30), "the can opens as the camera pulls back");
+  assert.ok(sfx("pull-back").start >= Math.floor(leave * 30), "the pull-back air starts with the pull-back");
+  const { glintTimes } = load(path.join(wb, "alds-lib/src/presets/impact-fx.tsx"));
+  const first = glintTimes(fxc.props)[0] * 30;
+  assert.ok(sfx("sparkle").start >= Math.floor(first) && sfx("sparkle").start <= Math.ceil(first) + 1, "the tings start with the first glint");
+});
+
+test("ALDS zero sound: the generator reads the can and the effect with the presets' defaults and ranges", () => {
+  const py = fs.readFileSync(path.join(repo, "alds/scripts/build-sfx.py"), "utf8");
+  const canFields = new Map(CARDS["alds-pack-label-wrap"].schema.map((f) => [f.key, f]));
+  const ranges = [...py.match(/CAN_RANGES = \{([\s\S]*?)\n\}/)[1].matchAll(/"(\w+)": \(([-\d.]+), ([-\d.]+)\)/g)];
+  assert.equal(ranges.length, 7);
+  for (const [, k, lo, hi] of ranges) assert.deepEqual([Number(lo), Number(hi)], [canFields.get(k).min, canFields.get(k).max], `can ${k} range`);
+  const defaults = [...py.matchAll(/num\("(\w+)", ([-\d.]+)\)/g)];
+  assert.ok(defaults.length >= 7);
+  for (const [, k, d] of defaults) assert.equal(Number(d), canFields.get(k).default, `can ${k} default`);
+  const fxFields = new Map(CARDS["alds-fx-impact-splash"].schema.map((f) => [f.key, f]));
+  const fx = [...py.matchAll(/slider\(fp, "(\w+)", ([-\d.]+), ([-\d.]+), ([-\d.]+)\)/g)];
+  assert.equal(fx.length, 4);
+  for (const [, k, d, lo, hi] of fx) assert.deepEqual([d, lo, hi].map(Number), [fxFields.get(k).default, fxFields.get(k).min, fxFields.get(k).max], `effect ${k}`);
+  for (const id of ["alds-pack-label-wrap", "alds-fx-impact-splash"]) assert.ok(py.includes(`"${id}"`), `reads the ${id} clip`);
 });

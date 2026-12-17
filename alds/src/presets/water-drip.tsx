@@ -6,6 +6,7 @@ import { useFrameBox } from "../layout";
 import { alpha, resolveColor } from "../brand";
 import { Grain, num, useBrand } from "../ui";
 import { zoomAt, zoomFields } from "../camera";
+import { rnd } from "../noise";
 
 /**
  * Water Drip background: a dark, wet pane of glass in front of a backlit backdrop. Condensation beads,
@@ -73,19 +74,6 @@ const choice = (p: Props, key: string) => {
 
 // ———————————————————————————————————————— deterministic noise ————————————————————————————————————————
 
-/** Integer hash of a key → [0, 1). Same key, same value, on every machine and every frame. */
-const rnd = (...key: number[]) => {
-  let h = 0x811c9dc5;
-  for (const k of key) {
-    h = Math.imul(h ^ (k | 0), 0x01000193);
-    h ^= h >>> 15;
-    h = Math.imul(h, 0x2c1b3c6d);
-    h ^= h >>> 12;
-  }
-  h = Math.imul(h ^ (h >>> 16), 0x297a2d39);
-  h ^= h >>> 15;
-  return (h >>> 0) / 4294967296;
-};
 const TAU = Math.PI * 2;
 // salts that keep the different kinds of random draws apart
 const K_BEAD = 1;
