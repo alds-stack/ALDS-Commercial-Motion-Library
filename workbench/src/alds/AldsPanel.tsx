@@ -15,7 +15,7 @@ import { ReferencesPanel } from "./ReferencesPanel";
 import { LazyCardLoop } from "../panels/LibraryPanel";
 import { ALDS_COMMERCIALS, commercialEnd } from "@alds/src/index";
 
-const CATEGORIES = ["all", "typography", "reveal", "callout", "cta", "endcard", "transition", "background"] as const;
+const CATEGORIES = ["all", "typography", "reveal", "callout", "cta", "endcard", "transition", "effect", "background"] as const;
 const STATUSES: ("all" | AldsStatus)[] = ["all", "render-verified", "editable", "preview", "recipe"];
 const STATUS_SHORT: Record<AldsStatus, string> = { recipe: "Recipe", preview: "Preview", editable: "Editable", "render-verified": "Render-verified" };
 

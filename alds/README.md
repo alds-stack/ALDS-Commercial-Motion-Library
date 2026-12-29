@@ -10,6 +10,8 @@ complete demo commercials, on-canvas editing and more export formats.
 - [What you get](#what-you-get) · [Install and launch](#install-and-launch) · [Edit a commercial](#edit-a-commercial)
 - [Brand profiles](#brand-profiles) · [Replace images and logos](#replace-the-product-image-and-logo)
 - [Behind-subject type](#behind-subject-type-needs-your-cutout) · [Phase 2C presets](#phase-2c-presets) ·
+  [Water Drip, zoom move, ALDS zero can](#water-drip-background-zoom-move-and-the-alds-zero-can-spin) ·
+  [ALDS zero sound and hit effect](#alds-zero-sound-and-hit-effect) ·
   [Export](#export) · [WebGL render policy](#webgl-render-policy) · [Use exports in other editors](#use-exports-in-other-editors)
 - [Status labels](#status-labels) · [Command line](#command-line) · [Windows](#windows) ·
   [Move a project to another machine](#move-a-project-to-another-machine) · [Limitations](#limitations) ·
@@ -17,10 +19,12 @@ complete demo commercials, on-canvas editing and more export formats.
 
 ## What you get
 
-**14 ALDS presets** (in `alds/src/presets/`), each a Remotion component whose text, images, colours, timing,
+**16 ALDS presets** (in `alds/src/presets/`), each a Remotion component whose text, images, colours, timing,
 easing and position are inspector fields. The first 11 lay themselves out for 9:16, 16:9 and 1:1, and 7 of them
-also for 4:5; the three Phase 2C presets list their own formats below. [docs/FORMATS.md](docs/FORMATS.md) shows
-what each frame size looked like when checked, including known layout issues.
+also for 4:5; the three Phase 2C presets, the Water Drip background and the Impact Splash effect list their own
+formats below.
+[docs/FORMATS.md](docs/FORMATS.md) shows what each frame size looked like when checked, including known layout
+issues.
 
 | Preset | Category | What it does | Ported from (upstream recipe) |
 |---|---|---|---|
@@ -38,6 +42,8 @@ what each frame size looked like when checked, including known layout issues.
 | Dual-Layer Reveal | Product reveal | Two framed image layers and one reveal: wipe (6 directions, soft edge, divider, handle, stops part-way for before/after), iris, split or depth lift; type in front of or between the layers. 9:16, 4:5, 1:1 | new (Phase 2C) |
 | Screenshot Feature Tour | Feature callout | Your screenshot in a browser, app, card or phone frame; the camera flies to up to 4 regions, dims and blurs the rest, outlines the focus, clicks, and pairs each stop with a callout card. All 4 formats | new (Phase 2C) |
 | Label-Wrap Pack Shot | Product reveal | 3D can, slim can, tin or tub (straight cylinders) with your label wrapped round it, studio light, accent rim, a spin that lands on the front, contact shadow, clean type; background off exports with transparency. All 4 formats. **WebGL** | new (Phase 2C) |
+| Water Drip Background | Background | Dark wet glass: condensation, drops that run down and wipe a trail, out-of-focus drips falling behind the glass, bokeh, a light sweep, optional floor light. All 4 formats | new |
+| Impact Splash FX | Effect | Transparent hit layer for the track above a product: a flash, an anamorphic lens streak and droplets bursting toward the camera, then star glints on the product's rim. Takes the product clip's zoom move. All 4 formats | new |
 
 The catalog also lists **13 curated upstream shots** (status `recipe` + `preview`): they play in the viewer and
 can be retimed or fitted into 9:16, but their text and images are fixed. All 150 upstream shots stay in the
@@ -179,7 +185,8 @@ split between the stops, so make the clip longer for more reading time.
 **Label-Wrap Pack Shot (WebGL).** A Three.js scene inside Remotion: a can, slim can, tin or tub (straight
 cylinders only) with your label artwork wrapped round the body. Diameter, height, label coverage, body and lid
 colours, finish (satin, gloss, matte), background and glow, contact shadow, key and rim light, spin (turns, resting
-angle, length, easing), float, tilt, product size, dolly-in and camera angle are fields. The label should be a
+angle, length, easing), float, tilt, product size, dolly-in, camera angle and a zoom move
+([below](#water-drip-background-zoom-move-and-the-alds-zero-can-spin)) are fields. The label should be a
 wrap-around image: about 2.05 : 1 for the standard 330 ml can (see the field's hint for other shapes); *Label fit*
 *Auto* wraps it as is when the ratio is close and otherwise fits it without stretching. Turn off *Draw background*
 for a transparent export (PNG sequence or ProRes 4444). Arbitrary 3D models, bottles and image-to-3D are not
@@ -188,6 +195,104 @@ supported.
 If WebGL cannot start, the label cannot be loaded, the WebGL context is lost, or the can is missing from a rendered
 frame, the export stops with a plain message instead of writing blank frames (for example *"Label-Wrap Pack Shot
 needs WebGL, and this browser could not start it…"*).
+
+## Water Drip background, zoom move and the ALDS zero can spin
+
+**Water Drip Background** (`alds-bg-water-drip`). Dark wet glass in front of a backlit backdrop: condensation
+beads, drops that run down in short jumps and wipe a clear trail through the beads (the trail fogs over again
+afterwards), out-of-focus drips falling behind the glass, a few bokeh lights, a light sweep and an optional floor
+light. Backdrop, backlight and highlight colours take a brand colour or any hex value. The *Water* group sets the
+amount of condensation, the number of running drops and falling drips, drop size, speed, glass softness and a
+*Variation* number for a different arrangement. It is drawn with SVG and CSS (no WebGL), and a given frame comes
+out the same on every render. Put it on the bottom track under a preset whose own background is off. It fills
+9:16, 4:5, 1:1 and 16:9 ([stills at frame 60](docs/evidence/alds-zero/water-drip-formats.jpg)).
+
+**Zoom move** (Label-Wrap Pack Shot and Water Drip Background, *Camera* group). *Zoom in, then out* starts at the
+normal framing, eases in to *Zoom amount* at the turning point, holds there for *Hold at the turning point* and
+eases back out by the end of the clip. *Zoom out, then in* does the reverse. The turning point is a percentage of
+the clip, so it follows the clip length. The move runs on clip time, so two clips with the same start, length and
+zoom settings move as one camera. Give the background a smaller amount than the product for a sense of depth: the
+defaults are 1.4× for Label-Wrap and 1.15× for Water Drip. Label-Wrap moves its 3D camera closer, so the label is
+drawn again at full resolution instead of being enlarged; Water Drip is vector and stays sharp. The default is
+*None*, and with it both presets draw the same frames as before the zoom move existed: the zoom factor is exactly
+1, and sample frames rendered before and after the change are pixel-identical.
+
+**ALDS zero can spin** (`alds/projects/alds-zero-can-spin.json`). A 4 s, 9:16 project: Label-Wrap Pack Shot with
+an off-black can, tan lid and green rim light over the Water Drip background. The can rises in and turns once
+while the camera zooms in. It lands on the front as the camera reaches a 1.7× close-up of the label (held from
+1.95 s to 2.45 s), then the camera pulls back out to the full can by 4 s. The water zooms 1.22× with it, which
+gives a little depth. The label, `alds/public/demo/label-wrap/alds-zero-can.svg`, is
+original art for this repository at the 330 ml can ratio (2050 × 1000). Its lettering was set in the bundled
+Anton, Montserrat and Space Grotesk and converted to outlines. The "A" tile is the placeholder ALDS mark from
+`alds/public/brand/`, not a final logo.
+
+To use it: in the Workbench top bar click **Import** and pick the file (this replaces the current project; Ctrl+Z
+restores it until you reload). Change any field (label image, can colours, spin, water), then **Export video**.
+The Label-Wrap clip makes it a WebGL render, so it renders in one browser tab (see
+[WebGL render policy](#webgl-render-policy)).
+
+Render evidence: [contact sheet, every 15th frame](docs/evidence/alds-zero/alds-zero-can-spin.jpg). Exported on
+Linux with **Import** → **Export video** (MP4 · H.264) in the Workbench, with the hit effect and the sound below:
+1080×1920, 30 fps, 120 frames, `yuvj420p`, AAC 48 kHz stereo, 3.6 MB, in 198 s. The audio measures −15.2 LUFS
+integrated with a true peak of −1.1 dBTP, and once the 43 ms offset ([below](#alds-zero-sound-and-hit-effect)) is
+taken out it matches the generated mix (correlation 0.9965, level −0.09 dB). The preview shows 5 s because the
+player adds 1 s after the last clip; the export is the exact 4 s of video (the AAC track runs to 4.05 s). A
+command-line render of the same `Main` composition has the same audio; its frames match the Workbench export
+within encoding noise (PSNR 48–59 dB per frame), not bit for bit. Without the sound and effect tracks the two
+decoded to identical frames.
+
+### ALDS zero sound and hit effect
+
+**Impact Splash FX** (`alds-fx-impact-splash`, category *Effect*). A transparent layer for the track above a
+product. At *Hit at* a flash blooms from the product, an anamorphic lens streak crosses the frame and water
+droplets burst toward the camera; they grow, streak with their speed and go out of focus as they get close. After
+*First glint after the hit*, star glints catch on the product's rim one after another. The glints sit on a
+*Product box* (centre and size at zoom 1), and the layer has the same *Camera* fields as Label-Wrap: copy the
+product clip's zoom values and the glints stay on the rim while the camera moves. Light and tint colours, flash,
+streak, droplet count and size, *Variation*, and glint count, timing and size are fields. SVG only (no WebGL); a
+given frame draws the same SVG on every render (no random numbers or clock). 9:16, 4:5, 1:1 and 16:9
+([stills over Water Drip](docs/evidence/alds-zero/impact-fx-formats.jpg)).
+
+In the ALDS zero project it is the top track and runs the same 4 s as the can. The hit is at 1.95 s, where the
+camera reaches the close-up; the glints come at 3.00, 3.27 and 3.54 s during the pull-back
+([frames of the hit and the glints](docs/evidence/alds-zero/impact-fx.jpg)).
+
+**Sound.** Seven *SFX* tracks under the picture tracks, one clip each:
+
+| Track | Frames (s) | What it is |
+|---|---|---|
+| Water drops | 0–4.00 | Drips and small bubbles in a wet room; dips under the hit |
+| Spin whoosh | 0–2.50 | Air that follows the can's rise and spin speed, panned left to right |
+| Push-in riser | 0.53–1.93 | Reversed-cymbal swell and a tone that climbs with the zoom; cuts just before the hit |
+| Hit + splash | 1.97–4.00 | Sub drop, body thump, snap, short metal ring, splash and scattered droplets, hall tail |
+| Can open + fizz | 2.50–4.00 | Tab crack, gas release and fizz as the camera pulls back |
+| Pull-back air | 2.47–3.97 | Falling air sweep that follows the pull-back |
+| Glint tings | 3.03–4.00 | One ting per glint, a frame after each glint lights up |
+
+The hit sound starts on the first frame of the flash (frame 59). All of it is synthesised by
+`alds/scripts/build-sfx.py` with numpy (noise, sine waves, filters and a synthetic reverb): no recordings, samples
+or sound libraries, so the WAV files in `alds/public/audio/alds-zero/` are original to this repository. The script
+reads the can's spin and zoom fields and the effect's hit and glint timing from the project, places every sound on
+those frames, balances the stems as one mix (about −15 LUFS integrated, true peak −2 dBTP before the export's AAC
+encode) and writes the stems and the SFX tracks. After changing the timing, run it again:
+
+```bash
+python3 alds/scripts/build-sfx.py
+```
+
+It needs numpy, takes about 4 s and writes the same files on every run. It keeps the clip volumes and hidden
+tracks you set on the SFX tracks, and also writes the full mix to `alds/out/alds-zero/sfx-mix.wav` (not committed)
+for listening. Clip volume 1 on every SFX track plays the balanced mix.
+
+**MP4 exports play the sound 43 ms late.** Remotion encodes the audio as a separate AAC stream and copies it into
+the MP4 without the edit that skips the encoder's 2048 start-up samples, so players start every sound 42.7 ms
+(about 1.3 frames) late. This is the upstream export, not this spot; it was measured on this spot's exports. On a
+finished file this moves the audio back into place without re-encoding (video frames unchanged, checked by
+decoded MD5; audio then lines up with the mix to the sample):
+
+```bash
+ffmpeg -i in.mp4 -itsoffset -0.042666667 -i in.mp4 -map 0:v -map 1:a -c copy -movflags +faststart out.mp4
+```
 
 ## Export
 
@@ -290,7 +395,15 @@ renders every preset at 1080×1920, checks it and updates `alds/catalog/verifica
 npm --prefix workbench run test:alds
 ```
 
-checks preset schemas, brand validation and that every demo clip, field and image exists.
+checks preset schemas, brand validation and that every demo clip, field and image exists (the ALDS zero project
+file included, with its sound files and their timing).
+
+```bash
+python3 alds/scripts/build-sfx.py
+```
+
+regenerates the ALDS zero sound effects from the project's timing (needs numpy; see
+[ALDS zero sound and hit effect](#alds-zero-sound-and-hit-effect)).
 
 ```bash
 node alds/scripts/verify-pilot-exports.mjs --workbench http://localhost:5198 --matrix --measure --concurrency-check
@@ -398,8 +511,19 @@ These archive commands were not run on Windows or macOS for this guide.
 - **Translations** (deferred): the Chinese and Russian interfaces show some ALDS labels in English. No effect on
   exports.
 - **No automatic segmentation** for behind-subject type; a cutout or mask is required.
-- **No music or SFX in the demos.** Add licensed audio from the Sound tab; check `assets/audio/ATTRIBUTION.md`
-  before using upstream BGM in client work.
+- **No music in the demos, and sound effects only in the ALDS zero spot.** The six demo commercials are silent.
+  Add licensed audio from the Sound tab; check `assets/audio/ATTRIBUTION.md` before using upstream BGM in client
+  work.
+- **ALDS zero sound**: timed to this project's motion. After changing the spin, zoom, hit or glint timing, run
+  `build-sfx.py` again; moving or trimming a clip in the timeline does not retime its sound. The script is written
+  for this spot (one Label-Wrap can clip and one Impact Splash FX clip), not as a general sound designer. The mix
+  was checked by measurement only (loudness, peaks, spectrum, timing, a phone-speaker filter), not by ear: listen on
+  a phone speaker and on headphones before a client delivery. The can-open and fizz are implied; the can does not
+  visibly open. MP4 exports play the sound 43 ms late
+  ([fix](#alds-zero-sound-and-hit-effect)).
+- **Impact Splash FX**: the product box is set by hand and does not track the product, and the glints sit at fixed
+  points of that box rather than where light falls on the 3D can. The droplets are drawn, not simulated, and the
+  layer composites normally (no additive blending).
 - **Fonts**: the brand panel offers the six bundled OFL families. Adding another means dropping a WOFF2 into
   `alds/public/fonts/` and registering it in `alds/src/fonts.ts`.
 - **Uploads** need the dev server (`npm run dev`); a static build of the editor cannot upload or export.
@@ -409,9 +533,11 @@ These archive commands were not run on Windows or macOS for this guide.
 - **Editors**: imports into Premiere, Resolve, Final Cut and CapCut were not tested in this environment.
 - **Remotion license**: companies above Remotion's size threshold need a Remotion company license.
 - The first 11 presets were developed and format-checked on Linux (headless Chromium, software WebGL). The
-  Phase 2C presets, the current `verification.json` (all 14 presets) and the six demos were rendered on Windows 11
-  (AMD Radeon integrated GPU, ANGLE / Direct3D 11). macOS has not been checked for this library; the upstream
-  project is primarily tested on macOS. See [Windows](#windows).
+  Phase 2C presets, the `verification.json` entries of the first 14 presets and the six demos were rendered on
+  Windows 11 (AMD Radeon integrated GPU, ANGLE / Direct3D 11). The Water Drip and Impact Splash FX entries and the
+  ALDS zero renders were made on Linux (headless Chromium, SwiftShader) and have not been rendered on Windows.
+  macOS has not been checked for this library; the upstream project is primarily tested on macOS. See
+  [Windows](#windows).
 - **Dual-Layer Reveal**: not listed for 16:9 (full-frame portrait art crops). *Wipe stops at* applies to the wipe
   only. With *Text depth: between* and text at the top, a tall layer B can cover the headline; check the frame.
   Alpha exports are opaque because both layers fill the frame.
@@ -422,6 +548,14 @@ These archive commands were not run on Windows or macOS for this guide.
   shadow is a soft contact shadow, not a cast shadow. The demo labels' small print uses system fonts, so it can
   differ slightly between machines. WebGL renders are slower and use one browser tab (see
   [WebGL render policy](#webgl-render-policy)).
+- **Zoom move**: with Label-Wrap's text on, a large zoom can push the package into the text block, which does not
+  move. The Brand Stage that Label-Wrap draws with *Draw background* on does not zoom (the floor light under the
+  package does). Each clip has its own zoom fields: give every clip that should move together the same move,
+  turning point and hold.
+- **Water Drip Background**: drawn water, not a fluid simulation. Drops follow set paths, do not merge or react
+  to the product in front, and the water is on the glass only (nothing wet on the product itself). Running drops
+  repeat with a new path every 6.5–9.5 s (at speed 1). Alpha exports are opaque because the backdrop fills the
+  frame.
 - **Render policy scope**: only renders started by the Workbench or the ALDS scripts are coordinated; a raw
   Remotion CLI or Studio render can still overlap a WebGL render. The policy is per Windows user account.
 - `verify-presets.mjs` rewrites `alds/catalog/verification.json`; use `--no-write` for a check that changes no
@@ -430,5 +564,6 @@ These archive commands were not run on Windows or macOS for this guide.
 ## Licenses
 
 See [NOTICE.md](NOTICE.md). Code: Apache-2.0 (as upstream). Fonts: SIL OFL 1.1. Placeholder art: original to this
-repository. huashu-motion and claude-motion were studied as references only; none of their code, assets, fonts or
+repository. ALDS zero sound effects: synthesised by `alds/scripts/build-sfx.py`, original to this repository
+(Apache-2.0). huashu-motion and claude-motion were studied as references only; none of their code, assets, fonts or
 music are included.

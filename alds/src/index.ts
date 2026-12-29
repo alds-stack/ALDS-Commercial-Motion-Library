@@ -13,6 +13,9 @@ import { stageBackgroundCard } from "./presets/stage-background";
 import { dualLayerRevealCard } from "./presets/dual-layer-reveal";
 import { screenshotTourCard } from "./presets/screenshot-tour";
 import { labelWrapCard } from "./presets/label-wrap";
+// Added after Phase 2C: a background and an effect layer
+import { waterDripCard } from "./presets/water-drip";
+import { impactFxCard } from "./presets/impact-fx";
 
 export type { AldsCardDef, AldsCategory, AldsStatus, PropField } from "./types";
 export { DEFAULT_BRAND, resolveBrand, brandOverrides, isLocalAsset, resolveColor, BRAND_KEYS, BRAND_COLOR_KEYS, BRAND_COLOR_LABELS } from "./brand";
@@ -39,4 +42,6 @@ export const ALDS_CARDS: AldsCardDef[] = [
   dualLayerRevealCard,
   screenshotTourCard,
   labelWrapCard,
+  waterDripCard,
+  impactFxCard,
 ];

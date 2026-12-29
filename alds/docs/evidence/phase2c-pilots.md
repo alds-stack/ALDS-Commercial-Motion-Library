@@ -97,7 +97,8 @@ Every control is an inspector field (grouped as below), validated and clamped to
 - **Motion**: spin turns before it lands (−1.5…1.5), resting angle (−180…180°, 0 = label front), spin length
   (0.5–6 s), spin easing, idle turn after landing, entrance (rise / fade / scale / none), float (0–1), tilt (±15°).
 - **Camera**: product size in frame (0.6–1.25), vertical position, dolly-in (0–0.3), camera angle (eye / above /
-  high / low).
+  high / low). Added after Phase 2C: zoom move (none / zoom in, then out / zoom out, then in), zoom amount
+  (1–2.5×), turning point (10–90 % of the clip) and hold (0–3 s).
 - **Text**: show text, position (bottom / top in portrait and square; beside the pack in 16:9), kicker, product
   name, detail / price line (each clamped to two lines with per-font width fitting), name and kicker colours.
 - **Animation**: start delay, entrance length, easing, exit style and length.
