@@ -138,7 +138,7 @@ will show them as merged when this branch merges.
 | 5 | Impact Splash FX showed an empty thumbnail in the preset grid. | 24 bright pixels at rest against 1,667 on hover (**M**). | A preset can name the frame its thumbnail rests on. | `92f2b5e` |
 | 6 | The ALDS zero project could only be opened by importing a file from inside the repository. | Seen in the interface (**M**). | A *Projects with sound* list under ALDS → Commercials. | `92f2b5e` |
 | 7 | A saved project file could not be rendered from a terminal. | | `alds/scripts/render-project.mjs`, which uses the same arguments as the Export button. | `deece2d` |
-| 8 | Documentation was out of date: 14 presets in the root README, and "not yet verified on Windows" in the ALDS README. | Compared with the registry and with `verification.json` (**R**). | Corrected. | docs commit |
+| 8 | Documentation was out of date: 14 presets in the root README, and "not yet verified on Windows" in the ALDS README. | Compared with the registry and with `verification.json` (**R**). | Corrected. | `1de3d02` |
 
 ### 2.3 Checked and left alone
 
