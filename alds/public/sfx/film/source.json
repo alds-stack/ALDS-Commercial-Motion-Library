@@ -1,0 +1,7 @@
+{
+  "tool": "earshot",
+  "repository": "https://github.com/Leonxlnx/earshot",
+  "commit": "7a7f7c5c70d4a763a1eca4b3666af7c77e313f97",
+  "version": "1.0.0",
+  "command": "earshot make --set film --format wav"
+}
