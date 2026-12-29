@@ -9,7 +9,9 @@ import { manifestKey } from "./cards/manifest";
 import { buildProjectFromManifest } from "./projectImport";
 import { upgradeLegacyTheme } from './theme';
 // ALDS: `?alds=<commercial id>` opens a demo commercial; with a saved project it asks first (resolveAldsLink)
-import { ALDS_COMMERCIALS } from "@alds/src/index";
+import { ALDS_COMMERCIALS, ALDS_PROJECTS } from "@alds/src/index";
+// ALDS: a saved project the preview cannot draw must not load (see alds/project-file.ts)
+import { readProjectFile } from "./alds/project-file";
 import { t } from "./i18n";
 
 export { projectDuration } from "./types";
@@ -20,8 +22,11 @@ const loadSaved = (): ProjectData | null => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const p = JSON.parse(raw) as ProjectData;
-      if (p && Array.isArray(p.tracks)) return p;
+      // ALDS: the same check as Import. A project without a frame size or with a clip the timeline cannot
+      // place would blank the editor on every start; its text is kept under a second key, not thrown away.
+      const read = readProjectFile(JSON.parse(raw), () => true);
+      if (read.ok) return read.project;
+      localStorage.setItem(`${STORAGE_KEY}-unreadable`, raw);
     }
   } catch {
     /* 损坏的存档直接回退 */
@@ -372,6 +377,16 @@ export const openAldsCommercial = (id: string, ask: (message: string) => boolean
   const { project, setProject } = useStore.getState();
   if (hasWork(project) && !ask(t("alds.commercials.confirm", { name: c.name }))) return false;
   setProject(c.build() as ProjectData);
+  return true;
+};
+
+/** ALDS: open a project file that ships with the library (alds/projects/), with the same question first. */
+export const openAldsProject = (id: string, ask: (message: string) => boolean = (m) => window.confirm(m)): boolean => {
+  const p = ALDS_PROJECTS.find((x) => x.id === id);
+  if (!p) return false;
+  const { project, setProject } = useStore.getState();
+  if (hasWork(project) && !ask(t("alds.commercials.confirm", { name: p.name }))) return false;
+  setProject(JSON.parse(JSON.stringify(p.project)) as ProjectData);
   return true;
 };
 

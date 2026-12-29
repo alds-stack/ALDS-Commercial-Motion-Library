@@ -24,6 +24,8 @@ export { FONT_FAMILIES } from "./fonts";
 export { safeInsets } from "./layout";
 export { ALDS_COMMERCIALS, commercialEnd } from "./commercials/index";
 export type { Commercial, CommercialProject } from "./commercials/index";
+export { ALDS_PROJECTS } from "./projects";
+export type { AldsProjectFile } from "./projects";
 
 /** Curated ALDS presets, in catalog order. */
 export const ALDS_CARDS: AldsCardDef[] = [

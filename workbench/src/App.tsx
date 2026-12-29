@@ -5,8 +5,10 @@ import { PreviewPanel } from "./preview/PreviewPanel";
 import { Timeline } from "./timeline/Timeline";
 import { resetProject, resolveAldsLink, useStore } from "./store";
 import { aldsExportError } from "./alds/bridge";
+// ALDS: Import checks a project file before it replaces the current project
+import { listUnknownCards, readProjectFile } from "./alds/project-file";
+import { CARDS } from "./cards/registry";
 import { seekTo, togglePlay } from "./playerRef";
-import type { ProjectData } from "./types";
 import { projectEndFrame } from "./types";
 import { applyLocaleToDocument, LOCALES, useLocale, useT, type Locale } from "./i18n";
 
@@ -263,9 +265,15 @@ export const App: React.FC = () => {
   const importJson = (file: File) => {
     file.text().then((text) => {
       try {
-        const p = JSON.parse(text) as ProjectData;
-        if (!p || !Array.isArray(p.tracks)) throw new Error("bad format");
-        useStore.getState().setProject(p);
+        // ALDS: a file the preview cannot draw is refused with the reason and changes nothing (it used to
+        // replace the project and leave the editor blank on every reload)
+        const read = readProjectFile(JSON.parse(text), (id) => id in CARDS);
+        if (!read.ok) {
+          window.alert(read.problem === "not-a-project" ? t("import.invalid") : t(`alds.import.${read.problem}` as "alds.import.no-frame", { detail: read.detail }));
+          return;
+        }
+        useStore.getState().setProject(read.project);
+        if (read.unknownCards.length) window.alert(t("alds.import.unknownCards", { list: listUnknownCards(read.unknownCards) }));
       } catch {
         window.alert(t("import.invalid"));
       }

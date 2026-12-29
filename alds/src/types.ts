@@ -46,6 +46,8 @@ export interface AldsCardDef {
   nameEn?: string;
   category: string;
   durationInFrames: number;
+  /** Frame the library thumbnail rests on. Set it when the default (45% of the preset) shows an empty moment. */
+  posterFrame?: number;
   width?: number;
   height?: number;
   component: React.ComponentType<Record<string, unknown>>;

@@ -289,6 +289,8 @@ export const impactFxCard: AldsCardDef = {
   name: "Impact Splash FX",
   category: "ALDS · Effect",
   durationInFrames: IMPACT_FX_DUR,
+  // the thumbnail rests inside the splash; the default 45% frame falls in the pause before the first glint
+  posterFrame: 13,
   width: 1080,
   height: 1920,
   component: ImpactFx,

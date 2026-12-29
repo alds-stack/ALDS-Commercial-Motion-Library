@@ -1553,3 +1553,122 @@ test("Audio start: the measurement on file was made by real renders with the pin
   for (const k of ["os", "node", "decoder"]) assert.equal(typeof record.environment[k], "string", `environment.${k}`);
   assert.match(record.checkedAt, /^\d{4}-\d\d-\d\dT/);
 });
+
+// —— opening a project the editor did not write itself: a file chosen with Import, or the project saved by an
+// earlier session. A project the preview cannot draw must never become the current one, because the editor
+// saves every change and would then come back blank on every reload. ——
+const projectFile = load(path.join(wb, "src/alds/project-file.ts"));
+const knownCard = (id) => id in CARDS;
+
+test("Project files: the editor's own exports and the bundled projects are read exactly as written", () => {
+  const files = [ZERO(), savedProject(), ...alds.ALDS_COMMERCIALS.map((c) => JSON.parse(JSON.stringify(c.build())))];
+  for (const p of files) {
+    const read = projectFile.readProjectFile(JSON.parse(JSON.stringify(p)), knownCard);
+    assert.equal(read.ok, true, `${p.name}: ${read.detail ?? ""}`);
+    assert.deepEqual(read.project, p, `${p.name}: nothing is added, removed or changed`);
+    assert.deepEqual(read.unknownCards, [], `${p.name}: every card is in the library`);
+  }
+});
+
+test("Project files: a file without a frame size or frame rate is refused by name (it used to blank the editor for good)", () => {
+  const tracks = [{ id: "t1", name: "A", clips: [{ id: "c1", cardId: "alds-bg-stage", start: 0, duration: 60 }] }];
+  const read = projectFile.readProjectFile({ name: "no numbers", tracks }, knownCard);
+  assert.equal(read.ok, false);
+  assert.equal(read.problem, "no-frame");
+  assert.equal(read.detail, "width, height, fps");
+  const one = projectFile.readProjectFile({ ...savedProject(), fps: "30" }, knownCard);
+  assert.deepEqual([one.ok, one.problem, one.detail], [false, "no-frame", "fps"], "a number written as text is not a frame rate");
+  for (const bad of [0, -30, NaN, Infinity, null]) assert.equal(projectFile.readProjectFile({ ...savedProject(), height: bad }, knownCard).ok, false, `height ${bad}`);
+});
+
+test("Project files: anything that is not a project, or has a track or clip the timeline cannot place, is refused and says where", () => {
+  for (const junk of [null, undefined, 7, "text", [], {}, { tracks: "no" }, { fps: 30, width: 1080, height: 1920 }])
+    assert.deepEqual([projectFile.readProjectFile(junk, knownCard).ok, projectFile.readProjectFile(junk, knownCard).problem], [false, "not-a-project"], JSON.stringify(junk));
+  const base = savedProject();
+  const withTrack = (track) => projectFile.readProjectFile({ ...base, tracks: [base.tracks[0], track] }, knownCard);
+  for (const track of [null, "Shots", { id: "t2", name: "Captions" }, { id: "t2", name: "Captions", clips: {} }]) {
+    const r = withTrack(track);
+    assert.deepEqual([r.ok, r.problem], [false, "bad-track"], JSON.stringify(track));
+    assert.match(r.detail, /2/, "names the second track");
+  }
+  const clip = base.tracks[0].clips[0];
+  const withClip = (c) => projectFile.readProjectFile({ ...base, tracks: [{ ...base.tracks[0], clips: [clip, c] }] }, knownCard);
+  const cases = [
+    [null, /clip 2/], [{ ...clip, cardId: undefined }, /cardId/], [{ ...clip, cardId: "" }, /cardId/], [{ ...clip, start: undefined }, /start/],
+    [{ ...clip, start: -1 }, /start/], [{ ...clip, duration: 0 }, /duration/], [{ ...clip, duration: "90" }, /duration/], [{ ...clip, speed: 0 }, /speed/],
+    [{ ...clip, props: "x" }, /props/], [{ ...clip, opacity: "1" }, /opacity/],
+  ];
+  for (const [c, what] of cases) {
+    const r = withClip(c);
+    assert.deepEqual([r.ok, r.problem], [false, "bad-clip"], JSON.stringify(c));
+    assert.match(r.detail, what, JSON.stringify(c));
+    assert.match(r.detail, /Shots/, "names the track");
+  }
+});
+
+test("Project files: a hand-written file may leave out the neutral clip values; they are filled in and nothing else changes", () => {
+  const read = projectFile.readProjectFile(
+    { name: "By hand", fps: 30, width: 1080, height: 1920, note: "kept", tracks: [{ clips: [{ cardId: "alds-bg-stage", start: 0, duration: 60 }, { id: "mine", cardId: "alds-cta-offer", start: 60, duration: 90, scale: 0.8, props: { headline: "Hi" }, label: "Offer" }] }] },
+    knownCard,
+  );
+  assert.equal(read.ok, true, read.detail);
+  assert.equal(read.project.note, "kept", "fields this check does not know are kept");
+  const [a, b] = read.project.tracks[0].clips;
+  assert.deepEqual({ ...a, id: "" }, { id: "", cardId: "alds-bg-stage", start: 0, duration: 60, inOffset: 0, speed: 1, opacity: 1, scale: 1, x: 0, y: 0, props: {} });
+  assert.deepEqual(b, { id: "mine", cardId: "alds-cta-offer", start: 60, duration: 90, inOffset: 0, speed: 1, opacity: 1, scale: 0.8, x: 0, y: 0, props: { headline: "Hi" }, label: "Offer" });
+  assert.ok(a.id && a.id !== b.id && read.project.tracks[0].id && typeof read.project.tracks[0].name === "string", "missing ids and the track name are given");
+});
+
+test("Project files: clips made with cards this library does not have are counted, so Import can say what will draw nothing", () => {
+  const p = ZERO();
+  p.tracks[0].clips[0].cardId = "aizero-custom-hook";
+  p.tracks[1].clips.push({ ...p.tracks[1].clips[0], id: "extra", cardId: "aizero-custom-hook" }, { ...p.tracks[1].clips[0], id: "extra2", cardId: "another-card" });
+  const read = projectFile.readProjectFile(p, knownCard);
+  assert.equal(read.ok, true, "the project still opens: the clips stay on the timeline");
+  assert.deepEqual(read.unknownCards, [{ cardId: "aizero-custom-hook", clips: 2 }, { cardId: "another-card", clips: 1 }]);
+});
+
+test("Project files: a saved project the preview cannot draw does not load at start, and its text is kept aside", () => {
+  const broken = { name: "no numbers", tracks: [{ id: "t1", name: "A", clips: [{ id: "c1", cardId: "alds-bg-stage", start: 0, duration: 60 }] }] };
+  const { store, storage } = bootStore({ saved: broken, search: "" });
+  const p = store.useStore.getState().project;
+  assert.ok(Number.isFinite(p.width) && Number.isFinite(p.height) && Number.isFinite(p.fps), "the editor starts with a project it can draw");
+  assert.notEqual(p.name, "no numbers");
+  assert.deepEqual(JSON.parse(storage.get(`${STORE_KEY}-unreadable`)), broken, "the saved text is kept under a second key, not thrown away");
+  const fine = bootStore({ saved: savedProject(), search: "" });
+  assert.deepEqual(fine.store.useStore.getState().project, savedProject(), "a normal saved project loads as before");
+  assert.equal(fine.storage.has(`${STORE_KEY}-unreadable`), false);
+});
+
+// —— finding the new work in the ALDS tab ——
+test("ALDS tab: the ALDS zero can spin project is offered next to the demo commercials and opens as the file's own data", () => {
+  assert.ok(Array.isArray(alds.ALDS_PROJECTS), "alds/src/index.ts exports ALDS_PROJECTS");
+  const zero = alds.ALDS_PROJECTS.find((x) => x.id === "alds-zero-can-spin");
+  assert.ok(zero, "the can spin project is listed");
+  assert.equal(zero.file, "alds/projects/alds-zero-can-spin.json");
+  assert.ok(fs.existsSync(path.join(repo, zero.file)), "the listed file exists (the command line renders it by this path)");
+  assert.deepEqual(JSON.parse(JSON.stringify(zero.project)), ZERO(), "what opens is the file, not a second copy of it");
+  for (const x of alds.ALDS_PROJECTS) {
+    assert.ok(x.name && x.summary, `${x.id}: has a name and a one-line summary`);
+    assert.equal(projectFile.readProjectFile(JSON.parse(JSON.stringify(x.project)), knownCard).unknownCards.length, 0, `${x.id}: every card is in the library`);
+    assert.equal(alds.ALDS_COMMERCIALS.some((c) => c.id === x.id), false, `${x.id}: not also a demo commercial`);
+  }
+  const { store, log } = bootStore({ saved: savedProject(), search: "", answer: true });
+  assert.equal(typeof store.openAldsProject, "function", "store.ts exports openAldsProject");
+  assert.equal(store.openAldsProject("nope"), false);
+  assert.equal(store.openAldsProject("alds-zero-can-spin"), true);
+  assert.equal(log.confirms.length, 1, "it asks before replacing a project that has work in it");
+  assert.equal(store.useStore.getState().project.name, ZERO().name);
+  store.useStore.getState().undo();
+  assert.equal(store.useStore.getState().project.name, "My client cut", "the previous project is one Undo away");
+});
+
+test("ALDS tab: a preset whose middle frame is empty names the frame its library thumbnail rests on", () => {
+  const fx = CARDS["alds-fx-impact-splash"];
+  const hit = Math.round(fx.schema.find((f) => f.key === "hitAt").default * 30);
+  assert.ok(Number.isInteger(fx.posterFrame), "Impact Splash FX sets posterFrame (its 45% frame falls between the splash and the first glint)");
+  assert.ok(fx.posterFrame > hit && fx.posterFrame <= hit + 8, `the thumbnail rests inside the splash (hit at frame ${hit}, poster ${fx.posterFrame})`);
+  for (const c of aldsCards) if (c.posterFrame !== undefined) assert.ok(Number.isInteger(c.posterFrame) && c.posterFrame >= 0 && c.posterFrame < c.durationInFrames, `${c.id}: posterFrame is a frame of the preset`);
+  const panel = fs.readFileSync(path.join(wb, "src/panels/LibraryPanel.tsx"), "utf8");
+  assert.match(panel, /card\.posterFrame/, "the library thumbnail uses it");
+});
