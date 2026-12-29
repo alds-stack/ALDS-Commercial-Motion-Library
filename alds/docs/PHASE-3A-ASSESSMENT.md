@@ -71,8 +71,11 @@ These are the steps of `.github/workflows/pr-checks.yml`, run locally (**M**).
 
 `test:alds` gained 29 tests: 12 from PR #3, 3 from PR #4 and 14 written in Phase 3A. `test:platform` gained 2.
 
-Two CI steps were not run: the comparison of gallery previews with the upstream media release (it reads another
-repository, outside this session's access) and the demo-components compile (its inputs are unchanged from `main`).
+Three parts of that workflow were not run locally: the comparison of gallery previews with the upstream media
+release (it reads another repository, outside this session's access), the demo-components compile, and the
+`demo-smoke` job, which renders the first frame of every upstream demo. GitHub then ran the whole workflow on this
+branch, and all five jobs (`verify`, `workbench-build`, `unit-tests`, `freesound-tests`, `demo-smoke`) passed at
+commit `6739a18`. The commits after it change documentation only.
 
 ### 1.3 Representative renders
 
