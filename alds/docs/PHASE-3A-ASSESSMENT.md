@@ -835,3 +835,69 @@ run.
 | 6 | `docs/SOURCE_AND_LICENSE_POLICY.md`, which `CLAUDE.md` cites and which does not exist | Write a short one from the rules in `alds/NOTICE.md`, or remove the reference. Until then `NOTICE.md` serves as the policy. |
 | 7 | The three project branches | Leave them unmerged. They hold project branding and audio that cannot be redistributed. |
 | 8 | The first product type for 3F | Choose it from the next real brief. |
+
+---
+
+## Appendix: sources for the documented (**D**) claims
+
+These are the pages the research passes read in December 2026. Pages marked † refused automated requests and were
+read through search summaries only.
+
+**Remotion**
+
+- Audio fix: `packages/renderer/src/aac-priming.ts` at tags v4.0.530 (absent) and v4.0.531 (present);
+  https://github.com/remotion-dev/remotion/releases/tag/v4.0.531 ; https://github.com/remotion-dev/remotion/issues/11688
+- Licence: `LICENSE.md` at tag v4.0.484; https://www.remotion.dev/docs/license/faq ;
+  https://www.remotion.dev/docs/license/5-0-changes
+- Render options and Chrome: https://www.remotion.dev/docs/cli/render ; https://www.remotion.dev/docs/gl-options ;
+  https://www.remotion.dev/docs/miscellaneous/chrome-headless-shell
+- 3D and blur: https://www.remotion.dev/docs/three-canvas ; https://www.remotion.dev/docs/motion-blur ; drei 10.7.9
+  and react-postprocessing 3.0.4 sources on GitHub (`pmndrs/drei`, `pmndrs/react-postprocessing`)
+
+**Blender**
+
+- GPU rendering: https://docs.blender.org/manual/en/latest/render/cycles/gpu_rendering.html
+- Command line: https://docs.blender.org/manual/en/latest/advanced/command_line/arguments.html
+- EEVEE limits: https://docs.blender.org/manual/en/latest/render/eevee/limitations/limitations.html
+- Transparent film: https://docs.blender.org/manual/en/latest/render/cycles/render_settings/film.html
+- Python API changes: the `python_api.md`, `compositor.md` and `pipeline_io.md` release notes for 5.0 under
+  https://projects.blender.org/blender/blender-developer-docs (folder `docs/release_notes/5.0/`)
+- Run-to-run differences: https://projects.blender.org/blender/blender/issues/101726
+- CPU ranking: https://opendata.blender.org/
+- Licence and requirements: https://www.blender.org/about/license/ † ; https://www.blender.org/support/faq/ † ;
+  https://www.blender.org/download/requirements/ †
+
+**Google Flow**
+
+- Models, clip length and size: https://support.google.com/flow/answer/16352836
+- Commercial use and watermarks: https://support.google.com/flow/answer/16353333 ; https://policies.google.com/terms
+- Credits and upscaling: https://support.google.com/flow/answer/16526234
+- Downloads and silent output: https://support.google.com/flow/answer/16935308
+- Review and retention of uploads: https://support.google.com/flow/answer/17025472
+
+**Footage, depth and tracking tools** (licence pages of each project)
+
+- Usable commercially: https://github.com/google-ai-edge/mediapipe ; https://github.com/ZhengPeng7/BiRefNet ;
+  https://github.com/ZHKKKe/MODNet ; https://github.com/facebookresearch/sam2 ;
+  https://github.com/DepthAnything/Depth-Anything-V2 (Small model only) ; https://github.com/google-deepmind/tapnet ;
+  https://github.com/opencv/opencv-python
+- Not usable commercially, or copyleft: https://github.com/danielgatis/rembg (default model) ;
+  https://huggingface.co/briaai/RMBG-2.0 ; https://github.com/PeterL1n/RobustVideoMatting ;
+  https://github.com/facebookresearch/co-tracker
+
+**Sound and captions**
+
+- https://github.com/ggml-org/whisper.cpp ; https://github.com/SYSTRAN/faster-whisper ;
+  https://github.com/librosa/librosa ; https://github.com/csteinmetz1/pyloudnorm ; https://github.com/CPJKU/beat_this
+- Copyleft or non-commercial: https://github.com/aubio/aubio ; https://essentia.upf.edu/licensing_information.html ;
+  https://github.com/CPJKU/madmom
+- Published loudness targets: https://support.spotify.com/us/artists/article/loudness-normalization/ ;
+  https://podcasters.apple.com/support/893-audio-requirements
+
+**3D assets, reference analysis and assistant tools**
+
+- https://github.com/donmccurdy/glTF-Transform ; https://github.com/KhronosGroup/glTF-Validator ;
+  https://polyhaven.com/license ; https://docs.ambientcg.com/license/
+- https://github.com/Breakthrough/PySceneDetect ; https://github.com/tesseract-ocr/tesseract ;
+  https://github.com/PaddlePaddle/PaddleOCR
+- https://zod.dev/json-schema ; https://github.com/modelcontextprotocol/typescript-sdk
