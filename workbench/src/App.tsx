@@ -59,6 +59,7 @@ const ExportButton: React.FC = () => {
     lastLine?: string;
     output?: string;
     alpha?: string;
+    audio?: string; // ALDS: result of the MP4 audio-start correction
     format?: string;
   } | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -122,6 +123,7 @@ const ExportButton: React.FC = () => {
           </a>
         )}
         {job.alpha && <span className="alds-export-note" title={job.alpha}>{job.alpha}</span>}
+        {job.audio && <span className="alds-export-note" title={job.audio}>{job.audio}</span>}
         <button
           className="btn"
           title={t("export.revealTitle")}

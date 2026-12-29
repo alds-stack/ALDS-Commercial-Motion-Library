@@ -3,6 +3,7 @@
 // Run: npm --prefix workbench run test:alds
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
@@ -1379,4 +1380,176 @@ test("SFX: the film kit matches its manifest, was made by the pinned earshot and
   }
   const onDisk = fs.readdirSync(dir).filter((f) => f.endsWith(".wav")).sort();
   assert.deepEqual(onDisk, manifest.sounds.map((s) => s.file).sort(), "no stray or missing sound files");
+});
+
+// —— Audio start of H.264 MP4 exports: workbench/scripts/audio-sync.mjs, measured by alds/scripts/verify-audio-sync.mjs ——
+// Remotion encodes AAC to a raw .aac file and copies it into the MP4, so the encoder's start-up samples are
+// played as sound and everything is heard late. The export corrects the MP4's header, never the media.
+const audioSync = await import(pathToFileURL(path.join(wb, "scripts/audio-sync.mjs")).href);
+const mp4 = (() => {
+  const u32 = (...v) => {
+    const b = Buffer.alloc(4 * v.length);
+    v.forEach((x, i) => b.writeUInt32BE(x >>> 0, i * 4));
+    return b;
+  };
+  const u64 = (...v) => {
+    const b = Buffer.alloc(8 * v.length);
+    v.forEach((x, i) => b.writeBigInt64BE(BigInt(x), i * 8));
+    return b;
+  };
+  const box = (type, ...parts) => {
+    const body = Buffer.concat(parts);
+    return Buffer.concat([u32(body.length + 8), Buffer.from(type, "latin1"), body]);
+  };
+  const z = (n) => Buffer.alloc(n);
+  const mvhd = (dur, v1) => (v1 ? box("mvhd", u32(0x01000000), u64(0, 0), u32(1000), u64(dur), z(80)) : box("mvhd", u32(0, 0, 0, 1000, dur), z(80)));
+  const tkhd = (id, dur, v1) => (v1 ? box("tkhd", u32(0x01000003), u64(0, 0), u32(id, 0), u64(dur), z(60)) : box("tkhd", u32(3, 0, 0, id, 0, dur), z(60)));
+  const mdhd = (ts, dur, v1) => (v1 ? box("mdhd", u32(0x01000000), u64(0, 0), u32(ts), u64(dur), z(4)) : box("mdhd", u32(0, 0, 0, ts, dur), z(4)));
+  const elst = (seg, time, v1) => (v1 ? box("elst", u32(0x01000000, 1), u64(seg, time), u32(0x00010000)) : box("elst", u32(0, 1, seg, time, 0x00010000)));
+  const hdlr = (type) => box("hdlr", u32(0, 0), Buffer.from(type, "latin1"), z(12), Buffer.from("Handler\0", "latin1"));
+  // the sample description ffmpeg writes: mp4a + esds, object type 0x40 = AAC, 0x6B = MP3
+  const esds = (objectType) => box("esds", u32(0), Buffer.from([0x03, 0x80, 0x80, 0x80, 0x22, 0x00, 0x02, 0x00, 0x04, 0x80, 0x80, 0x80, 0x14, objectType, 0x15]), z(12));
+  const audioEntry = (format, objectType) => box(format, z(6), Buffer.from([0, 1]), z(8), Buffer.from([0, 2, 0, 16, 0, 0, 0, 0, 0xbb, 0x80, 0, 0]), ...(objectType ? [esds(objectType)] : []));
+  const stsd = (t) => box("stsd", u32(0, 1), t.handler === "soun" ? audioEntry(t.format, t.objectType) : box(t.format, z(70)));
+  const trak = (t, i, v1) =>
+    box(
+      "trak",
+      tkhd(i + 1, t.trackDuration, v1),
+      ...(t.edit ? [box("edts", elst(t.edit[0], t.edit[1], v1))] : []),
+      box("mdia", mdhd(t.timescale, t.count * t.delta, v1), hdlr(t.handler), box("minf", box("stbl", stsd(t), box("stts", u32(0, 1, t.count, t.delta))))),
+    );
+  const MEDIA = Buffer.from("MEDIA BYTES THAT MUST NOT CHANGE ".repeat(8), "latin1");
+  /** A file with the header layout of a Remotion export (moov before mdat). */
+  const file = ({ tracks, movieDuration, v1 = false, fragmented = false }) =>
+    Buffer.concat([box("ftyp", Buffer.from("isom\0\0\x02\0isomiso2avc1mp41", "latin1")), box("moov", mvhd(movieDuration, v1), ...tracks.map((t, i) => trak(t, i, v1))), ...(fragmented ? [box("moof", z(16))] : []), box("mdat", MEDIA)]);
+  // The header numbers of a real 5 s, 30 fps export (150 frames; 237 AAC frames = 240 000 samples of sound + 2048 start-up + padding).
+  const video = { handler: "vide", format: "avc1", timescale: 90000, count: 150, delta: 3000, trackDuration: 5000, edit: [5000, 6000] };
+  const aac = { handler: "soun", format: "mp4a", objectType: 0x40, timescale: 48000, count: 237, delta: 1024, trackDuration: 5056, edit: [5056, 0] };
+  return { file, video, aac, MEDIA };
+})();
+const tmpMp4 = (t, bytes, name = "export.mp4") => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "alds-audio-sync-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, bytes);
+  return file;
+};
+const audioTrack = (file) => audioSync.readMp4Timing(file).tracks.find((t) => t.handler === "soun");
+
+test("Audio start: the reader finds the timing fields of an H.264 + AAC export without touching the media", (t) => {
+  const file = tmpMp4(t, mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 }));
+  const timing = audioSync.readMp4Timing(file);
+  assert.equal(timing.ok, true);
+  assert.deepEqual([timing.fragmented, timing.movie.timescale, timing.movie.duration], [false, 1000, 5056]);
+  const [v, a] = timing.tracks;
+  assert.deepEqual([v.handler, v.format, v.mediaTimescale, v.mediaDuration, v.trackDuration], ["vide", "avc1", 90000, 450000, 5000]);
+  assert.deepEqual([a.handler, a.format, a.objectType, a.mediaTimescale, a.mediaDuration, a.trackDuration], ["soun", "mp4a", 0x40, 48000, 242688, 5056]);
+  assert.deepEqual(a.edits.map((e) => [e.segmentDuration, e.mediaTime, e.rate]), [[5056, 0, 1]], "Remotion's export: the sound starts at media time 0, start-up samples included");
+  assert.deepEqual(a.sampleRuns, [{ count: 237, delta: 1024 }]);
+  for (const bad of [Buffer.from("not a video file"), Buffer.alloc(0), mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 }).subarray(0, 300)]) {
+    const r = audioSync.readMp4Timing(tmpMp4(t, bad));
+    assert.equal(r.ok, false, "a file that is not a complete MP4 is reported, never thrown");
+    assert.equal(typeof r.reason, "string");
+  }
+  assert.equal(audioSync.readMp4Timing(path.join(os.tmpdir(), "alds-no-such-file.mp4")).ok, false);
+});
+
+test("Audio start: the correction rewrites three header fields to what ffmpeg's own remux writes, and no media byte", (t) => {
+  for (const v1 of [false, true]) {
+    const before = mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056, v1 });
+    const file = tmpMp4(t, before);
+    const r = audioSync.applyAacStartFix(file, 2048);
+    assert.equal(r.status, "corrected", r.message);
+    assert.match(r.message, /42\.7 ms/, "the message says how much sound start-up was removed");
+    const after = fs.readFileSync(file);
+    assert.equal(after.length, before.length, "the file keeps its size: nothing is re-muxed or re-encoded");
+    const changed = [...after.keys()].filter((i) => after[i] !== before[i]);
+    assert.ok(changed.length > 0 && changed.length <= (v1 ? 32 : 16), `${changed.length} bytes differ (${v1 ? "64" : "32"}-bit fields)`);
+    assert.ok(after.includes(mp4.MEDIA), "the media bytes are untouched");
+    const timing = audioSync.readMp4Timing(file);
+    const [v, a] = timing.tracks;
+    // measured on a real export: `ffmpeg -i in.mp4 -itsoffset -0.042666667 -i in.mp4 -map 0:v -map 1:a -c copy` writes exactly these
+    assert.deepEqual(a.edits.map((e) => [e.segmentDuration, e.mediaTime]), [[5013, 2048]], "the sound now starts after the 2048 start-up samples");
+    assert.equal(a.trackDuration, 5014);
+    assert.equal(timing.movie.duration, 5014);
+    assert.deepEqual([v.trackDuration, v.edits[0].segmentDuration, v.edits[0].mediaTime, v.mediaDuration], [5000, 5000, 6000, 450000], "the picture track is not changed");
+    const again = audioSync.applyAacStartFix(file, 2048);
+    assert.equal(again.status, "not-needed", "a corrected file is never corrected twice");
+    assert.deepEqual(fs.readFileSync(file), after);
+  }
+});
+
+test("Audio start: lengths are rounded up the way ffmpeg rounds them, at another frame rate", (t) => {
+  // 4 s of picture at 25 fps
+  const video = { ...mp4.video, count: 100, delta: 3600, trackDuration: 4000, edit: [4000, 7200] };
+  const aac = { ...mp4.aac, count: 190, trackDuration: 4054, edit: [4054, 0] };
+  const file = tmpMp4(t, mp4.file({ tracks: [video, aac], movieDuration: 4054 }));
+  assert.equal(audioSync.applyAacStartFix(file, 2048).status, "corrected");
+  assert.equal(audioSync.readMp4Timing(file).movie.duration, 4011, "190 × 1024 − 2048 samples = 4010.67 ms, rounded up like ffmpeg does");
+});
+
+test("Audio start: files that need no correction, or do not look like the measured export, are left exactly as they are", (t) => {
+  const cases = {
+    "MP3 in MP4 (ffmpeg already signals its delay)": [{ tracks: [mp4.video, { ...mp4.aac, objectType: 0x6b, count: 210, delta: 1152, trackDuration: 5016, edit: [5016, 1105] }], movieDuration: 5016 }, "not-needed"],
+    "PCM sound (ProRes .mov)": [{ tracks: [{ ...mp4.video, format: "ap4h", edit: [5000, 0] }, { ...mp4.aac, format: "sowt", objectType: 0, count: 240016, delta: 1, trackDuration: 5001, edit: [5001, 0] }], movieDuration: 5001 }, "not-needed"],
+    "no sound track": [{ tracks: [mp4.video], movieDuration: 5000 }, "not-needed"],
+    "AAC whose start is already signalled": [{ tracks: [mp4.video, { ...mp4.aac, trackDuration: 5014, edit: [5013, 2048] }], movieDuration: 5014 }, "not-needed"],
+    "AAC without the two start-up frames (an encoder that already trims them)": [{ tracks: [mp4.video, { ...mp4.aac, count: 235, trackDuration: 5014, edit: [5014, 0] }], movieDuration: 5014 }, "skipped"],
+    "AAC with one start-up frame (another encoder)": [{ tracks: [mp4.video, { ...mp4.aac, count: 236, trackDuration: 5035, edit: [5035, 0] }], movieDuration: 5035 }, "skipped"],
+    "AAC with far more sound than picture": [{ tracks: [mp4.video, { ...mp4.aac, count: 300, trackDuration: 6400, edit: [6400, 0] }], movieDuration: 6400 }, "skipped"],
+    "AAC with no edit list to adjust": [{ tracks: [mp4.video, { ...mp4.aac, edit: null }], movieDuration: 5056 }, "skipped"],
+    "a fragmented MP4": [{ tracks: [mp4.video, mp4.aac], movieDuration: 5056, fragmented: true }, "skipped"],
+  };
+  for (const [name, [spec, status]] of Object.entries(cases)) {
+    const bytes = mp4.file(spec);
+    const file = tmpMp4(t, bytes);
+    const r = audioSync.applyAacStartFix(file, 2048);
+    assert.equal(r.status, status, `${name}: ${r.message}`);
+    assert.ok(r.message.length > 10, `${name}: says why`);
+    assert.deepEqual(fs.readFileSync(file), bytes, `${name}: not one byte changed`);
+  }
+  const junk = tmpMp4(t, Buffer.from("not a video file"));
+  assert.equal(audioSync.applyAacStartFix(junk, 2048).status, "skipped");
+  for (const bad of [0, -2048, 2048.5, NaN, "2048", 1e9]) {
+    const bytes = mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 });
+    const file = tmpMp4(t, bytes);
+    assert.equal(audioSync.applyAacStartFix(file, bad).status, "skipped", `start-up of ${String(bad)} samples is refused`);
+    assert.deepEqual(fs.readFileSync(file), bytes);
+  }
+});
+
+test("Audio start: an export applies only the delay that was measured for the installed Remotion, and can be switched off", (t) => {
+  const record = { remotion: "4.0.484", sampleRate: 48000, aacPrimingSamples: 2048 };
+  const fresh = (name) => tmpMp4(t, mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 }), name);
+  const run = (file, o) => audioSync.correctExportAudioStart(file, { env: {}, record, remotionVersion: "4.0.484", ...o });
+  const ok = run(fresh());
+  assert.equal(ok.status, "corrected", ok.message);
+  const other = run(fresh(), { remotionVersion: "4.0.999" });
+  assert.equal(other.status, "skipped");
+  assert.match(other.message, /4\.0\.999/, "names the Remotion version that has no measurement");
+  assert.match(other.message, /verify-audio-sync/, "names the command that measures it");
+  assert.equal(run(fresh(), { record: null }).status, "skipped", "no measurement on file: nothing is assumed");
+  assert.equal(run(fresh(), { record: { ...record, aacPrimingSamples: 0 } }).status, "not-needed", "a measured delay of 0 means there is nothing to correct");
+  const off = run(fresh(), { env: { [audioSync.AUDIO_SYNC_ENV]: "off" } });
+  assert.equal(off.status, "skipped");
+  assert.match(off.message, new RegExp(audioSync.AUDIO_SYNC_ENV));
+  const rate = run(tmpMp4(t, mp4.file({ tracks: [mp4.video, { ...mp4.aac, timescale: 44100 }], movieDuration: 5056 })));
+  assert.equal(rate.status, "skipped", "another sample rate than the measured one");
+  for (const name of ["export-alpha.mov", "frame.png"]) assert.equal(run(fresh(name)).status, "not-needed", `${name}: only .mp4 files are looked at`);
+  assert.equal(audioSync.AUDIO_SYNC_ENV, "ALDS_AUDIO_SYNC");
+});
+
+test("Audio start: the measurement on file was made by real renders with the pinned Remotion", () => {
+  const record = audioSync.loadAudioSyncRecord();
+  assert.ok(record, "alds/catalog/audio-sync.json exists: run node alds/scripts/verify-audio-sync.mjs");
+  const pinned = JSON.parse(fs.readFileSync(path.join(wb, "package.json"), "utf8")).dependencies.remotion;
+  assert.equal(record.remotion, pinned, `Remotion is pinned at ${pinned} but the audio start was measured with ${record.remotion}: run node alds/scripts/verify-audio-sync.mjs`);
+  assert.ok(Number.isInteger(record.aacPrimingSamples) && record.aacPrimingSamples >= 0 && record.aacPrimingSamples < 48000);
+  assert.equal(record.sampleRate, 48000);
+  const aac = record.paths["mp4-h264-aac"];
+  assert.equal(aac.lagBeforeSamples, record.aacPrimingSamples, "the correction is exactly the measured delay");
+  assert.ok(Math.abs(aac.lagAfterSamples) <= 1, "after the correction the clicks are on their frames");
+  assert.ok(Math.abs(record.paths["mov-prores4444-pcm"].lagSamples) <= 1, "the PCM path was measured as already exact, so it is never corrected");
+  for (const k of ["os", "node", "decoder"]) assert.equal(typeof record.environment[k], "string", `environment.${k}`);
+  assert.match(record.checkedAt, /^\d{4}-\d\d-\d\dT/);
 });

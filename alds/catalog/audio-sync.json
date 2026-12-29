@@ -1,0 +1,39 @@
+{
+  "$comment": "Written by alds/scripts/verify-audio-sync.mjs from real renders; do not edit by hand. Clicks placed on frames were located in each export's decoded sound. `aacPrimingSamples` is how late they were in the H.264 + AAC MP4; the MP4 export removes exactly that, and only while `remotion` is the installed version. It records what a decoder that follows the file plays, not a listening test and not any particular player.",
+  "remotion": "4.0.484",
+  "checkedAt": "2026-12-29T18:21:52.948Z",
+  "sampleRate": 48000,
+  "aacPrimingSamples": 2048,
+  "paths": {
+    "mov-prores4444-pcm": {
+      "lagSamples": 0,
+      "corrected": false
+    },
+    "mp4-h264-aac": {
+      "lagBeforeSamples": 2048,
+      "lagAfterSamples": 0,
+      "corrected": true,
+      "editAfter": {
+        "segmentDuration": 5013,
+        "mediaTime": 2048
+      }
+    }
+  },
+  "probe": {
+    "fps": 30,
+    "clickFrames": [
+      0,
+      30,
+      60,
+      90
+    ],
+    "frames": 150,
+    "width": 360,
+    "height": 640
+  },
+  "environment": {
+    "os": "Linux 6.18.44-fc-v5796 (linux x64)",
+    "node": "v22.24.0",
+    "decoder": "ffmpeg 6.1.1-3ubuntu5"
+  }
+}

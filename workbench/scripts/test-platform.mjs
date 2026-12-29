@@ -37,6 +37,12 @@ function fixture(t) {
 // tests never touch the real one: ALDS_RENDER_SLOTS_DIR points at a temp folder for this file, and
 // slotRegistry(t) gives a test an empty folder of its own.
 const loadSlots = () => import(pathToFileURL(path.join(wb, "scripts/render-slots.mjs")).href);
+// ALDS: the other real helpers vite.config.ts imports (export formats, MP4 audio-start correction)
+const exportHelpers = async () => ({
+  "./scripts/export-plan.mjs": await import(pathToFileURL(path.join(wb, "scripts/export-plan.mjs")).href),
+  "./scripts/audio-sync.mjs": await import(pathToFileURL(path.join(wb, "scripts/audio-sync.mjs")).href),
+  "./scripts/project-check.mjs": await import(pathToFileURL(path.join(wb, "scripts/project-check.mjs")).href),
+});
 const SLOTS_BASE = fs.mkdtempSync(path.join(os.tmpdir(), "alds-slots-"));
 process.env.ALDS_RENDER_SLOTS_DIR = SLOTS_BASE;
 process.on("exit", () => fs.rmSync(SLOTS_BASE, { recursive: true, force: true }));
@@ -83,6 +89,7 @@ test("failed asset copy ends the export response, cleans props and permits a ret
     // ALDS R7: the export's public/ copy comes from this helper (real code, fixture folders)
     "./scripts/render-public.mjs": await import(pathToFileURL(path.join(wb, "scripts/render-public.mjs")).href),
     "./scripts/render-slots.mjs": await loadSlots(),
+    ...(await exportHelpers()),
   };
   const mod = { exports: {} };
   new Function("require", "module", "exports", compile("vite.config.ts", dir))(
@@ -369,6 +376,8 @@ async function runCommercialsScript(root, { argv = [], spawnSync = () => ({ stat
     "node:module": { createRequire: base => { assert.equal(base, path.join(root, "workbench", "package.json")); return require; } },
     "../../workbench/scripts/render-public.mjs": await loadRenderPublic(),
     "../../workbench/scripts/render-slots.mjs": await loadSlots(),
+    // ALDS Phase 3A: the real audio-start correction (the mocked renders write no file, so it changes nothing)
+    "../../workbench/scripts/audio-sync.mjs": (await exportHelpers())["./scripts/audio-sync.mjs"],
   };
   class Exit extends Error { constructor(c) { super(); this.code = c; } }
   const out = { exitCode: undefined, logs: [], errors: [], warnings: [] };
@@ -404,6 +413,7 @@ test("R7: a terminal render-commercials run does not delete the folder of a runn
     }, spawnSync: () => ({ status: 1, stdout: "" }) },
     "./scripts/render-public.mjs": helper,
     "./scripts/render-slots.mjs": await loadSlots(),
+    ...(await exportHelpers()),
   };
   const mod = { exports: {} };
   new Function("require", "module", "exports", compile("vite.config.ts", w))(
@@ -456,6 +466,7 @@ async function exportHarness(t, { spawnSync = () => ({ status: 1, stdout: "", st
     },
     "./scripts/render-public.mjs": await import(pathToFileURL(path.join(wb, "scripts/render-public.mjs")).href),
     "./scripts/render-slots.mjs": await loadSlots(),
+    ...(await exportHelpers()),
   };
   const mod = { exports: {} };
   new Function("require", "module", "exports", compile("vite.config.ts", dir))(
@@ -581,6 +592,58 @@ test("R6c: when ffmpeg fails the alpha result says 'not inspected', and both pro
   const id2 = h2.post({ project: { name: "R6c-missing" }, format: "prores" });
   h2.children[0].emit("close", 0);
   assert.match(h2.status(id2).alpha, /not inspected/);
+});
+
+// ALDS Phase 3A: a finished MP4 is passed to the audio-start correction (scripts/audio-sync.mjs, tested in
+// test-alds.mjs) and its result is reported with the job; formats without AAC sound are never looked at.
+test("R6d: a finished MP4 export reports the audio-start result; stills and alpha exports are not touched", async t => {
+  const h = await exportHarness(t, { spawnSync: cmd => cmd === "ffprobe" ? { status: 0, stdout: "pix_fmt=yuva444p12le\nduration=1.50\n", stderr: "" } : { status: 1, stdout: "", stderr: "" } });
+  const done = (body) => {
+    const id = h.post(body);
+    h.children.at(-1).emit("close", 0);
+    return h.status(id);
+  };
+  // the mocked renderer writes no file: the correction says so and changes nothing, and the export is still done
+  const mp4 = done({ project: { name: "R6d" } });
+  assert.equal(mp4.status, "done");
+  assert.match(mp4.output, /\.mp4$/);
+  assert.match(mp4.audio, /^Audio start not corrected: .*not found/, `got "${mp4.audio}"`);
+  for (const format of ["still", "png-seq", "prores"]) assert.equal(done({ project: { name: `R6d-${format}` }, format }).audio, undefined, `${format}: no audio note`);
+  const failed = h.post({ project: { name: "R6d-failed" } });
+  h.children.at(-1).emit("close", 1);
+  assert.equal(h.status(failed).audio, undefined, "a failed export is not looked at either");
+});
+
+// ALDS Phase 3A: found by exporting a project whose sound file was gone: the render failed part-way with
+// "Error while downloading http://localhost:3000/public/…: 404" in a tooltip. It is now refused by name, first.
+test("R6e: an export whose sound, video or image file is not in public/ is refused by name before anything renders", async t => {
+  const h = await exportHarness(t);
+  const clip = (cardId, file) => ({ id: `${cardId}-${file}`, cardId, start: 0, duration: 30, props: { file } });
+  const project = { name: "R6e", tracks: [
+    { id: "t1", name: "Voice", clips: [clip("audio-clip", "sfx/gone.wav"), clip("audio-clip", "asset.txt"), clip("audio-clip", "")] },
+    { id: "t2", name: "Footage", clips: [clip("video-clip", "../outside.mp4"), clip("image-clip", "sfx/gone.wav"), clip("alds-end-lockup", "not-a-media-card.png")] },
+    { id: "t3", name: "Muted", hidden: true, clips: [clip("audio-clip", "hidden/gone.wav")] },
+  ] };
+  const res = h.send({ project });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.error, /2 files that are not in workbench\/public/);
+  assert.match(res.body.error, /• sfx\/gone\.wav \(sound, track "Voice"\)/, "each file once, with its kind and track");
+  assert.match(res.body.error, /• \.\.\/outside\.mp4 \(video, track "Footage"\): not a path inside/);
+  assert.doesNotMatch(res.body.error, /asset\.txt|not-a-media-card|hidden\/gone/, "present files, other cards and hidden tracks are not reported");
+  assert.equal(h.children.length, 0, "no renderer was started");
+  assert.deepEqual(readSlots(h.slots), [], "no render slot is held");
+  assert.equal(fs.readdirSync(h.dir).includes("exports"), false, "nothing was written");
+  // with the file back in place the same project exports
+  fs.mkdirSync(path.join(h.dir, "public/sfx"));
+  fs.writeFileSync(path.join(h.dir, "public/sfx/gone.wav"), "RIFF");
+  project.tracks[1].clips.shift();
+  h.post({ project });
+  assert.equal(h.children.length, 1);
+  const { describeMissingMedia, missingMediaFiles } = (await exportHelpers())["./scripts/project-check.mjs"];
+  for (const junk of [null, 7, "x", {}, { tracks: "no" }, { tracks: [null, 5, { clips: [null, { cardId: "audio-clip" }, { cardId: "audio-clip", props: { file: 9 } }] }] }])
+    assert.deepEqual(missingMediaFiles(junk, h.dir), [], `any JSON is tolerated: ${JSON.stringify(junk)}`);
+  const many = Array.from({ length: 9 }, (_, i) => ({ file: `a${i}.wav`, kind: "sound", track: "T", problem: "missing" }));
+  assert.match(describeMissingMedia(many), /… and 3 more/);
 });
 
 // —— ALDS Phase 2C: WebGL render policy (scripts/render-slots.mjs) ——
@@ -910,6 +973,8 @@ async function runVerifyPresets(root, { argv = [], spawnSync = () => ({ status: 
     "node:module": { createRequire: () => spec => (Object.hasOwn(wbModules, spec) ? wbModules[spec] : assert.fail(`unexpected require ${spec}`)) },
     "../../workbench/scripts/render-public.mjs": await loadRenderPublic(),
     "../../workbench/scripts/render-slots.mjs": await loadSlots(),
+    // ALDS Phase 3A: the real audio-start correction (the mocked renders write no file, so it changes nothing)
+    "../../workbench/scripts/audio-sync.mjs": (await exportHelpers())["./scripts/audio-sync.mjs"],
   };
   class Exit extends Error { constructor(c) { super(); this.code = c; } }
   const out = { exitCode: undefined, logs: [], errors: [] };

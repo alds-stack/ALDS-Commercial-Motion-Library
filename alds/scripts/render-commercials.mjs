@@ -20,6 +20,8 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 // One public/ copy per render (shared with the Workbench export), so parallel renders never delete each other's files
 import { prepareRenderPublic } from "../../workbench/scripts/render-public.mjs";
+// The sound start of each finished MP4 is corrected like in the Workbench export (header fields only)
+import { correctExportAudioStart } from "../../workbench/scripts/audio-sync.mjs";
 // WebGL render policy (one browser tab, no render beside a WebGL render), shared with the Workbench export
 import { WEBGL_CONCURRENCY_ENV, projectUsesWebgl, waitForRenderSlot, webglConcurrency } from "../../workbench/scripts/render-slots.mjs";
 
@@ -93,6 +95,8 @@ for (const id of targets) {
     failed++;
     continue;
   }
+  const audio = correctExportAudioStart(mp4);
+  if (audio.status !== "not-needed") console.log(`    ${audio.message}`);
   const probe = run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,r_frame_rate,nb_frames,pix_fmt:format=duration,size", "-of", "default=nw=1", mp4]).stdout.trim();
   console.log(probe.split("\n").map((l) => `    ${l}`).join("\n"));
   run("ffmpeg", ["-v", "error", "-y", "-i", mp4, "-vf", "fps=8/${duration},scale=270:-1,tile=8x1".replace("${duration}", /duration=([\d.]+)/.exec(probe)?.[1] ?? "20"), "-frames:v", "1", "-q:v", "4", join(out, `${id}-sheet.jpg`)]);

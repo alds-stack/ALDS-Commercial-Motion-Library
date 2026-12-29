@@ -9,6 +9,12 @@ import react from "@vitejs/plugin-react";
 import { prepareRenderPublic } from "./scripts/render-public.mjs";
 // ALDS: WebGL render policy (one browser tab, no render jobs overlapping a WebGL render), shared with the alds/scripts render tools
 import { acquireRenderSlot, explainWebglFailure, projectUsesWebgl, webglConcurrency } from "./scripts/render-slots.mjs";
+// ALDS: export formats and their CLI arguments (shared with alds/scripts/render-project.mjs); a request without `format` is H.264 MP4
+import { exportPlan } from "./scripts/export-plan.mjs";
+// ALDS: an H.264 MP4's AAC sound is played late by the encoder's start-up samples; the finished file's header is corrected
+import { correctExportAudioStart } from "./scripts/audio-sync.mjs";
+// ALDS: a media clip whose file is not in public/ is reported by name before anything renders
+import { describeMissingMedia, missingMediaFiles } from "./scripts/project-check.mjs";
 
 // @proj = 外部成片工程源码（本机经 workbench/proj 符号链接接入，不进库；scripts/open.mjs 负责链接）。
 // 未链接时自动落到 proj-stub 降级实现：工程可构建可运行，素材 tab 显示接入提示。
@@ -30,22 +36,8 @@ type ExportJob = {
   /** ALDS: export format and, for alpha formats, the post-render alpha inspection result */
   format?: string;
   alpha?: string;
-};
-
-/** ALDS: export formats. A request without `format` keeps the original behaviour (H.264 MP4). */
-const exportPlan = (format: unknown, base: string, opts: { frame?: unknown; scale?: unknown }) => {
-  const scale = Number(opts.scale);
-  const scaleArg = Number.isFinite(scale) && scale > 0 && scale < 1 ? [`--scale=${scale}`] : [];
-  switch (format) {
-    case "still":
-      return { cmd: "still", output: `${base}.png`, args: [`--frame=${Math.max(0, Math.round(Number(opts.frame) || 0))}`, "--image-format=png", ...scaleArg], transparent: false };
-    case "png-seq":
-      return { cmd: "render", output: `${base}-alpha-png`, args: ["--sequence", "--image-format=png", ...scaleArg], transparent: true };
-    case "prores":
-      return { cmd: "render", output: `${base}-alpha.mov`, args: ["--codec=prores", "--prores-profile=4444", "--pixel-format=yuva444p10le", "--image-format=png", ...scaleArg], transparent: true };
-    default:
-      return { cmd: "render", output: `${base}.mp4`, args: ["--codec=h264", ...scaleArg], transparent: false };
-  }
+  /** ALDS: what the audio-start correction did to a finished MP4 (absent when there was nothing to correct) */
+  audio?: string;
 };
 
 /** ALDS: inspect the alpha channel of a finished transparent export with ffmpeg (if installed). */
@@ -115,6 +107,12 @@ const renderExportPlugin = (): Plugin => {
               if (!project) throw new Error("no project");
             } catch {
               send(400, { error: "缺少工程 JSON" });
+              return;
+            }
+            // ALDS: sound / video / image clips whose file is missing would fail the render part-way with a download error
+            const missing = missingMediaFiles(project, path.join(root, "public"));
+            if (missing.length) {
+              send(400, { error: describeMissingMedia(missing) });
               return;
             }
             // ALDS: render slot (scripts/render-slots.mjs): a WebGL project renders alone, nothing starts beside a
@@ -248,6 +246,9 @@ const renderExportPlugin = (): Plugin => {
                   // only on failure (a successful export used to be reported with any log line containing "Error")
                   if (code === 0) {
                     if (plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");
+                    // ALDS: MP4 only (ProRes carries PCM and is exact); it changes header fields, never the media
+                    const audio = correctExportAudioStart(path.join(root, output));
+                    if (audio.status !== "not-needed") job.audio = audio.message;
                   } else {
                     // 把最有信息量的错误行顶到 UI（否则 lastLine 常是堆栈尾行）
                     // ALDS: skip Remotion's code-frame lines ("103 │ … new Error(…)"), which precede the message
