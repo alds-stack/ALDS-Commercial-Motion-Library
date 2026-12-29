@@ -1,0 +1,87 @@
+{
+ "fps": 30,
+ "width": 1080,
+ "height": 1920,
+ "background": "#0B0B0C",
+ "name": "p3a splash over water with sound",
+ "tracks": [
+  {
+   "id": "t1",
+   "name": "FX",
+   "clips": [
+    {
+     "id": "c1",
+     "cardId": "alds-fx-impact-splash",
+     "start": 0,
+     "duration": 75,
+     "inOffset": 0,
+     "speed": 1,
+     "opacity": 1,
+     "scale": 1,
+     "x": 0,
+     "y": 0,
+     "props": {}
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "name": "Background",
+   "clips": [
+    {
+     "id": "c2",
+     "cardId": "alds-bg-water-drip",
+     "start": 0,
+     "duration": 75,
+     "inOffset": 0,
+     "speed": 1,
+     "opacity": 1,
+     "scale": 1,
+     "x": 0,
+     "y": 0,
+     "props": {}
+    }
+   ]
+  },
+  {
+   "id": "t3",
+   "name": "SFX",
+   "clips": [
+    {
+     "id": "s1",
+     "cardId": "audio-clip",
+     "start": 1,
+     "duration": 16,
+     "inOffset": 0,
+     "speed": 1,
+     "opacity": 1,
+     "scale": 1,
+     "x": 0,
+     "y": 0,
+     "props": {
+      "file": "alds/sfx/film/impact.wav",
+      "volume": 0.8
+     },
+     "label": "impact"
+    },
+    {
+     "id": "s2",
+     "cardId": "audio-clip",
+     "start": 35,
+     "duration": 11,
+     "inOffset": 0,
+     "speed": 1,
+     "opacity": 1,
+     "scale": 1,
+     "x": 0,
+     "y": 0,
+     "props": {
+      "file": "alds/sfx/film/glint.wav",
+      "volume": 0.8
+     },
+     "label": "glint"
+    }
+   ]
+  }
+ ]
+}

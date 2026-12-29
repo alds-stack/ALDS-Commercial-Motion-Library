@@ -82,7 +82,8 @@ if (format === "png-seq") rmSync(plan.output, { recursive: true, force: true });
 const slot = waitForRenderSlot({ webgl, label: `render-project ${id}` });
 if (!slot.ok) fail(slot.message);
 heldSlot = slot;
-console.log(`• ${relative(repo, file)} → ${relative(repo, plan.output)}`);
+// a project file outside the repository is shown by its own path, not as ../../..
+console.log(`• ${relative(repo, file).startsWith("..") ? file : relative(repo, file)} → ${relative(repo, plan.output)}`);
 const cli = join(wb, "node_modules", "@remotion", "cli", "remotion-cli.js");
 const r = run(process.execPath, [cli, plan.cmd, "src/remotion/index.ts", "Main", plan.output, `--props=${propsFile}`, `--public-dir=${renderPublic}`, ...flags], { cwd: wb, stdio: "inherit" });
 slot.release();

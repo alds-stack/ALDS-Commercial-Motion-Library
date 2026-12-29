@@ -16,6 +16,8 @@ complete demo commercials, on-canvas editing and more export formats.
 - [Status labels](#status-labels) · [Command line](#command-line) · [Windows](#windows) ·
   [Move a project to another machine](#move-a-project-to-another-machine) · [Limitations](#limitations) ·
   [Licenses](#licenses)
+- What was verified in Phase 3A, and what the evidence says about the next phases:
+  [docs/PHASE-3A-ASSESSMENT.md](docs/PHASE-3A-ASSESSMENT.md)
 
 ## What you get
 
@@ -229,10 +231,12 @@ original art for this repository at the 330 ml can ratio (2050 × 1000). Its let
 Anton, Montserrat and Space Grotesk and converted to outlines. The "A" tile is the placeholder ALDS mark from
 `alds/public/brand/`, not a final logo.
 
-To use it: in the Workbench top bar click **Import** and pick the file (this replaces the current project; Ctrl+Z
-restores it until you reload). Change any field (label image, can colours, spin, water), then **Export video**.
-The Label-Wrap clip makes it a WebGL render, so it renders in one browser tab (see
-[WebGL render policy](#webgl-render-policy)).
+To use it: open **ALDS → Commercials**, scroll to **Projects with sound** and click **Open in editor** (this
+replaces the current project; it asks first, and Ctrl+Z restores the previous one until you reload). **Import**
+with the file does the same. Change any field (label image, can colours, spin, water), then **Export video**, or
+render the file from a terminal with `node alds/scripts/render-project.mjs alds/projects/alds-zero-can-spin.json`
+([Command line](#command-line)). The Label-Wrap clip makes it a WebGL render, so it renders in one browser tab
+(see [WebGL render policy](#webgl-render-policy)).
 
 Render evidence: [contact sheet, every 15th frame](docs/evidence/alds-zero/alds-zero-can-spin.jpg). Exported on
 Linux with **Import** → **Export video** (MP4 · H.264) in the Workbench, with the hit effect and the sound below:
@@ -243,6 +247,10 @@ player adds 1 s after the last clip; the export is the exact 4 s of video (the A
 command-line render of the same `Main` composition has the same audio; its frames match the Workbench export
 within encoding noise (PSNR 48–59 dB per frame), not bit for bit. Without the sound and effect tracks the two
 decoded to identical frames.
+
+Rendered again for Phase 3A on Linux with `render-project.mjs` (same size, frame count and codecs, 190 s). That
+export has its audio start corrected ([below](#alds-zero-sound-and-hit-effect)), and each of the seven sound files
+was found in the decoded audio at its timeline position, to the sample. Same loudness and peak as above.
 
 ### ALDS zero sound and hit effect
 
@@ -287,15 +295,30 @@ It needs numpy, takes about 4 s and writes the same files on every run. It keeps
 tracks you set on the SFX tracks, and also writes the full mix to `alds/out/alds-zero/sfx-mix.wav` (not committed)
 for listening. Clip volume 1 on every SFX track plays the balanced mix.
 
-**MP4 exports play the sound 43 ms late.** Remotion encodes the audio as a separate AAC stream and copies it into
-the MP4 without the edit that skips the encoder's 2048 start-up samples, so players start every sound 42.7 ms
-(about 1.3 frames) late. This is the upstream export, not this spot; it was measured on this spot's exports. On a
-finished file this moves the audio back into place without re-encoding (video frames unchanged, checked by
-decoded MD5; audio then lines up with the mix to the sample):
+**Sound and picture in MP4 exports.** Remotion 4.0.484 encodes the audio as a separate AAC stream and copies it
+into the MP4 without the entry that tells players to skip the encoder's 2048 start-up samples. Left alone, every
+sound plays 42.7 ms (1.28 frames at 30 fps) after its picture. Since Phase 3A an MP4 made by **Export video**,
+`render-commercials.mjs` or `render-project.mjs` gets that entry written after the render: four header fields
+change, and no sound or picture data is re-encoded or moved. The top bar (or the terminal) then says *Audio start
+aligned*. Place a sound on the frame where it should be heard; do not shift it to compensate.
+
+- The amount is measured, not assumed. `node alds/scripts/verify-audio-sync.mjs` renders a click-and-flash test
+  through the real export, measures the delay and writes `alds/catalog/audio-sync.json`. The correction is applied
+  only when that record was made with the installed Remotion version and the file has the measured layout;
+  otherwise the file is left as rendered and the top bar says why. Run the script again after changing the
+  Remotion version (a test fails until you do). Remotion fixed this itself in 4.0.531; after such an upgrade the
+  script measures 0 and nothing is corrected.
+- **MOV · ProRes 4444** carries uncompressed sound and was measured exact; it is never touched.
+- `ALDS_AUDIO_SYNC=off` in the environment turns the correction off.
+- Measured on Linux by decoding with ffmpeg 6.1 and 7.1. A player or editor that ignores MP4 edit lists would
+  still play the sound 42.7 ms late; none was tested. Nothing here was judged by ear.
+- An MP4 exported before Phase 3A can be fixed by hand without re-encoding:
 
 ```bash
 ffmpeg -i in.mp4 -itsoffset -0.042666667 -i in.mp4 -map 0:v -map 1:a -c copy -movflags +faststart out.mp4
 ```
+
+Do not run that command on a file that already says *Audio start aligned*: the sound would then be 42.7 ms early.
 
 ## Sound effects
 
@@ -330,10 +353,14 @@ yet judged by ear either. Listen before you use one in a client video. The six d
 
 Lengths and *Loudest at* are frames at 30 fps.
 
-**Landing a sound on a frame.** A sound's loudest moment comes some frames after the clip starts (last column), and
-the exported MP4 plays sound about 43 ms (1.3 frames) later than the timeline shows. That delay was measured on
-this pipeline; [references/sound-design.md](../references/sound-design.md) §4.6 explains where it comes from. To land a sound on frame F, start its
-clip at F − *Loudest at* − 1. Example: `hit` under a headline that lands on frame 30 starts at frame 22.
+**Landing a sound on a frame.** A sound's loudest moment comes some frames after the clip starts (last column). To
+land a sound on frame F, start its clip at F − *Loudest at*. Example: `hit` under a headline that lands on frame 30
+starts at frame 23. MP4 exports play sound where the timeline shows it
+([sound and picture in MP4 exports](#alds-zero-sound-and-hit-effect)); before Phase 3A they played it 1.3 frames
+late and this rule subtracted one more frame. The upstream guide
+[references/sound-design.md](../references/sound-design.md) §4.6 still subtracts that delay in project code
+(`OUTPUT_AUDIO_OFFSET_F`); a project that does so must not also be exported with the correction, or its sound
+lands 1.3 frames early. No Workbench card or ALDS preset subtracts it.
 
 Sounds dropped from the Sound tab start at volume 0.4; change *Volume* in the inspector.
 
@@ -378,6 +405,14 @@ without ffmpeg it says the alpha was not inspected).
 
 If an export stops on a missing image or mask, the top bar shows the message next to **Export failed · Retry**.
 For any other failure, hover over that button to see the renderer's error line.
+
+**A missing sound, video or image file stops the export before it starts.** If a clip on a visible track points to
+a file that is not in `workbench/public/` (a sound you deleted, uploads that were not copied to this machine), the
+export is refused with a message that names each file, what it is and its track. Nothing is rendered. Before
+Phase 3A such an export failed part-way with a download error that was only visible in a tooltip.
+
+After an MP4 export the top bar also says whether the audio start was aligned
+([sound and picture in MP4 exports](#alds-zero-sound-and-hit-effect)).
 
 Each render copies `workbench/public/` into its own folder under `workbench/.render-tmp/` and deletes it when
 done, so a Workbench export, `render-commercials.mjs` and `verify-presets.mjs` can run at the same time. Start
@@ -458,11 +493,29 @@ node alds/scripts/verify-presets.mjs
 renders every preset at 1080×1920, checks it and updates `alds/catalog/verification.json`.
 
 ```bash
+node alds/scripts/render-project.mjs alds/projects/alds-zero-can-spin.json
+```
+
+renders a saved project file (the JSON from **Export JSON**, or one in `alds/projects/`) with the same settings as
+the Workbench export, to `alds/out/projects/`. Add `--format=prores`, `--format=png-seq` or `--format=still
+--frame=59` for the other export formats and `--scale=0.5` for a draft. It checks the project's sound, video and
+image files first and names any that are missing.
+
+```bash
+node alds/scripts/verify-audio-sync.mjs
+```
+
+measures where sound lands in MP4 and ProRes exports with a click-and-flash test and writes
+`alds/catalog/audio-sync.json` (about 20 s; needs ffmpeg). Run it after changing the Remotion version; see
+[sound and picture in MP4 exports](#alds-zero-sound-and-hit-effect).
+
+```bash
 npm --prefix workbench run test:alds
 ```
 
 checks preset schemas, brand validation, that every demo clip, field and image exists (the ALDS zero project
-file included, with its sound files and their timing), and the sound effects kit.
+file included, with its sound files and their timing), the sound effects kit, the audio-start correction and
+project-file reading.
 
 ```bash
 python3 alds/scripts/build-sfx.py
@@ -497,7 +550,10 @@ export REMOTION_BROWSER_EXECUTABLE=/path/to/chrome-headless-shell
 
 ## Windows
 
-**Not yet verified on Windows.** Everything in this README was run on Linux. The Workbench relies on symbolic
+**Partly verified on Windows.** The records in `alds/catalog/verification.json` show the first 14 presets rendered
+on a Windows 11 PC (Ryzen 7 5700G, Radeon integrated graphics through ANGLE / Direct3D 11). Everything added
+since then (Water Drip, Impact Splash FX, the ALDS zero project, the sound scripts, and the Phase 3A export and
+project-file changes) was run on Linux only. The Workbench relies on symbolic
 links (`workbench/alds-lib`, `workbench/demosrc` in Git, and five links `npm ci` creates under
 `workbench/public/`), so Windows needs a one-time setup first:
 
@@ -531,7 +587,7 @@ Three things do not travel inside it:
 |---|---|---|
 | Uploaded images | `workbench/public/uploads/` | Copy the folder (below) |
 | Saved client profiles | This browser | Brand panel → **Export JSON** / **Import JSON**. Only needed to reuse a profile in new projects |
-| Cards from a linked film project | The machine's `proj` link | Link the same film project on both machines. A clip whose card is missing is skipped without a warning |
+| Cards from a linked film project | The machine's `proj` link | Link the same film project on both machines. **Import** lists the cards this library does not have; those clips stay on the timeline and draw nothing, in the preview and in exports |
 
 1. On both machines, be on the same commit (`git rev-parse --short HEAD`); pull and run `npm ci` in `workbench`
    if needed.
@@ -562,7 +618,10 @@ tar -xf $HOME\Downloads\alds-uploads.zip -C workbench\public
 ```
 
 5. In the Workbench, export the current project first if you need it, then **Import** the JSON file. Import
-   replaces the current project (Ctrl+Z restores it until you reload).
+   replaces the current project (Ctrl+Z restores it until you reload). A file the editor cannot draw is refused
+   with the reason and changes nothing: one without `width`, `height` and `fps`, or with a clip that has no
+   `cardId`, `start` or `duration`. A hand-written file may leave out a clip's `inOffset`, `speed`, `opacity`,
+   `scale`, `x`, `y` and `props`; they open as 0, 1, 1, 1, 0, 0 and empty.
 6. Play it through: there should be no *Missing image* slots and no empty stretches. Delete any `__MACOSX` folder
    or `._` files that appear in `workbench/public`.
 
@@ -592,8 +651,8 @@ These archive commands were not run on Windows or macOS for this guide.
   for this spot (one Label-Wrap can clip and one Impact Splash FX clip), not as a general sound designer. The mix
   was checked by measurement only (loudness, peaks, spectrum, timing, a phone-speaker filter), not by ear: listen on
   a phone speaker and on headphones before a client delivery. The can-open and fizz are implied; the can does not
-  visibly open. MP4 exports play the sound 43 ms late
-  ([fix](#alds-zero-sound-and-hit-effect)).
+  visibly open. MP4 exports have their audio start corrected after the render
+  ([how, and what was measured](#alds-zero-sound-and-hit-effect)).
 - **Impact Splash FX**: the product box is set by hand and does not track the product, and the glints sit at fixed
   points of that box rather than where light falls on the 3D can. The droplets are drawn, not simulated, and the
   layer composites normally (no additive blending).
@@ -601,14 +660,32 @@ These archive commands were not run on Windows or macOS for this guide.
   `alds/public/fonts/` and registering it in `alds/src/fonts.ts`.
 - **Uploads** need the dev server (`npm run dev`); a static build of the editor cannot upload or export.
 - **Client profiles** saved in the browser stay in that browser; export them as JSON to share.
-- **MP4 colour range**: exports use the upstream render settings (JPEG frames), and ffprobe reports `yuvj420p`.
-  Playback looked correct in the frames checked here; it was not tested in third-party editors.
+- **MP4 encode settings**: exports use Remotion's default H.264 settings, unchanged from upstream. Measured on four
+  exports in Phase 3A: High profile, full-range `yuvj420p`, AAC at about 317 kb/s, few keyframes (one in the
+  4-second ALDS zero file; four in the 20-second tote demo, up to 4.7 s apart), video peaks of 1.3 to 7.7 Mb/s,
+  index at the start of the file. Frames looked correct here; playback on a phone and import into third-party
+  editors were not tested. Another project made with the same defaults recorded a file that would not play on a
+  phone; see [the assessment](docs/PHASE-3A-ASSESSMENT.md#10-outstanding-risks-and-decisions).
+- **Audio start correction**: measured on Linux only, with two ffmpeg decoders. It has not been run on Windows or
+  checked in a player that ignores MP4 edit lists (there the sound would still be 43 ms late, as before), and
+  nothing was judged by ear. Details: [Sound and picture in MP4 exports](#alds-zero-sound-and-hit-effect).
+- **`render-project.mjs`** renders what the file says. A clip whose card this library does not have draws nothing
+  and the script does not mention it (Import in the editor lists such clips). It reports size, codec and frame
+  count; it does not check transparency.
+- **Keep the terminal quiet during an export.** A command that rebuilds the card index (`npm run test:alds`,
+  `test:legacy`, the render and sound scripts) makes the open editor reload, and the top bar then loses the
+  running export's progress and its download link. The export itself finishes; the file is in
+  `workbench/exports/`.
+- **Project files**: Import refuses a file it cannot draw and names cards it does not have, but it does not check
+  that media files exist (Export does), and it does not convert projects written for other tools.
 - **Editors**: imports into Premiere, Resolve, Final Cut and CapCut were not tested in this environment.
 - **Remotion license**: companies above Remotion's size threshold need a Remotion company license.
 - The first 11 presets were developed and format-checked on Linux (headless Chromium, software WebGL). The
   Phase 2C presets, the `verification.json` entries of the first 14 presets and the six demos were rendered on
   Windows 11 (AMD Radeon integrated GPU, ANGLE / Direct3D 11). The Water Drip and Impact Splash FX entries and the
   ALDS zero renders were made on Linux (headless Chromium, SwiftShader) and have not been rendered on Windows.
+  Nothing in Phase 3A (the audio start correction, the project file checks, `render-project.mjs`) was run on
+  Windows.
   macOS has not been checked for this library; the upstream project is primarily tested on macOS. See
   [Windows](#windows).
 - **Dual-Layer Reveal**: not listed for 16:9 (full-frame portrait art crops). *Wipe stops at* applies to the wipe

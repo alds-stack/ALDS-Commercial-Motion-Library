@@ -48,14 +48,26 @@ at that commit when someone runs it.
 - The sounds are computed from models of recordings released under CC0 or a public-domain dedication
   (BigSoundBank, CC0 uploads on Freesound, Kenney, VCSL, VSCO-2 CE, Karoryfer). earshot credits each recording in
   its `earshot/data/*/CREDITS.md` files. No recording and no file from earshot's repository is stored here.
-- These terms were read from earshot's `LICENSE`, `README.md` and credits files at that commit. The individual
-  source pages were not opened.
+- These terms were read from earshot's `LICENSE`, `README.md` and credits files at that commit.
+- Checked again in Phase 3A (December 2026), from the package uv fetched at that commit:
+  - its `LICENSE` is the MIT licence;
+  - running `make-sfx.mjs` reproduced the 17 WAV files, `manifest.json` and `source.json` byte for byte;
+  - every one of the 17 sounds was followed through earshot's source to the recording models it is built from,
+    and all 943 entries in earshot's four credits files say CC0 or public domain; none names another licence;
+  - BigSoundBank's licence page and one of its sound pages were opened and both say CC0.
+  The Freesound and Kenney pages were not opened one by one. For those recordings the CC0 status rests on
+  earshot's credits, which cite each page.
 
 ## Remotion
 
 Rendering uses [Remotion](https://www.remotion.dev/), which has its own license: free for individuals and small
 teams, while companies above Remotion's threshold need a company license. Check
 https://github.com/remotion-dev/remotion/blob/main/LICENSE.md before producing client work commercially.
+
+Read in Phase 3A from `LICENSE.md` at the pinned version's tag (v4.0.484): the free licence covers individuals,
+for-profit organisations with up to three employees, and non-profits, and allows making videos commercially.
+Anything larger needs the company licence. Remotion's terms can change between versions; read the file for the
+version you install.
 
 ## External motion references (Phase 2A)
 

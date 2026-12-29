@@ -91,6 +91,11 @@ about 43 ms (1.3 frames) after its timeline position: 2048 samples at 48 kHz, th
 `references/sound-design.md` §4.6 documents for this pipeline. The README's placement rule subtracts one frame for
 it. Timing was measured by cross-correlating the decoded MP4 audio with each source file.
 
+**Later change (Phase 3A).** The table above is the export as it was when this check ran. MP4 exports now get
+their audio start corrected after the render, so a sound plays on its timeline position and the README's rule no
+longer subtracts a frame. See "Sound and picture in MP4 exports" in the [README](../../README.md) and the
+measurement in `alds/catalog/audio-sync.json`.
+
 The frames chosen were shot starts, to test the pipeline; they are not a sound design. The check project and its
 MP4 are not committed (`alds/out/` is ignored).
 
