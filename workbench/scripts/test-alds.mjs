@@ -1567,6 +1567,7 @@ test("Project files: the editor's own exports and the bundled projects are read 
     assert.equal(read.ok, true, `${p.name}: ${read.detail ?? ""}`);
     assert.deepEqual(read.project, p, `${p.name}: nothing is added, removed or changed`);
     assert.deepEqual(read.unknownCards, [], `${p.name}: every card is in the library`);
+    assert.deepEqual(read.repairedIds, [], `${p.name}: every clip and track already has an id of its own`);
   }
 });
 
@@ -1640,6 +1641,166 @@ test("Project files: a saved project the preview cannot draw does not load at st
   assert.equal(fine.storage.has(`${STORE_KEY}-unreadable`), false);
 });
 
+// —— ids: the editor finds a clip or a track by its id, so two that share one were selected, changed and deleted
+// together. A file or a saved project with shared ids keeps every clip and track; each later holder of an id
+// gets a new one, the same one every time, and the editor says so. ——
+const idProject = (tracks) => ({ name: "Shared ids", fps: 30, width: 1080, height: 1920, tracks });
+const idClip = (id, label, start = 0) => ({ ...(id === undefined ? {} : { id }), cardId: "alds-cta-offer", start, duration: 30, inOffset: 0, speed: 1, opacity: 1, scale: 1, x: 0, y: 0, props: {}, label });
+const idsOf = (project) => project.tracks.map((t) => t.clips.map((c) => c.id));
+const labelsOf = (project) => project.tracks.map((t) => t.clips.map((c) => c.label));
+const sharedIds = () =>
+  idProject([
+    { id: "t1", name: "Shots", clips: [idClip("c1", "first"), idClip("c1", "second", 30)] },
+    { id: "t1", name: "Captions", clips: [idClip("c1", "third", 60)] },
+  ]);
+
+test("Project ids: two clips in one track that share an id are both kept, and the later one gets a new id", () => {
+  const read = projectFile.readProjectFile(idProject([{ id: "t1", name: "Shots", clips: [idClip("c1", "first"), idClip("c1", "second", 30), idClip("c2", "third", 60)] }]), knownCard);
+  assert.equal(read.ok, true, read.detail);
+  assert.deepEqual(idsOf(read.project), [["c1", "c1-2", "c2"]]);
+  assert.deepEqual(labelsOf(read.project), [["first", "second", "third"]], "no clip is dropped or reordered");
+  assert.deepEqual(read.repairedIds, [{ kind: "clip", from: "c1", to: "c1-2", at: "track “Shots”, clip 2" }]);
+});
+
+test("Project ids: clips in different tracks that share an id are both kept, and the later one gets a new id", () => {
+  const read = projectFile.readProjectFile(
+    idProject([
+      { id: "t1", name: "Shots", clips: [idClip("c1", "upper")] },
+      { id: "t2", name: "Captions", clips: [idClip("c9", "other"), idClip("c1", "lower", 30)] },
+    ]),
+    knownCard,
+  );
+  assert.equal(read.ok, true, read.detail);
+  assert.deepEqual(idsOf(read.project), [["c1"], ["c9", "c1-2"]]);
+  assert.deepEqual(labelsOf(read.project), [["upper"], ["other", "lower"]]);
+  assert.deepEqual(read.repairedIds, [{ kind: "clip", from: "c1", to: "c1-2", at: "track “Captions”, clip 2" }]);
+});
+
+test("Project ids: two tracks that share an id are both kept with their clips, and the later one gets a new id", () => {
+  const read = projectFile.readProjectFile(
+    idProject([
+      { id: "t1", name: "Shots", clips: [idClip("a", "upper")] },
+      { id: "t1", name: "Captions", clips: [idClip("b", "lower")] },
+    ]),
+    knownCard,
+  );
+  assert.equal(read.ok, true, read.detail);
+  assert.deepEqual(read.project.tracks.map((t) => [t.id, t.name, t.clips.length]), [["t1", "Shots", 1], ["t1-2", "Captions", 1]]);
+  assert.deepEqual(read.repairedIds, [{ kind: "track", from: "t1", to: "t1-2", at: "track 2 “Captions”" }]);
+});
+
+test("Project ids: a new id never lands on an id the file uses anywhere else, before or after it", () => {
+  const read = projectFile.readProjectFile(
+    idProject([
+      { id: "t1", name: "Shots", clips: [idClip("c1-2", "holds the first candidate"), idClip("c1", "first"), idClip("c1", "second", 30)] },
+      { id: "t2", name: "Captions", clips: [idClip("c1-3", "holds the next candidate, later in the file")] },
+    ]),
+    knownCard,
+  );
+  assert.deepEqual(idsOf(read.project), [["c1-2", "c1", "c1-4"], ["c1-3"]]);
+});
+
+test("Project ids: clips without an id and clips that share one never end up with the same id", () => {
+  const file = () =>
+    idProject([
+      { name: "Shots", clips: [idClip(undefined, "a"), idClip("clip-1", "b"), idClip("clip-1", "c"), idClip(undefined, "d"), idClip("", "e"), idClip(7, "f")] },
+      { name: "More", clips: [idClip(undefined, "g")] },
+    ]);
+  const read = projectFile.readProjectFile(file(), knownCard);
+  const ids = idsOf(read.project).flat();
+  assert.deepEqual(labelsOf(read.project), [["a", "b", "c", "d", "e", "f"], ["g"]], "every clip is still there");
+  assert.equal(new Set(ids).size, 7, `seven clips, seven ids: ${ids.join(", ")}`);
+  assert.equal(ids[1], "clip-1", "the first clip to hold an id keeps it");
+  assert.ok(ids.every((id) => typeof id === "string" && id), "every id is text");
+  assert.equal(new Set(read.project.tracks.map((t) => t.id)).size, 2, "tracks without an id get different ones");
+  assert.deepEqual(idsOf(projectFile.readProjectFile(file(), knownCard).project).flat(), ids, "the same file gets the same ids every time");
+});
+
+test("Project ids: a clip and a track may share an id, and ids that are already their own are never touched", () => {
+  const p = idProject([{ id: "intro", name: "Shots", clips: [idClip("intro", "same id as its track"), idClip("intro-2", "looks like a new id")] }]);
+  const read = projectFile.readProjectFile(JSON.parse(JSON.stringify(p)), knownCard);
+  assert.deepEqual(read.project, p, "nothing is changed");
+  assert.deepEqual(read.repairedIds, [], "nothing is reported");
+});
+
+test("Project ids: the warning names each clip and track that got a new id, and shortens a long list", () => {
+  const repairs = [
+    { kind: "clip", from: "c1", to: "c1-2", at: "track “Shots”, clip 2" },
+    { kind: "track", from: "t1", to: "t1-2", at: "track 2 “Captions”" },
+  ];
+  assert.equal(projectFile.listRepairedIds(repairs), "track “Shots”, clip 2 (“c1” → “c1-2”); track 2 “Captions” (“t1” → “t1-2”)");
+  const many = Array.from({ length: 9 }, (_, i) => ({ kind: "clip", from: "c", to: `c-${i + 2}`, at: `track “A”, clip ${i + 2}` }));
+  const text = projectFile.listRepairedIds(many);
+  assert.match(text, /clip 7 \(“c” → “c-7”\) … \+3$/, "six are named and the other three are counted");
+  const { STRINGS } = load(path.join(wb, "src/i18n.ts"));
+  for (const locale of ["en", "zh", "ru"])
+    for (const key of ["alds.import.repairedIds", "alds.start.repairedIds"]) assert.match(STRINGS[locale][key] ?? "", /\{list\}/, `${locale}: ${key} carries the list`);
+});
+
+test("Project ids: a saved project with shared ids starts with every clip, and select, edit, delete and undo act on one clip", () => {
+  const { store } = bootStore({ saved: sharedIds(), search: "" });
+  const s = () => store.useStore.getState();
+  assert.deepEqual(labelsOf(s().project), [["first", "second"], ["third"]], "nothing is dropped at start");
+  const [first, second] = s().project.tracks[0].clips;
+  const third = s().project.tracks[1].clips[0];
+  s().select(second.id);
+  assert.equal(store.findClip(s().project, s().selectedClipId).clip.label, "second", "the selected clip is the one that was clicked");
+  assert.equal(new Set([first.id, second.id, third.id]).size, 3, "three clips, three ids");
+  s().updateClip(third.id, { start: 200 });
+  assert.deepEqual(s().project.tracks.flatMap((t) => t.clips.map((c) => c.start)), [0, 30, 200], "an edit changes one clip");
+  s().removeClip(second.id);
+  assert.deepEqual(labelsOf(s().project), [["first"], ["third"]], "deleting one clip leaves the others");
+  s().undo();
+  assert.deepEqual(labelsOf(s().project), [["first", "second"], ["third"]], "Undo brings back exactly that clip");
+  assert.deepEqual(idsOf(s().project), [[first.id, second.id], [third.id]], "with the ids it had");
+});
+
+test("Project ids: a saved project with two tracks that share an id keeps both, and track actions reach the right one", () => {
+  const { store } = bootStore({ saved: sharedIds(), search: "" });
+  const s = () => store.useStore.getState();
+  const lower = s().project.tracks[1];
+  s().addClip("alds-cta-offer", lower.id, 300);
+  assert.deepEqual(s().project.tracks.map((t) => t.clips.length), [2, 2], "a clip dropped on the lower track lands on the lower track");
+  s().toggleTrackHidden(lower.id);
+  assert.deepEqual(s().project.tracks.map((t) => !!t.hidden), [false, true], "hiding the lower track hides the lower track");
+  s().removeTrack(lower.id);
+  assert.deepEqual(s().project.tracks.map((t) => t.name), ["Shots"], "deleting one track leaves the other");
+});
+
+test("Project ids: after such a start the saved copy is the corrected one, the earlier text is kept aside, and the warning is handed over once", () => {
+  const { store, storage } = bootStore({ saved: sharedIds(), search: "" });
+  const saved = JSON.parse(storage.get(STORE_KEY));
+  assert.deepEqual(idsOf(saved), [["c1", "c1-2"], ["c1-3"]], "a reload starts from ids that are each clip's own");
+  assert.deepEqual(saved.tracks.map((t) => t.id), ["t1", "t1-2"]);
+  assert.deepEqual(JSON.parse(storage.get(`${STORE_KEY}-before-id-repair`)), sharedIds(), "the project as it was saved is kept under a second key");
+  assert.equal(store.takeStartupRepairs().length, 3, "two clips and one track got new ids");
+  assert.deepEqual(store.takeStartupRepairs(), [], "the warning is shown once");
+  const again = bootStore({ saved, search: "" });
+  assert.deepEqual(again.store.useStore.getState().project, saved, "the corrected project reloads unchanged");
+  assert.deepEqual(again.store.takeStartupRepairs(), [], "and is not reported a second time");
+  assert.equal(again.storage.has(`${STORE_KEY}-before-id-repair`), false, "a project with nothing to correct writes no second copy");
+});
+
+test("Project ids: a full browser store does not stop a project with shared ids from opening with every clip", () => {
+  const storage = new Map([[STORE_KEY, JSON.stringify(sharedIds())]]);
+  const refused = [];
+  const localStorage = {
+    getItem: (k) => storage.get(k) ?? null,
+    setItem: (k) => {
+      refused.push(k);
+      throw new Error("QuotaExceededError");
+    },
+  };
+  const window = { location: { search: "", pathname: "/" }, addEventListener() {}, history: { replaceState() {} }, confirm: () => true };
+  const store = makeLoader({ globals: { window, localStorage } })(path.join(wb, "src/store.ts"));
+  const p = store.useStore.getState().project;
+  assert.equal(p.name, "Shared ids", "the saved project opens, not the demo project");
+  assert.deepEqual(labelsOf(p), [["first", "second"], ["third"]]);
+  assert.deepEqual(idsOf(p), [["c1", "c1-2"], ["c1-3"]]);
+  assert.ok(refused.includes(`${STORE_KEY}-before-id-repair`), "it tried to keep the saved text first");
+  assert.equal(storage.get(STORE_KEY), JSON.stringify(sharedIds()), "and what was saved is still there, untouched");
+});
+
 // —— finding the new work in the ALDS tab ——
 test("ALDS tab: the ALDS zero can spin project is offered next to the demo commercials and opens as the file's own data", () => {
   assert.ok(Array.isArray(alds.ALDS_PROJECTS), "alds/src/index.ts exports ALDS_PROJECTS");
@@ -1651,6 +1812,7 @@ test("ALDS tab: the ALDS zero can spin project is offered next to the demo comme
   for (const x of alds.ALDS_PROJECTS) {
     assert.ok(x.name && x.summary, `${x.id}: has a name and a one-line summary`);
     assert.equal(projectFile.readProjectFile(JSON.parse(JSON.stringify(x.project)), knownCard).unknownCards.length, 0, `${x.id}: every card is in the library`);
+    assert.deepEqual(projectFile.readProjectFile(JSON.parse(JSON.stringify(x.project)), knownCard).repairedIds, [], `${x.id}: every clip and track has an id of its own (the ALDS tab opens the file as it is)`);
     assert.equal(alds.ALDS_COMMERCIALS.some((c) => c.id === x.id), false, `${x.id}: not also a demo commercial`);
   }
   const { store, log } = bootStore({ saved: savedProject(), search: "", answer: true });

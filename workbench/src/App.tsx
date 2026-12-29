@@ -3,10 +3,10 @@ import { LibraryPanel } from "./panels/LibraryPanel";
 import { Inspector } from "./panels/Inspector";
 import { PreviewPanel } from "./preview/PreviewPanel";
 import { Timeline } from "./timeline/Timeline";
-import { resetProject, resolveAldsLink, useStore } from "./store";
+import { resetProject, resolveAldsLink, takeStartupRepairs, useStore } from "./store";
 import { aldsExportError } from "./alds/bridge";
 // ALDS: Import checks a project file before it replaces the current project
-import { listUnknownCards, readProjectFile } from "./alds/project-file";
+import { listRepairedIds, listUnknownCards, readProjectFile } from "./alds/project-file";
 import { CARDS } from "./cards/registry";
 import { seekTo, togglePlay } from "./playerRef";
 import { projectEndFrame } from "./types";
@@ -206,8 +206,13 @@ export const App: React.FC = () => {
   const setLocale = useLocale((s) => s.setLocale);
   useEffect(() => applyLocaleToDocument(locale), [locale]);
   // ALDS R2: a `?alds=<id>` link over saved work asks once, after the saved project is on screen
+  // ALDS: and a saved project whose clips or tracks shared an id says once which ones got a new id
   useEffect(() => {
-    const h = window.setTimeout(resolveAldsLink, 0);
+    const h = window.setTimeout(() => {
+      const repaired = takeStartupRepairs();
+      if (repaired.length) window.alert(t("alds.start.repairedIds", { list: listRepairedIds(repaired) }));
+      resolveAldsLink();
+    }, 0);
     return () => window.clearTimeout(h);
   }, []);
   const project = useStore((s) => s.project);
@@ -273,6 +278,8 @@ export const App: React.FC = () => {
           return;
         }
         useStore.getState().setProject(read.project);
+        // ALDS: clips or tracks that shared an id all open, each later one under a new id; say which
+        if (read.repairedIds.length) window.alert(t("alds.import.repairedIds", { list: listRepairedIds(read.repairedIds) }));
         if (read.unknownCards.length) window.alert(t("alds.import.unknownCards", { list: listUnknownCards(read.unknownCards) }));
       } catch {
         window.alert(t("import.invalid"));

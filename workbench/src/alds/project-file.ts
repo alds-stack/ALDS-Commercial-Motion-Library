@@ -5,12 +5,25 @@
 // The check reads; it never rewrites a file. A project written by Export JSON passes through value for value.
 // A hand-written file may leave out the neutral clip values (offset 0, speed 1, full opacity, no move); those
 // are filled in the copy that opens.
+//
+// Ids: the editor finds a clip, and a track, by its id. Two clips that share one are selected, changed and
+// deleted together, so in the copy that opens every clip has an id no other clip has, and every track an id no
+// other track has. The first holder keeps the id; each later one gets `id-2`, `id-3`, … (the first that the
+// file does not use anywhere). No clip or track is dropped, and the caller is told what was renamed.
 import type { ClipData, ProjectData } from "../types";
 
 export type ProjectProblem = "not-a-project" | "no-frame" | "bad-track" | "bad-clip";
+/** A clip or track that shared its id with an earlier one and was given a new id. */
+export interface IdRepair {
+  kind: "clip" | "track";
+  from: string;
+  to: string;
+  /** Where it is, in words: `track “Shots”, clip 2` or `track 2 “Captions”`. */
+  at: string;
+}
 export type ProjectReading =
   | { ok: false; problem: ProjectProblem; detail: string }
-  | { ok: true; project: ProjectData; unknownCards: { cardId: string; clips: number }[] };
+  | { ok: true; project: ProjectData; unknownCards: { cardId: string; clips: number }[]; repairedIds: IdRepair[] };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -35,14 +48,29 @@ export const readProjectFile = (value: unknown, isKnownCard: (cardId: string) =>
     if (typeof t.id === "string") taken.add(t.id);
     if (Array.isArray(t.clips)) for (const c of t.clips) if (isObj(c) && typeof c.id === "string") taken.add(c.id);
   }
-  const freshId = (prefix: string) => {
-    for (let n = 1; ; n++) {
-      const id = `${prefix}-${n}`;
+  /** The first of `stem-from`, `stem-(from+1)`, … that nothing in the file holds and nothing here has given out. */
+  const firstFree = (stem: string, from: number) => {
+    for (let n = from; ; n++) {
+      const id = `${stem}-${n}`;
       if (!taken.has(id)) {
         taken.add(id);
         return id;
       }
     }
+  };
+  const repairedIds: IdRepair[] = [];
+  // Clips and tracks are looked up separately, so a clip may share an id with a track; that was always fine.
+  const held = { clip: new Set<string>(), track: new Set<string>() };
+  /** The id this clip or track opens with: its own if it has one that no earlier one holds. */
+  const idFor = (kind: IdRepair["kind"], id: unknown, at: string): string => {
+    if (typeof id !== "string" || !id) return firstFree(kind, 1);
+    if (!held[kind].has(id)) {
+      held[kind].add(id);
+      return id;
+    }
+    const to = firstFree(id, 2);
+    repairedIds.push({ kind, from: id, to, at });
+    return to;
   };
 
   const unknown = new Map<string, number>();
@@ -63,20 +91,27 @@ export const readProjectFile = (value: unknown, isKnownCard: (cardId: string) =>
       if (c.props !== undefined && !isObj(c.props)) wrong.push("props");
       if (wrong.length) return stop("bad-clip", `${at}: ${wrong.join(", ")}`);
       const clip = { ...c } as Obj;
-      if (typeof clip.id !== "string" || !clip.id) clip.id = freshId("clip");
+      clip.id = idFor("clip", clip.id, at);
       for (const [k, neutral] of NEUTRAL) if (clip[k] === undefined) clip[k] = neutral;
       if (clip.props === undefined) clip.props = {};
       const cardId = c.cardId as string;
       if (!isKnownCard(cardId)) unknown.set(cardId, (unknown.get(cardId) ?? 0) + 1);
       clips.push(clip as unknown as ClipData);
     }
-    tracks.push({ ...t, id: typeof t.id === "string" && t.id ? t.id : freshId("track"), name: trackName, clips } as ProjectData["tracks"][number]);
+    tracks.push({ ...t, id: idFor("track", t.id, `track ${ti + 1} “${trackName}”`), name: trackName, clips } as ProjectData["tracks"][number]);
   }
   return {
     ok: true,
     project: { ...value, tracks } as unknown as ProjectData,
     unknownCards: [...unknown].map(([cardId, clips]) => ({ cardId, clips })),
+    repairedIds,
   };
+};
+
+/** The list shown when ids were corrected: `track “Shots”, clip 2 (“c1” → “c1-2”); track 2 “Captions” (“t1” → “t1-2”)`. */
+export const listRepairedIds = (repairs: IdRepair[], max = 6): string => {
+  const shown = repairs.slice(0, max).map((r) => `${r.at} (“${r.from}” → “${r.to}”)`);
+  return repairs.length > max ? `${shown.join("; ")} … +${repairs.length - max}` : shown.join("; ");
 };
 
 /** The list shown after Import when some clips will draw nothing: `card-a (2 clips), card-b (1 clip)`. */

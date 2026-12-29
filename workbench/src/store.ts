@@ -11,12 +11,20 @@ import { upgradeLegacyTheme } from './theme';
 // ALDS: `?alds=<commercial id>` opens a demo commercial; with a saved project it asks first (resolveAldsLink)
 import { ALDS_COMMERCIALS, ALDS_PROJECTS } from "@alds/src/index";
 // ALDS: a saved project the preview cannot draw must not load (see alds/project-file.ts)
-import { readProjectFile } from "./alds/project-file";
+import { readProjectFile, type IdRepair } from "./alds/project-file";
 import { t } from "./i18n";
 
 export { projectDuration } from "./types";
 
 const STORAGE_KEY = "shotcraft-workbench-project-v1";
+
+// ALDS: clips and tracks of the saved project that shared an id and got a new one at start. App shows them once.
+let startupRepairs: IdRepair[] = [];
+export const takeStartupRepairs = (): IdRepair[] => {
+  const repairs = startupRepairs;
+  startupRepairs = [];
+  return repairs;
+};
 
 const loadSaved = (): ProjectData | null => {
   try {
@@ -25,7 +33,19 @@ const loadSaved = (): ProjectData | null => {
       // ALDS: the same check as Import. A project without a frame size or with a clip the timeline cannot
       // place would blank the editor on every start; its text is kept under a second key, not thrown away.
       const read = readProjectFile(JSON.parse(raw), () => true);
-      if (read.ok) return read.project;
+      if (read.ok) {
+        if (read.repairedIds.length) {
+          // The corrected project is saved at once (below), so the text as it was saved is kept first. A full
+          // store must not stop the project from opening: the correction itself drops nothing.
+          try {
+            localStorage.setItem(`${STORAGE_KEY}-before-id-repair`, raw);
+          } catch {
+            /* storage full */
+          }
+          startupRepairs = read.repairedIds;
+        }
+        return read.project;
+      }
       localStorage.setItem(`${STORAGE_KEY}-unreadable`, raw);
     }
   } catch {
@@ -420,7 +440,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") flushSave();
 });
 // 按清单重新导入的工程立即落盘：否则不改任何东西就刷新会退回旧存档
-if (initial.imported) flushSave();
+// ALDS: so is a saved project whose shared ids were corrected at start, or every reload would correct it again
+if (initial.imported || startupRepairs.length) flushSave();
 
 export const resetProject = () => {
   useStore.getState().setProject(demoProject());
