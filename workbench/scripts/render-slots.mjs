@@ -102,7 +102,7 @@ const withLock = (dir, fn) => {
       }
       continue;
     }
-    if (Date.now() > deadline) throw new Error(`the render slot lock ${lock} stays taken; if no render is starting, delete that folder`);
+    if (Date.now() > deadline) throw new Error(`the lock folder ${lock} stays taken; if no render is starting, delete it`);
     sleep(20);
   }
   try {
@@ -115,6 +115,9 @@ const withLock = (dir, fn) => {
     }
   }
 };
+
+// ALDS Phase 3A.1: the same process check and folder lock guard each render's output (render-output.mjs)
+export { alive as processAlive, withLock as withDirLock };
 
 /** Live entries in `dir`; removes the ones whose process has ended. Call inside the lock. */
 const liveEntries = (dir) => {

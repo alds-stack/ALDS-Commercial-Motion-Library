@@ -21,17 +21,22 @@
 // machine you export on. It measures what a decoder that follows the file plays; it cannot tell you how a
 // particular player or social platform treats the file, and nobody listens to anything here.
 //
+// One run at a time: a second run is refused while the first is measuring (its probe renders and settings
+// file are in alds/out/audio-sync/), and the record is replaced in one step.
+//
 // Needs: workbench dependencies installed (cd workbench && npm install), ffmpeg on PATH.
 // Offline / sandboxed machines: set REMOTION_BROWSER_EXECUTABLE to a chrome-headless-shell.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyAacStartFix, installedRemotionVersion, readMp4Timing } from "../../workbench/scripts/audio-sync.mjs";
 import { exportPlan } from "../../workbench/scripts/export-plan.mjs";
+import { claimOutput } from "../../workbench/scripts/render-output.mjs";
 import { prepareRenderPublic } from "../../workbench/scripts/render-public.mjs";
 import { waitForRenderSlot } from "../../workbench/scripts/render-slots.mjs";
+import { writeFileAtomic } from "../../workbench/scripts/replace-file.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const wb = join(repo, "workbench");
@@ -160,16 +165,32 @@ const lagOf = (label, clicks) => {
 };
 const describe = (lag) => (lag === 0 ? "on their frames" : `${Math.abs(lag)} samples (${((Math.abs(lag) / RATE) * 1000).toFixed(2)} ms, ${((Math.abs(lag) / RATE) * FPS).toFixed(2)} frames) ${lag > 0 ? "late" : "early"}`);
 
-mkdirSync(outDir, { recursive: true });
-run(process.execPath, [join(wb, "scripts", "gen-index.mjs")], { cwd: wb });
-const { dir: renderPublic, cleanup: dropRenderPublic } = prepareRenderPublic(wb, "audio-sync");
-const propsFile = join(outDir, "probe.props.json");
+// Preparation. A step that fails stops here with its reason: a measurement from a stale card index, or
+// beside another run writing the same probe files, would be recorded as if it were good.
+const index = run(process.execPath, [join(wb, "scripts", "gen-index.mjs")], { cwd: wb, encoding: "utf8" });
+if (index.status !== 0) {
+  const said = String(index.error?.message ?? (index.stderr || index.stdout) ?? "").trim().split("\n").slice(-8).join("\n");
+  fail(`the card index could not be built (workbench/scripts/gen-index.mjs), so nothing was measured.\n${said}`);
+}
+// One run at a time (workbench/scripts/render-output.mjs): the working folder of the first probe is this
+// run's hold on alds/out/audio-sync/ and keeps its settings file. The probe renders themselves are scratch
+// measurements, rendered again on every run and written in place.
+const job = claimOutput(join(outDir, "probe.mp4"), { label: "verify-audio-sync" });
+if (!job.ok) fail(job.message);
+let dropRenderPublic = () => {};
 let heldSlot = null;
 process.on("exit", () => {
   dropRenderPublic();
-  rmSync(propsFile, { force: true });
   heldSlot?.release();
+  job.release();
 });
+let renderPublic;
+try {
+  ({ dir: renderPublic, cleanup: dropRenderPublic } = prepareRenderPublic(wb, "audio-sync"));
+} catch (e) {
+  fail(`workbench/public could not be copied for the render: ${e?.message ?? e}`);
+}
+const propsFile = job.file("props.json");
 writeProbeWav(join(renderPublic, PROBE_FILE));
 
 // The Workbench export's own arguments for each format (workbench/scripts/export-plan.mjs).
@@ -233,6 +254,11 @@ const record = {
   environment: { os: `${os.type()} ${os.release()} (${process.platform} ${process.arch})`, node: process.version, decoder: `ffmpeg ${ffmpegVersion}` },
 };
 if (write) {
-  writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
+  // one step: a write that fails part-way leaves the previous record, which the export's correction reads, whole
+  try {
+    writeFileAtomic(recordFile, `${JSON.stringify(record, null, 2)}\n`);
+  } catch (e) {
+    fail(`${relative(repo, recordFile).split("\\").join("/")} could not be updated (${e?.message ?? e}); it is unchanged.`);
+  }
   console.log(`Recorded in ${relative(repo, recordFile)} (files kept in ${relative(repo, outDir)}/).`);
 } else console.log("--no-write: the record was not updated.");

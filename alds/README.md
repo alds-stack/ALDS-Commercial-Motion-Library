@@ -420,6 +420,37 @@ the second one after the first shows render progress: each script first refreshe
 links in `public/`, which a render reads while it starts. Folders left behind by a killed render are removed after
 24 hours.
 
+**A render does not touch its output until it is finished** (`workbench/scripts/render-output.mjs`, Phase 3A.1).
+Every render works in a folder of its own beside its output, named `<output>-rendering/` (for example
+`alds/out/projects/alds-zero-can-spin.mp4-rendering/`). Its settings file, the video being encoded and its contact
+sheet are written there. The finished file or frame folder gets its final name only after the render and the audio
+start correction have succeeded. This holds for Workbench exports, `render-project.mjs`, `render-commercials.mjs`
+and `verify-presets.mjs`:
+
+- A render that fails, is refused a render slot or is interrupted leaves the previous MP4, PNG sequence and
+  contact sheet exactly as they were. In the Workbench's `exports/` folder a failed export leaves no file at all.
+- A second render of the same output is refused while the first is running. The message names the other render,
+  its project file and its process. Renders of different outputs still run side by side.
+- After Ctrl-C, `render-project.mjs` removes its working folder at once. After a crash or a killed process the
+  folder stays until the next render into the same output folder removes it (its process is gone). A folder held
+  from another computer, on a shared drive, is never removed automatically; the message says which folder to
+  delete once you know that render is gone.
+- While a render runs, the previous output and the new one exist together. Replacing a large PNG sequence
+  therefore needs disk room for both for a moment. Publishing is a rename, so nothing is copied and it takes no
+  measurable time.
+- If the previous output cannot be replaced because another program has it open (a player on Windows), it is
+  left as it is and the finished render is kept beside it as `<name>.new.mp4` (a frame folder: `<name>.new`).
+
+`render-project.mjs` names its output after the project file. Two files called `promo.json` in different folders
+therefore share one output: rendered one after the other, the second replaces the first; started together, the
+second is refused. Give one of them its own output with `--name=client-b-promo`. A ProRes render now writes its
+contact sheet to `<name>-sheet-alpha.jpg`, so it no longer replaces the MP4's `<name>-sheet.jpg`.
+
+One limit comes from Remotion's command line (4.0.484): it will not write a PNG sequence into a folder whose full
+path contains a dot. `render-project.mjs` now says so before it renders. If the dot is in the project's file name,
+`--name=` solves it. If it is in the path of the checkout (a Windows user folder such as `C:\Users\first.last\`),
+export the sequence from the Workbench, which passes a short relative path, or use `--format=prores`.
+
 **Upstream cards in another frame size** (for example a 16:9 shot in a 9:16 project) are drawn exactly as before
 this library was added. To letterbox or crop one, select the clip and set **Fit in frame** to *Fit inside*,
 *Fill* or *Stretch*. *Original (as before)* is the default.
@@ -499,7 +530,8 @@ node alds/scripts/render-project.mjs alds/projects/alds-zero-can-spin.json
 renders a saved project file (the JSON from **Export JSON**, or one in `alds/projects/`) with the same settings as
 the Workbench export, to `alds/out/projects/`. Add `--format=prores`, `--format=png-seq` or `--format=still
 --frame=59` for the other export formats and `--scale=0.5` for a draft. It checks the project's sound, video and
-image files first and names any that are missing.
+image files first and names any that are missing. The output is named after the project file; `--name=<name>`
+gives it another name ([what a render leaves on disk](#export)).
 
 ```bash
 node alds/scripts/verify-audio-sync.mjs
