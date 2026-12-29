@@ -347,23 +347,30 @@ yet judged by ear either. Listen before you use one in a client video. The six d
 | `pop` | a door falling shut, deep and short | something appears | 6 f | 1 f |
 | `tick` | the top of a mechanical key | a small arrival, a counter step | 2 f | 0 f |
 | `click` | a mouse button | a cursor click | 4 f | 0 f |
-| `type` | a mechanical key pressed softly | typed text | 9 f | 0 f |
+| `type` | a mechanical key pressed softly | typed text | 9 f | 1 f |
 | `shutter` | a camera shutter | a snapshot, a confirmation | 11 f | 3 f |
 | `hit` | a stick swung into a heavy bag dropped | under a headline | 14 f | 7 f |
 | `impact` | a car door with the bag under it | a hard landing | 16 f | 8 f |
 | `drop` | a heavy bag on a deep thud | the beat after a stop | 7 f | 1 f |
-| `riser` | a breath of air growing to a cut | the build before a reveal | 45 f | 44 f |
+| `riser` | a breath of air growing to a cut | the build before a reveal | 45 f | 43 f |
 | `swell` | a slam played backwards | into a reveal | 36 f | 35 f |
 | `glint` | a sword drawn, only its edge | a highlight or shine | 11 f | 6 f |
 | `success` | a click | a confirmed action | 9 f | 0 f |
-| `sting` | air played backwards into a low hit | a short reveal | 24 f | 20 f |
-| `logo` | a heavy bag dropped, low and short | under the logo | 14 f | 9 f |
+| `sting` | air played backwards into a low hit | a short reveal | 24 f | 19 f |
+| `logo` | a heavy bag dropped, low and short | under the logo | 14 f | 10 f |
 
-Lengths and *Loudest at* are frames at 30 fps.
+Lengths and *Loudest at* are frames at 30 fps. *Loudest at* is the middle of the loudest 5 ms of the shipped file,
+rounded to a frame. It was measured again in Phase 3A.1
+([evidence, section 6](docs/evidence/sfx-earshot.md#6-where-the-loudest-moment-is-measured-again-in-phase-3a1));
+before that the column repeated earshot's own figures, and `type`, `riser`, `sting` and `logo` each moved by one
+frame. It is a measured starting point and nobody has approved it by ear. For `riser`, `success` and `logo`, other
+ways of measuring land more than a frame away, so set those three by listening. The kit's `manifest.json` does
+not hold these positions: it lists each sound's length and loudness level only.
 
 **Landing a sound on a frame.** A sound's loudest moment comes some frames after the clip starts (last column). To
 land a sound on frame F, start its clip at F − *Loudest at*. Example: `hit` under a headline that lands on frame 30
-starts at frame 23. MP4 exports play sound where the timeline shows it
+starts at frame 23. Clips start on whole frames, so the sound can sit up to half a frame (17 ms) off the measured
+moment. MP4 exports play sound where the timeline shows it
 ([sound and picture in MP4 exports](#alds-zero-sound-and-hit-effect)); before Phase 3A they played it 1.3 frames
 late and this rule subtracted one more frame. The upstream guide
 [references/sound-design.md](../references/sound-design.md) §4.6 still subtracts that delay in project code

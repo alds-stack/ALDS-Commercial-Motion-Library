@@ -54,8 +54,9 @@ clipping, DC). Two runs on this machine gave byte-identical files; that is not c
 | `logo.wav` | `logo/bag` | 0.47 s | 0.30 s | 0.30 s | −8.5 dBFS | −21.0 LUFS |
 
 All files: 48 kHz, stereo, 16-bit PCM. *Length*, *Sample peak at* and *Peak* were measured here from the files;
-*Loudest at* and *Loudness* are earshot's own figures. The two timing columns differ for `riser` and `success`;
-the README table uses earshot's.
+*Loudest at* and *Loudness* are earshot's own figures. The two timing columns differ for `riser` and `success`.
+Until Phase 3A.1 the README table used earshot's column. Those figures are stored in no committed file and could
+not be reproduced from the shipped files, so the README now uses the measured column of section 6.
 
 ## 4. Sound tab
 
@@ -99,7 +100,67 @@ measurement in `alds/catalog/audio-sync.json`.
 The frames chosen were shot starts, to test the pipeline; they are not a sound design. The check project and its
 MP4 are not committed (`alds/out/` is ignored).
 
-## 6. Not checked
+## 6. Where the loudest moment is (measured again in Phase 3A.1)
+
+**`manifest.json` holds no position in time.** Its fields per sound are `name`, `file`, `files`, `sound` (the
+design), `dur_s`, `lufs_max`, `loop`, `ok` and `member`. `lufs_max` is a level: the highest loudness a meter would
+show for the sound (K-weighted, 400 ms windows, as earshot defines it). Recomputed from the files it matches the
+manifest within 0.1 LU for all 17. The custom-sound notes (`alds/public/sfx/custom/<name>.json`) hold `dur_s`,
+`peak_dbfs` and `lufs_max`, and no position either. Until this pass the only timing figures were the two columns
+of section 3, in this document and (rounded to frames) in the README.
+
+`python3 alds/docs/evidence/phase3a1/measure-sfx-timing.py alds/public/sfx/film` (numpy only, 0.4 s, writes
+nothing) measures each shipped file four ways. Frames at 30 fps, counted from the start of the file:
+
+| File | Length | Sample peak | Loudest 5 ms | Loudest 50 ms, K-weighted | Onset | README *Loudest at*: was → now |
+|---|---|---|---|---|---|---|
+| `whoosh` | 9.2 | 1.34 | 1.30 | 1.32 | 0.01 | 1 |
+| `whoosh_soft` | 12.6 | 9.01 | 9.20 | 8.80 | 0.70 | 9 |
+| `slide` | 9.5 | 7.14 | 7.18 | 6.99 | 0.38 | 7 |
+| `pop` | 5.9 | 0.82 | 0.82 | 1.31 | 0.16 | 1 |
+| `tick` | 2.1 | 0.10 | 0.28 | 0.76 | 0.02 | 0 |
+| `click` | 3.9 | 0.16 | 0.19 | 0.76 | 0.04 | 0 |
+| `type` | 9.0 | 0.40 | 0.61 | 0.90 | 0.09 | 0 → **1** |
+| `shutter` | 10.8 | 3.01 | 3.02 | 2.36 | 0.12 | 3 |
+| `hit` | 13.9 | 7.10 | 7.25 | 6.55 | 2.59 | 7 |
+| `impact` | 15.8 | 7.51 | 7.67 | 8.07 | 4.15 | 8 |
+| `drop` | 6.5 | 0.61 | 0.92 | 1.22 | 0.07 | 1 |
+| `riser` | 45.0 | 41.04 | 42.68 | 43.32 | 0.33 | 44 → **43** |
+| `swell` | 36.0 | 35.32 | 35.27 | 34.91 | 0.62 | 35 |
+| `glint` | 10.7 | 5.74 | 5.75 | 5.69 | 1.37 | 6 |
+| `success` | 9.2 | 3.03 | 0.38 | 0.89 | 0.14 | 0 |
+| `sting` | 24.4 | 19.61 | 19.04 | 18.68 | 5.71 | 20 → **19** |
+| `logo` | 14.2 | 8.88 | 9.98 | 9.20 | 1.66 | 9 → **10** |
+
+- **Sample peak:** the one largest sample. Exact and repeatable, but one sample long (1/48000 s), so a short spike
+  decides it. In `success` the largest sample comes 2.7 frames after the click that carries the sound's energy;
+  in `riser` it comes 1.6 frames before the loudest stretch.
+- **Loudest 5 ms:** the middle of the 5 ms window with the most energy. It is the definition earshot uses for its
+  own `peak_s`, and this script's figures equal earshot's own function run on the same files, to two decimals of a
+  frame. **The README column is now this figure, rounded to a frame.**
+- **Loudest 50 ms, K-weighted:** the same idea with a longer window and the filter loudness meters use, which
+  counts low rumble less and the range the ear is most sensitive to more.
+- **Onset:** where the sound first comes within 30 dB of its loudest millisecond. For a sound that builds (`hit`,
+  `impact`, `sting`, `logo`, the risers) it is frames earlier than any of the three above.
+
+What the table shows:
+
+- The first three agree within one frame for 14 of the 17 sounds. They spread 1.1 frames for `logo`, 2.3 for
+  `riser` and 2.7 for `success`.
+- Four README entries moved by one frame. Only `riser` disagreed with every measurement before (44, where the
+  three round to 41, 43 and 43). For `type`, `sting` and `logo` the old figure equals one of the three
+  measurements rounded; they moved because the column now follows one stated definition.
+- None of these columns is "the moment the sound is heard". Where a listener places a hit depends on how the
+  sound rises, and for a sound with a slow rise it can lie anywhere between the onset and the loudest stretch.
+  That needs an ear. **These are measurements; no sync point here was approved by listening.**
+- A project places clips on whole frames, so a sound can sit up to half a frame (16.7 ms at 30 fps) off any of
+  these positions.
+
+The file that would hold approved positions for a future cue helper is described in the
+[Phase 3A assessment](../PHASE-3A-ASSESSMENT.md) (section 11.4). It does not exist yet, and `manifest.json` was not
+changed: earshot writes that file and `make-sfx.mjs` replaces it on every run.
+
+## 7. Not checked
 
 - **How any sound sounds.** No listening here, and earshot's README says its film and motion sounds "have been
   measured but not yet judged by anyone".
