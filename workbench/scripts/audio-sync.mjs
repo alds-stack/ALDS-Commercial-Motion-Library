@@ -7,15 +7,25 @@
 // are exact, so they are never touched.
 //
 // The correction is the one ffmpeg's own muxer makes when it knows the delay: the sound track's edit list
-// starts after the start-up samples. Three header fields change (the edit, the sound track's length, the
-// movie's length); the file keeps its size and no media byte is read or written.
+// starts after the start-up samples. Four numbers in three header boxes change (the edit's start and length,
+// the sound track's length, the movie's length); the file keeps its size and no media byte changes. Nothing
+// is re-encoded or re-muxed.
 //
 // Nothing is assumed: the number of samples comes from alds/catalog/audio-sync.json, which the measuring
 // script writes, and it is applied only while the installed Remotion is the measured one and the file has
 // the measured layout. Anything else is left alone, with a message saying why.
-import { closeSync, existsSync, fstatSync, fsyncSync, openSync, readFileSync, readSync, writeSync } from "node:fs";
+//
+// The correction is a transaction (Phase 3A.1). The four numbers used to be written into the export itself,
+// one after the other; a failure after the first write left the file half corrected while the result said
+// "not corrected", and a second attempt then took the file for a corrected one. Now the export is never
+// opened for writing: a copy beside it is corrected, checked against the export byte for byte (it must differ
+// in the four numbers and nowhere else, and read as a file that needs no further correction), and only then
+// renamed over the export, which replaces it in one step. Any failure removes the copy and leaves the export
+// exactly as rendered.
+import { closeSync, constants, copyFileSync, existsSync, fstatSync, fsyncSync, openSync, readFileSync, readSync, rmSync, writeSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { LOCKED, renameWithRetry } from "./replace-file.mjs";
 
 /** Set to "off" to leave exports exactly as Remotion writes them. */
 export const AUDIO_SYNC_ENV = "ALDS_AUDIO_SYNC";
@@ -272,29 +282,127 @@ export function planAacStartFix(timing, primingSamples) {
   };
 }
 
+const fieldBytes = (w) => {
+  const b = Buffer.alloc(w.bytes);
+  if (w.bytes === 8) b.writeBigUInt64BE(BigInt(w.value));
+  else b.writeUInt32BE(w.value);
+  return b;
+};
+
+/** Write all of `buf` at `position`. A write that stores only a part is continued; one that stores nothing throws. */
+const writeAll = (fd, buf, position) => {
+  for (let done = 0; done < buf.length; ) {
+    const n = writeSync(fd, buf, done, buf.length - done, position + done);
+    if (!(n > 0)) throw Object.assign(new Error("the disk stored nothing more (is it full?)"), { code: "ENOSPC" });
+    done += n;
+  }
+};
+
+/** Read up to `length` bytes at `position`, continuing after a short read. Returns how many arrived. */
+const readFull = (fd, buf, length, position) => {
+  let done = 0;
+  while (done < length) {
+    const n = readSync(fd, buf, done, length - done, position + done);
+    if (!(n > 0)) break;
+    done += n;
+  }
+  return done;
+};
+
 /**
- * Correct one file in place. Never throws; on any doubt the file is left exactly as it is.
+ * Is `copy` the same file as `original` except for the planned numbers in the planned places?
+ * Both files are read once, a megabyte at a time. Throws what the file system throws.
+ */
+const differsOnlyAsPlanned = (original, copy, writes) => {
+  const CHUNK = 1 << 20;
+  const a = openSync(original, "r");
+  let b;
+  try {
+    b = openSync(copy, "r");
+    const size = fstatSync(a).size;
+    if (fstatSync(b).size !== size) return false;
+    const expected = Buffer.alloc(CHUNK);
+    const actual = Buffer.alloc(CHUNK);
+    const planned = writes.map((w) => ({ at: w.offset, bytes: fieldBytes(w) }));
+    for (let at = 0; at < size; at += CHUNK) {
+      const n = readFull(a, expected, Math.min(CHUNK, size - at), at);
+      if (n <= 0 || readFull(b, actual, n, at) !== n) return false;
+      for (const w of planned) {
+        // the part of this field that lies in this chunk, if any
+        const from = Math.max(w.at, at);
+        const to = Math.min(w.at + w.bytes.length, at + n);
+        if (from < to) w.bytes.copy(expected, from - at, from - w.at, to - w.at);
+      }
+      if (expected.compare(actual, 0, n, 0, n) !== 0) return false;
+    }
+    return true;
+  } finally {
+    closeSync(a);
+    if (b !== undefined) closeSync(b);
+  }
+};
+
+/**
+ * Correct one file. Never throws. The file is replaced by its corrected copy in one step, or it is left
+ * exactly as it is: it is never written to, so a failure at any point cannot leave it half corrected.
  * @param {string} file an .mp4 written by the Remotion CLI
  * @param {number} primingSamples the measured start-up, in samples of the sound track
+ * @param {{ retryDelayMs?: number }} [options] how long to wait between tries when the file is locked (Windows)
  */
-export function applyAacStartFix(file, primingSamples) {
+export function applyAacStartFix(file, primingSamples, { retryDelayMs } = {}) {
   const plan = planAacStartFix(readMp4Timing(file), primingSamples);
   if (plan.status !== "corrected") return plan;
-  let fd;
-  try {
-    fd = openSync(file, "r+");
-    for (const w of plan.writes) {
-      const b = Buffer.alloc(w.bytes);
-      if (w.bytes === 8) b.writeBigUInt64BE(BigInt(w.value));
-      else b.writeUInt32BE(w.value);
-      writeSync(fd, b, 0, w.bytes, w.offset);
+  // Beside the export, so that taking its place is a rename within one folder.
+  const copy = `${file}.audio-start-${process.pid}.tmp`;
+  const unchanged = (code, what, e) => {
+    try {
+      rmSync(copy, { force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+      // locked (Windows): a stray copy is left; the export itself is still as rendered
     }
+    return not("skipped", code, `Audio start not corrected: ${what}${e ? ` (${e?.code ?? e?.message ?? e})` : ""}. The export is unchanged.`);
+  };
+
+  // 1. The working copy. Where the file system can share data between files (APFS, Btrfs, XFS, ReFS) this
+  //    takes no time and no room; elsewhere it is an ordinary copy and needs room for the file once more.
+  try {
+    copyFileSync(file, copy, constants.COPYFILE_FICLONE);
+  } catch (e) {
+    return unchanged("copy-failed", "a working copy of the export could not be made", e);
+  }
+
+  // 2. The four numbers go into the copy, and the copy to disk.
+  let fd;
+  let writeError = null;
+  try {
+    fd = openSync(copy, "r+");
+    for (const w of plan.writes) writeAll(fd, fieldBytes(w), w.offset);
     fsyncSync(fd);
   } catch (e) {
-    return not("skipped", "write-failed", `Audio start not corrected: the file could not be updated (${e?.code ?? e?.message ?? e}).`);
-  } finally {
-    if (fd !== undefined) closeSync(fd);
+    writeError = e;
   }
+  if (fd !== undefined)
+    try {
+      closeSync(fd); // some file systems report a failed write only here
+    } catch (e) {
+      writeError ??= e;
+    }
+  if (writeError) return unchanged("write-failed", "the corrected copy could not be written", writeError);
+
+  // 3. The copy is checked before it replaces anything: the export's bytes with the four planned numbers and
+  //    nothing else, and a header that reads as already corrected (so it can never be corrected twice).
+  try {
+    const again = planAacStartFix(readMp4Timing(copy), primingSamples);
+    if (!differsOnlyAsPlanned(file, copy, plan.writes) || again.code !== "already-signalled")
+      return unchanged("check-failed", "the corrected copy did not pass its check (it must differ from the export in the four timing numbers only)");
+  } catch (e) {
+    return unchanged("check-failed", "the corrected copy could not be checked", e);
+  }
+
+  // 4. One rename replaces the export. On Windows a file that is open elsewhere cannot be replaced: a short
+  //    lock (virus scanner, indexer) is waited out, a lasting one (a player) leaves the export as rendered.
+  const stuck = renameWithRetry(copy, file, { delayMs: retryDelayMs });
+  if (stuck) return unchanged("replace-failed", LOCKED.has(stuck.code) ? "the export is open in another program and could not be replaced" : "the export could not be replaced", stuck);
   return { status: plan.status, code: plan.code, message: plan.message };
 }
 

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createRequire } from "node:module";
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import { createHash } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
@@ -1498,6 +1498,185 @@ test("Audio start: an export applies only the delay that was measured for the in
   assert.equal(rate.status, "skipped", "another sample rate than the measured one");
   for (const name of ["export-alpha.mov", "frame.png"]) assert.equal(run(fresh(name)).status, "not-needed", `${name}: only .mp4 files are looked at`);
   assert.equal(audioSync.AUDIO_SYNC_ENV, "ALDS_AUDIO_SYNC");
+});
+
+// —— ALDS Phase 3A.1: the correction is a transaction ——
+// It used to write its four numbers into the export itself, one after the other. A failure after the first
+// write left that field changed while the result said "not corrected". These tests break the file system at
+// every stage (node:fs itself is made to fail, so they do not depend on how the correction is written) and
+// require the export to be byte-for-byte what the encoder wrote whenever the result is not "corrected".
+/** Run `fn` while some node:fs functions misbehave; they are always put back. `patches`: name → (real) => stand-in. */
+const withBrokenFs = (patches, fn) => {
+  const real = {};
+  for (const [name, make] of Object.entries(patches)) {
+    real[name] = fs[name];
+    fs[name] = make(real[name]);
+  }
+  syncBuiltinESMExports();
+  try {
+    return fn();
+  } finally {
+    Object.assign(fs, real);
+    syncBuiltinESMExports();
+  }
+};
+const diskError = (code, what) => Object.assign(new Error(`${code}: ${what}`), { code });
+const renderedExport = () => mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 });
+/** What a correct result is: the rendered bytes with the planned numbers in the planned places, and nothing else. */
+const correctedBytes = (t, rendered) => {
+  const plan = audioSync.planAacStartFix(audioSync.readMp4Timing(tmpMp4(t, rendered)), 2048);
+  const out = Buffer.from(rendered);
+  for (const w of plan.writes) w.bytes === 8 ? out.writeBigUInt64BE(BigInt(w.value), w.offset) : out.writeUInt32BE(w.value, w.offset);
+  return out;
+};
+/** The export is exactly as rendered, nothing was left beside it, and it can still be corrected. */
+const assertUntouched = (t, file, rendered, r, code, why) => {
+  assert.equal(r.status, "skipped", `${why}: ${r.message}`);
+  assert.equal(r.code, code, `${why}: ${r.message}`);
+  assert.match(r.message, /^Audio start not corrected: .+ The export is unchanged\.$/, why);
+  assert.deepEqual(fs.readFileSync(file), rendered, `${why}: not one byte of the export changed`);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), [path.basename(file)], `${why}: no working copy is left beside the export`);
+  assert.equal(audioSync.applyAacStartFix(file, 2048).status, "corrected", `${why}: the same file is still correctable afterwards`);
+  assert.deepEqual(fs.readFileSync(file), correctedBytes(t, rendered));
+};
+
+test("Audio start: a correction that fails at any of its four header writes leaves the export exactly as rendered", (t) => {
+  const rendered = renderedExport();
+  assert.equal(audioSync.planAacStartFix(audioSync.readMp4Timing(tmpMp4(t, rendered)), 2048).writes.length, 4);
+  for (let failAt = 1; failAt <= 4; failAt++) {
+    const file = tmpMp4(t, rendered);
+    let writes = 0;
+    const r = withBrokenFs({ writeSync: (real) => (...a) => {
+      if (++writes === failAt) throw diskError("EIO", "i/o error, write");
+      return real(...a);
+    } }, () => audioSync.applyAacStartFix(file, 2048));
+    assert.match(r.message, /EIO/);
+    assertUntouched(t, file, rendered, r, "write-failed", `write ${failAt} of 4 failed`);
+  }
+});
+
+test("Audio start: a write that stores only part of a field is finished, and one that stores nothing is a failure", (t) => {
+  const rendered = renderedExport();
+  // the system stores 2 of the 4 bytes of the second field and says so: the rest must follow
+  const part = tmpMp4(t, rendered);
+  let writes = 0;
+  const finished = withBrokenFs({ writeSync: (real) => (fd, buf, offset, length, position) =>
+    ++writes === 2 ? real(fd, buf, offset, 2, position) : real(fd, buf, offset, length, position),
+  }, () => audioSync.applyAacStartFix(part, 2048));
+  assert.equal(finished.status, "corrected", finished.message);
+  assert.deepEqual(fs.readFileSync(part), correctedBytes(t, rendered), "every byte of every field arrived");
+  assert.equal(writes, 5, "the remaining two bytes were written by a further call");
+
+  // a full disk: the third write stores nothing and reports no error
+  const none = tmpMp4(t, rendered);
+  writes = 0;
+  const r = withBrokenFs({ writeSync: (real) => (...a) => (++writes >= 3 ? 0 : real(...a)) }, () => audioSync.applyAacStartFix(none, 2048));
+  assertUntouched(t, none, rendered, r, "write-failed", "a write that stored nothing");
+});
+
+test("Audio start: a correction whose working copy cannot be made, completed or saved leaves the export exactly as rendered", (t) => {
+  const rendered = renderedExport();
+  const stages = {
+    "no room for the working copy": ["copy-failed", { copyFileSync: () => () => { throw diskError("ENOSPC", "no space left on device, copyfile"); } }],
+    "the working copy was cut short": ["check-failed", { copyFileSync: (real) => (from, to, ...rest) => {
+      real(from, to, ...rest);
+      fs.truncateSync(to, fs.statSync(to).size - 7);
+    } }],
+    "the working copy could not be saved to disk": ["write-failed", { fsyncSync: () => () => { throw diskError("EIO", "i/o error, fsync"); } }],
+    "closing the working copy reported a late write error": ["write-failed", { closeSync: (real) => (fd) => {
+      real(fd);
+      if (closed++ === 1) throw diskError("EIO", "i/o error, close"); // the first close is the reader's, the second the working copy's
+    } }],
+  };
+  let closed = 0;
+  for (const [why, [code, patches]] of Object.entries(stages)) {
+    const file = tmpMp4(t, rendered);
+    closed = 0;
+    const r = withBrokenFs(patches, () => audioSync.applyAacStartFix(file, 2048));
+    assertUntouched(t, file, rendered, r, code, why);
+  }
+});
+
+test("Audio start: the corrected copy is checked before it replaces the export, so a write that lies changes nothing", (t) => {
+  const rendered = renderedExport();
+  const lies = {
+    // the disk says "written" but stores other bytes in the third field
+    "a field holds other bytes than were written": (real) => (fd, buf, offset, length, position) =>
+      real(fd, ++writes === 3 ? Buffer.from(buf).fill(0x55) : buf, offset, length, position),
+    // or stores a field somewhere else in the file, damaging what was there
+    "a field landed in the wrong place": (real) => (fd, buf, offset, length, position) =>
+      real(fd, buf, offset, length, ++writes === 4 ? 40 : position),
+  };
+  let writes = 0;
+  for (const [why, writeSync] of Object.entries(lies)) {
+    const file = tmpMp4(t, rendered);
+    writes = 0;
+    const r = withBrokenFs({ writeSync }, () => audioSync.applyAacStartFix(file, 2048));
+    assertUntouched(t, file, rendered, r, "check-failed", why);
+  }
+
+  // a copy whose header cannot be read back is not trusted either, even though its bytes compare equal
+  const file = tmpMp4(t, rendered);
+  let reads = 0;
+  const r = withBrokenFs({ openSync: (real) => (target, flags, ...rest) => {
+    if (flags === "r" && String(target).endsWith(".tmp") && reads++ === 0) throw diskError("EIO", "i/o error, open");
+    return real(target, flags, ...rest);
+  } }, () => audioSync.applyAacStartFix(file, 2048));
+  assert.equal(reads > 0, true, "the corrected copy was read back");
+  assertUntouched(t, file, rendered, r, "check-failed", "the corrected copy could not be read back");
+});
+
+test("Audio start: an export that cannot be replaced is left as rendered; a short lock on it is waited out", (t) => {
+  const rendered = renderedExport();
+  // Windows: the export is open in a player, or the virus scanner still has it. The rename fails for as long as it is.
+  const open = tmpMp4(t, rendered);
+  let tries = 0;
+  const stuck = withBrokenFs({ renameSync: () => () => {
+    tries++;
+    throw diskError("EPERM", "operation not permitted, rename");
+  } }, () => audioSync.applyAacStartFix(open, 2048, { retryDelayMs: 1 }));
+  assert.ok(tries > 1, "the rename was tried again before giving up");
+  assert.match(stuck.message, /open in another program/);
+  assertUntouched(t, open, rendered, stuck, "replace-failed", "the export stayed locked");
+
+  // a lock that goes away: the correction lands
+  const brief = tmpMp4(t, rendered);
+  tries = 0;
+  const landed = withBrokenFs({ renameSync: (real) => (from, to) => {
+    if (++tries <= 2) throw diskError(tries === 1 ? "EBUSY" : "EPERM", "resource busy or locked, rename");
+    return real(from, to);
+  } }, () => audioSync.applyAacStartFix(brief, 2048, { retryDelayMs: 1 }));
+  assert.equal(landed.status, "corrected", landed.message);
+  assert.deepEqual(fs.readFileSync(brief), correctedBytes(t, rendered));
+  assert.deepEqual(fs.readdirSync(path.dirname(brief)), ["export.mp4"]);
+
+  // an error that waiting cannot cure is not retried
+  const other = tmpMp4(t, rendered);
+  tries = 0;
+  const failed = withBrokenFs({ renameSync: () => () => {
+    tries++;
+    throw diskError("EROFS", "read-only file system, rename");
+  } }, () => audioSync.applyAacStartFix(other, 2048, { retryDelayMs: 1 }));
+  assert.equal(tries, 1);
+  assertUntouched(t, other, rendered, failed, "replace-failed", "the folder is read-only");
+});
+
+test("Audio start: the transaction changes nothing about a successful correction, and the export policy reports a failed one", { skip: process.platform === "win32" && "file modes" }, (t) => {
+  const rendered = renderedExport();
+  const file = tmpMp4(t, rendered);
+  fs.chmodSync(file, 0o640);
+  assert.equal(audioSync.applyAacStartFix(file, 2048).status, "corrected");
+  assert.deepEqual(fs.readFileSync(file), correctedBytes(t, rendered), "exactly the four planned numbers, as before");
+  assert.equal(fs.statSync(file).mode & 0o777, 0o640, "the corrected export keeps the file permissions of the rendered one");
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ["export.mp4"]);
+
+  // through the export policy (what the Workbench and the render scripts call): the failure is reported, the file kept
+  const viaPolicy = tmpMp4(t, rendered);
+  const r = withBrokenFs({ writeSync: () => () => { throw diskError("ENOSPC", "no space left on device, write"); } },
+    () => audioSync.correctExportAudioStart(viaPolicy, { env: {}, record: { remotion: "4.0.484", sampleRate: 48000, aacPrimingSamples: 2048 }, remotionVersion: "4.0.484" }));
+  assert.equal(r.status, "skipped");
+  assert.match(r.message, /^Audio start not corrected: .*ENOSPC.* The export is unchanged\.$/);
+  assert.deepEqual(fs.readFileSync(viaPolicy), rendered);
 });
 
 test("Audio start: the measurement on file was made by real renders with the pinned Remotion", () => {

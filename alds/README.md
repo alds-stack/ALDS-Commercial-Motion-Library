@@ -310,6 +310,14 @@ aligned*. Place a sound on the frame where it should be heard; do not shift it t
   script measures 0 and nothing is corrected.
 - **MOV · ProRes 4444** carries uncompressed sound and was measured exact; it is never touched.
 - `ALDS_AUDIO_SYNC=off` in the environment turns the correction off.
+- The correction cannot damage an export (Phase 3A.1). The rendered file is never written to: a copy beside it
+  gets the four numbers, the copy is compared with the rendered file byte for byte (it must differ in those
+  numbers and nowhere else) and read back as a corrected file, and only then does one rename put it in the
+  rendered file's place. If any step fails (disk full, a write error, the file open in a player on Windows), the
+  copy is removed, the export stays exactly as rendered, and the message says *Audio start not corrected: … The
+  export is unchanged.* The sound of that file is then 42.7 ms late, as rendered. The copy needs room for the file
+  once more for a moment, except on file systems that can share data between files (APFS on a Mac), where it
+  takes neither time nor room.
 - Measured on Linux by decoding with ffmpeg 6.1 and 7.1. A player or editor that ignores MP4 edit lists would
   still play the sound 42.7 ms late; none was tested. Nothing here was judged by ear.
 - An MP4 exported before Phase 3A can be fixed by hand without re-encoding:
