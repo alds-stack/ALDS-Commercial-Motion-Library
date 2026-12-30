@@ -230,6 +230,16 @@ test("an instance that is not there, or whose scene is not in the library, is in
   assert.match(edit.judgeProjectInstance(gone, "x", getScene).reasons.join(" "), /no-such-scene/);
 });
 
+test("picture-only is refused for a scene that has no way to make its sound again", () => {
+  const p = proof("proof-e-hook-reveal");
+  assert.equal(getScene(p.scenes[0].scene).soundGenerator, undefined, "this scene's sounds are ready-made files");
+  const asked = { ...p, scenes: p.scenes.map((i) => ({ ...i, sound: "regenerate" })) };
+  const j = edit.judgeProjectInstance(asked, asked.scenes[0].id, getScene);
+  assert.equal(j.kind, "invalid");
+  assert.equal(j.canMakeSound, false);
+  assert.match(j.reasons.join(" "), /no way to make its sound again/);
+});
+
 // —— changing the source project ——
 
 test("an edit makes a new project and leaves the old one, the other instances and the scene file exactly as they were", () => {
@@ -364,6 +374,12 @@ test("a dragged block snaps by its start or its end to the nearest boundary with
   assert.deepEqual(edit.snapStart(3, 120, [], 5), { start: 3, snappedTo: null });
   assert.deepEqual(edit.snapStart(118, 120, [120, 117], 5), { start: 117, snappedTo: 117 }, "the nearest one wins, not the first in the list");
   assert.deepEqual(edit.snapStart(150.4, 120, edges, 0), { start: 150, snappedTo: null }, "always a whole frame");
+});
+
+test("a boundary that could only be reached by starting before frame 0 does not pull the block there", () => {
+  // the block's end is 2 frames from the boundary at 100, but ending there would mean starting on frame -20
+  assert.deepEqual(edit.snapStart(-18, 120, [100], 5), { start: 0, snappedTo: 0 });
+  assert.deepEqual(edit.snapStart(2, 120, [124], 5), { start: 4, snappedTo: 124 }, "the same pull is taken when it lands on frame 0 or later");
 });
 
 test("the boundaries a block snaps to: frame 0, the playhead, other instances and the project's own clips, never itself", () => {
@@ -831,6 +847,17 @@ test("stale upload: an upload finishing after its scene was removed changes noth
   e.state.removeScene("yuzu");
   const before = history(e);
   slow.resolve("uploads/late.png");
+  assert.deepEqual(await pending, { applied: false, superseded: true, reason: "The scene is no longer in the project." });
+  assertNoStep(e, before, "after the removal");
+});
+
+test("stale upload: a scene removed while its new picture is still being looked at is not reported as changed", async () => {
+  const { e, art, fine } = openArtwork();
+  const looking = deferred();
+  const pending = art.replaceArtwork("yuzu", "labelArt", "alds/demo/label-wrap/cold-brew-tin.svg", { ...fine, check: () => looking.promise });
+  e.state.removeScene("yuzu");
+  const before = history(e);
+  looking.resolve(null);
   assert.deepEqual(await pending, { applied: false, superseded: true, reason: "The scene is no longer in the project." });
   assertNoStep(e, before, "after the removal");
 });

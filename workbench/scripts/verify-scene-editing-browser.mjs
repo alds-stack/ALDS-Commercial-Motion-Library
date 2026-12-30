@@ -821,7 +821,15 @@ if (STATIC) {
     await s.page.reload({ waitUntil: "networkidle" });
     await s.page.waitForSelector(".timeline");
     await selectScene(s, "zero");
-    expect((await artworkOf(s, "labelArt")) === file && s.dialogs.length === 0, "after a reload the artwork is not the uploaded file");
+    // The list of uploaded pictures is fetched after the page is up. Until it is there the picker shows the
+    // file's name as a placeholder entry: the name must be readable at once, and the entry itself soon after.
+    const list = setting(s, "labelArt").locator("[data-image-list]");
+    const named = await list.evaluate((el) => el.options[el.selectedIndex]?.textContent ?? "");
+    expect(named.includes(file.replace(/^uploads\//, "")), `right after a reload the picker reads "${named}", not the uploaded file`);
+    await s.page.waitForFunction(([sel, f]) => document.querySelector(sel)?.value === f, ['[data-scene-setting="labelArt"] [data-image-list]', file], { timeout: 10_000 }).catch(() => {});
+    const shown = await artworkOf(s, "labelArt");
+    const kept = instanceOf(await saved(s), "zero").parameters?.labelArt;
+    expect(shown === file && kept === file && s.dialogs.length === 0, `after a reload the picker shows ${shown} and the saved project holds ${kept}; uploaded: ${file}; messages: ${JSON.stringify(s.dialogs)}`);
     await s.context.close();
     return file;
   });
