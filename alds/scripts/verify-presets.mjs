@@ -11,6 +11,11 @@
 // recorded as "render-verified" in alds/catalog/verification.json, which the Workbench reads
 // for its status badges. A render error (for example a missing image) fails that preset.
 //
+// Each preset is rendered and checked in its own working folder, <id>.mp4-rendering/; its MP4 and sheet in
+// alds/out/verify/ are replaced only when the render finished (workbench/scripts/render-output.mjs). A preset
+// that another process is verifying fails with the reason. verification.json is replaced in one step, so a
+// write that fails part-way leaves the previous record whole.
+//
 // "render-verified" means: renders without error at default settings, 1080×1920 H.264, sampled
 // frames not blank. It does not check layout, other aspect ratios or other machines. Each entry
 // records the machine it was checked on (OS, CPU, graphics, Node and Remotion versions).
@@ -23,13 +28,17 @@
 // Needs: workbench dependencies installed (cd workbench && npm install), ffmpeg/ffprobe.
 // Offline / sandboxed machines: set REMOTION_BROWSER_EXECUTABLE to a chrome-headless-shell.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 // One public/ copy per render (shared with the Workbench export), so parallel renders never delete each other's files
 import { prepareRenderPublic } from "../../workbench/scripts/render-public.mjs";
+// Each render works in a folder of its own beside its output and publishes when finished
+import { claimOutput } from "../../workbench/scripts/render-output.mjs";
+// The record is replaced in one step
+import { writeFileAtomic } from "../../workbench/scripts/replace-file.mjs";
 // WebGL render policy: WebGL presets render in one browser tab and never beside another render (render-slots.mjs)
 import { explainWebglFailure, waitForRenderSlot, webglConcurrency } from "../../workbench/scripts/render-slots.mjs";
 
@@ -72,16 +81,30 @@ for (const f of cardFiles) {
 const targets = ids.filter((id) => !only || only.has(id));
 if (!targets.length) fail("no matching presets");
 
-// Same public/ preparation as the Workbench export: links resolved into real files.
-run(process.execPath, [join(wb, "scripts", "gen-index.mjs")], { cwd: wb });
-const { dir: renderPublic, cleanup: dropRenderPublic } = prepareRenderPublic(wb, "verify-presets");
+// Same public/ preparation as the Workbench export: links resolved into real files. A step that fails stops
+// the run with its reason: a preset verified from a stale card index would be recorded as good.
+const index = run(process.execPath, [join(wb, "scripts", "gen-index.mjs")], { cwd: wb });
+if (index.status !== 0) {
+  const said = String(index.error?.message ?? (index.stderr || index.stdout) ?? "").trim().split("\n").slice(-8).join("\n");
+  fail(`the card index could not be built (workbench/scripts/gen-index.mjs), so nothing was rendered.\n${said}`);
+}
+let renderPublic;
+let dropRenderPublic = () => {};
+try {
+  ({ dir: renderPublic, cleanup: dropRenderPublic } = prepareRenderPublic(wb, "verify-presets"));
+} catch (e) {
+  fail(`workbench/public could not be copied for the render: ${e?.message ?? e}`);
+}
 process.on("exit", dropRenderPublic); // every exit path removes the copy; a killed process leaves it for the 24 h sweep
-mkdirSync(outDir, { recursive: true });
 
-// The render slot this process holds (render-slots.mjs). A wait that gives up returns no slot: the run stops
-// with the reason and holds nothing.
+// The render slot (render-slots.mjs) and the working folder (render-output.mjs) this process holds. A wait
+// that gives up returns no slot: the run stops with the reason and holds nothing.
 let heldSlot = null;
-process.on("exit", () => heldSlot?.release()); // a killed process leaves its slot file, pruned once its process id is gone
+let heldJob = null;
+process.on("exit", () => {
+  heldSlot?.release(); // a killed process leaves its slot file, pruned once its process id is gone
+  heldJob?.release(); // and its working folder, removed by the next render into alds/out/verify
+});
 const holdSlot = (job) => {
   const slot = waitForRenderSlot(job);
   if (!slot.ok) fail(slot.message);
@@ -138,8 +161,22 @@ const cli = join(wb, "node_modules", "@remotion", "cli", "remotion-cli.js");
 const glTabs = webglConcurrency(process.env);
 if (glTabs.warning && targets.some((id) => webgl.has(id))) console.warn(`verify-presets: ${glTabs.warning}`);
 const results = {};
+const dropJob = () => {
+  heldJob?.release();
+  heldJob = null;
+};
 for (const id of targets) {
-  const mp4 = join(outDir, `${id}.mp4`);
+  // This preset's own folder beside its MP4: the render and every check below use the copy in there, and the
+  // MP4 and sheet in alds/out/verify/ are replaced only for a render that finished.
+  const job = claimOutput(join(outDir, `${id}.mp4`), { label: `verify-presets ${id}` });
+  if (!job.ok) {
+    console.log(`• ${id} … FAILED (output in use)`);
+    console.log(job.message);
+    results[id] = { ok: false, reason: "output in use" };
+    continue;
+  }
+  heldJob = job;
+  const mp4 = job.staged;
   // one render slot per preset: waits while a WebGL render runs, and a WebGL preset waits for every render
   holdSlot({ webgl: webgl.has(id), label: `verify-presets ${id}` });
   process.stdout.write(`• ${id} … `);
@@ -152,6 +189,7 @@ for (const id of targets) {
     const glError = webgl.has(id) && explainWebglFailure(`${r.stderr ?? ""}\n${r.stdout ?? ""}`.split("\n"));
     if (glError) console.log(glError);
     results[id] = { ok: false, reason: "render failed" };
+    dropJob(); // the earlier MP4 and sheet were never touched
     continue;
   }
   const probe = JSON.parse(
@@ -175,7 +213,15 @@ for (const id of targets) {
     if (ymax - ymin < 24) flat.push(n);
   }
   if (flat.length) checks.push(`flat frames ${flat.join(",")}`);
-  run("ffmpeg", ["-v", "error", "-y", "-i", mp4, "-vf", `select=${picks.map((n) => `eq(n\\,${n})`).join("+")},scale=360:-1,tile=3x1`, "-frames:v", "1", "-q:v", "4", join(outDir, `${id}.jpg`)]);
+  run("ffmpeg", ["-v", "error", "-y", "-i", mp4, "-vf", `select=${picks.map((n) => `eq(n\\,${n})`).join("+")},scale=360:-1,tile=3x1`, "-frames:v", "1", "-q:v", "4", job.file("sheet.jpg")]);
+  // The evidence files take their places together: the MP4 that was checked, then its sheet.
+  const published = job.publish();
+  if (!published.ok) checks.push(published.message);
+  else if (existsSync(job.file("sheet.jpg"))) {
+    const sheet = job.publish(job.file("sheet.jpg"), join(outDir, `${id}.jpg`));
+    if (!sheet.ok) console.log(`\n  (${sheet.message})`);
+  }
+  dropJob();
   const ok = checks.length === 0;
   console.log(ok ? `ok (${st.width}x${st.height} @${fps}fps, ${frames} frames)` : `FAILED (${checks.join("; ")})`);
   results[id] = ok
@@ -194,8 +240,7 @@ if (write) {
   }
   for (const id of Object.keys(presets)) if (!ids.includes(id)) delete presets[id];
   mkdirSync(dirname(verificationFile), { recursive: true });
-  writeFileSync(
-    verificationFile,
+  const record =
     JSON.stringify(
       {
         $comment:
@@ -204,8 +249,13 @@ if (write) {
       },
       null,
       2,
-    ) + "\n",
-  );
+    ) + "\n";
+  // one step: a write that fails part-way (disk full, process ended) leaves the previous record whole
+  try {
+    writeFileAtomic(verificationFile, record);
+  } catch (e) {
+    fail(`${relative(repo, verificationFile).split("\\").join("/")} could not be updated (${e?.message ?? e}); it is unchanged.`);
+  }
   console.log(`updated ${relative(repo, verificationFile)}`);
 }
 const failed = Object.entries(results).filter(([, r]) => !r.ok);

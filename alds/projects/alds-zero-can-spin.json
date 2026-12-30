@@ -1,0 +1,282 @@
+{
+  "name": "ALDS zero · can spin · 9:16",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0B0B0C",
+  "tracks": [
+    {
+      "id": "trk-fx",
+      "name": "Impact FX",
+      "clips": [
+        {
+          "id": "zero-fx",
+          "cardId": "alds-fx-impact-splash",
+          "start": 0,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Hit flash, splash and glints",
+          "props": {
+            "hitAt": 1.95,
+            "cx": 50,
+            "cy": 45.5,
+            "boxW": 47,
+            "boxH": 50,
+            "light": "#FFF4E2",
+            "tint": "#5AA672",
+            "flash": 0.55,
+            "streak": 0.7,
+            "droplets": 40,
+            "dropSize": 1,
+            "seed": 1,
+            "glints": 3,
+            "glintDelay": 1.05,
+            "glintGap": 0.27,
+            "glintSize": 1,
+            "zoomMove": "in-out",
+            "zoomAmount": 1.7,
+            "zoomPeak": 55,
+            "zoomHold": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-can",
+      "name": "Can",
+      "clips": [
+        {
+          "id": "zero-can",
+          "cardId": "alds-pack-label-wrap",
+          "start": 0,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "3D can spin",
+          "props": {
+            "label": "alds/demo/label-wrap/alds-zero-can.svg",
+            "shape": "can",
+            "bodyColor": "#151613",
+            "lidColor": "#B89C74",
+            "showBg": false,
+            "showText": false,
+            "rimColor": "#5AA672",
+            "turns": 1,
+            "spinDur": 2.6,
+            "restAngle": -6,
+            "size": 0.86,
+            "exit": "none",
+            "zoomMove": "in-out",
+            "zoomAmount": 1.7,
+            "zoomPeak": 55,
+            "zoomHold": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-bg",
+      "name": "Background",
+      "clips": [
+        {
+          "id": "zero-water",
+          "cardId": "alds-bg-water-drip",
+          "start": 0,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Dripping water background",
+          "props": {
+            "base": "#0C0D0B",
+            "glow": "#2F6A45",
+            "glowStrength": 0.42,
+            "light": "#E9D6B2",
+            "density": 0.65,
+            "drips": 6,
+            "focus": 0.25,
+            "pool": 0.45,
+            "poolY": 72,
+            "zoomMove": "in-out",
+            "zoomAmount": 1.22,
+            "zoomPeak": 55,
+            "zoomHold": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-sfx-water-bed",
+      "name": "SFX · Water drops",
+      "clips": [
+        {
+          "id": "sfx-water-bed",
+          "cardId": "audio-clip",
+          "start": 0,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Water drops",
+          "props": {
+            "file": "alds/audio/alds-zero/water-bed.wav",
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-sfx-spin-whoosh",
+      "name": "SFX · Spin whoosh",
+      "clips": [
+        {
+          "id": "sfx-spin-whoosh",
+          "cardId": "audio-clip",
+          "start": 0,
+          "duration": 75,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Spin whoosh",
+          "props": {
+            "file": "alds/audio/alds-zero/spin-whoosh.wav",
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-sfx-zoom-riser",
+      "name": "SFX · Push-in riser",
+      "clips": [
+        {
+          "id": "sfx-zoom-riser",
+          "cardId": "audio-clip",
+          "start": 16,
+          "duration": 42,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Push-in riser",
+          "props": {
+            "file": "alds/audio/alds-zero/zoom-riser.wav",
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-sfx-impact",
+      "name": "SFX · Hit + splash",
+      "clips": [
+        {
+          "id": "sfx-impact",
+          "cardId": "audio-clip",
+          "start": 59,
+          "duration": 61,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Hit + splash",
+          "props": {
+            "file": "alds/audio/alds-zero/impact.wav",
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-sfx-can-open",
+      "name": "SFX · Can open + fizz",
+      "clips": [
+        {
+          "id": "sfx-can-open",
+          "cardId": "audio-clip",
+          "start": 75,
+          "duration": 45,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Can open + fizz",
+          "props": {
+            "file": "alds/audio/alds-zero/can-open.wav",
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-sfx-pull-back",
+      "name": "SFX · Pull-back air",
+      "clips": [
+        {
+          "id": "sfx-pull-back",
+          "cardId": "audio-clip",
+          "start": 74,
+          "duration": 45,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Pull-back air",
+          "props": {
+            "file": "alds/audio/alds-zero/pull-back.wav",
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-sfx-sparkle",
+      "name": "SFX · Glint tings",
+      "clips": [
+        {
+          "id": "sfx-sparkle",
+          "cardId": "audio-clip",
+          "start": 91,
+          "duration": 29,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Glint tings",
+          "props": {
+            "file": "alds/audio/alds-zero/sparkle.wav",
+            "volume": 1
+          }
+        }
+      ]
+    }
+  ]
+}

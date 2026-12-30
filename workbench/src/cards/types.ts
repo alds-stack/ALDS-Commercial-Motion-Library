@@ -57,6 +57,8 @@ export interface CardDef {
   kind?: "visual" | "audio" | "video";
   /** 卡片原始时长（帧，按 sourceFps 计）——新 clip 的默认时长 */
   durationInFrames: number;
+  /** ALDS: frame the library thumbnail rests on (default: 45% of the card) */
+  posterFrame?: number;
   /** 卡片编排帧率：durationInFrames 与卡内时序都按它计。缺省 CARD_FPS（demo / 原生卡）；
    *  成片单元卡 = 成片清单的 fps */
   sourceFps?: number;

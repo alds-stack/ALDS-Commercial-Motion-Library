@@ -25,16 +25,49 @@ SIL Open Font License 1.1, taken unmodified from the Fontsource npm packages. Pe
 
 - Product art, logos and marks in `alds/public/{products,brand,clients}` are original placeholder vectors drawn
   for this repository by `alds/scripts/build-placeholder-art.py`.
+- The ALDS zero can label (`alds/public/demo/label-wrap/alds-zero-can.svg`) is original art drawn for this
+  repository. Its lettering was set in the bundled OFL fonts Anton, Montserrat and Space Grotesk and converted to
+  outlines; the "A" tile is the placeholder ALDS mark.
 - "Tessel Goods", "Kilo Labs" and their products are fictional demo brands. The "ALDS Studio" mark is a
   placeholder; replace it with the real ALDS logo through the Brand panel.
-- The demo commercials ship **without music or sound effects**. Upstream BGM in `assets/audio/bgm` keeps its own
-  terms (`assets/audio/ATTRIBUTION.md`); review them before using any track in a client export.
+- The six demo commercials ship **without music or sound effects**. Upstream BGM in `assets/audio/bgm` keeps its
+  own terms (`assets/audio/ATTRIBUTION.md`); review them before using any track in a client export.
+- The sound effects of the ALDS zero spot (`alds/public/audio/alds-zero/`) are synthesised from noise and sine
+  waves by `alds/scripts/build-sfx.py`. No recordings, samples or sound libraries were used; the files are original
+  to this repository and fall under its Apache-2.0 license.
+
+## Sound effects (`alds/public/sfx`)
+
+The WAV files in `alds/public/sfx/film/` were rendered by [earshot](https://github.com/Leonxlnx/earshot) 1.0.0
+(MIT, © 2026 Leon Lin) at commit `7a7f7c5c70d4a763a1eca4b3666af7c77e313f97`, through
+`alds/scripts/make-sfx.mjs`. earshot itself is **not** included in this repository: the script fetches it with uv
+at that commit when someone runs it.
+
+- earshot's licence section says everything it renders belongs to whoever rendered it, free for any use,
+  commercial too, without credit.
+- The sounds are computed from models of recordings released under CC0 or a public-domain dedication
+  (BigSoundBank, CC0 uploads on Freesound, Kenney, VCSL, VSCO-2 CE, Karoryfer). earshot credits each recording in
+  its `earshot/data/*/CREDITS.md` files. No recording and no file from earshot's repository is stored here.
+- These terms were read from earshot's `LICENSE`, `README.md` and credits files at that commit.
+- Checked again in Phase 3A (December 2026), from the package uv fetched at that commit:
+  - its `LICENSE` is the MIT licence;
+  - running `make-sfx.mjs` reproduced the 17 WAV files, `manifest.json` and `source.json` byte for byte;
+  - every one of the 17 sounds was followed through earshot's source to the recording models it is built from,
+    and all 943 entries in earshot's four credits files say CC0 or public domain; none names another licence;
+  - BigSoundBank's licence page and one of its sound pages were opened and both say CC0.
+  The Freesound and Kenney pages were not opened one by one. For those recordings the CC0 status rests on
+  earshot's credits, which cite each page.
 
 ## Remotion
 
 Rendering uses [Remotion](https://www.remotion.dev/), which has its own license: free for individuals and small
 teams, while companies above Remotion's threshold need a company license. Check
 https://github.com/remotion-dev/remotion/blob/main/LICENSE.md before producing client work commercially.
+
+Read in Phase 3A from `LICENSE.md` at the pinned version's tag (v4.0.484): the free licence covers individuals,
+for-profit organisations with up to three employees, and non-profits, and allows making videos commercially.
+Anything larger needs the company licence. Remotion's terms can change between versions; read the file for the
+version you install.
 
 ## External motion references (Phase 2A)
 

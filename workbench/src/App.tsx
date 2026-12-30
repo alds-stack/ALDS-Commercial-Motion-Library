@@ -3,10 +3,12 @@ import { LibraryPanel } from "./panels/LibraryPanel";
 import { Inspector } from "./panels/Inspector";
 import { PreviewPanel } from "./preview/PreviewPanel";
 import { Timeline } from "./timeline/Timeline";
-import { resetProject, resolveAldsLink, useStore } from "./store";
+import { resetProject, resolveAldsLink, takeStartupRepairs, useStore } from "./store";
 import { aldsExportError } from "./alds/bridge";
+// ALDS: Import checks a project file before it replaces the current project
+import { listRepairedIds, listUnknownCards, readProjectFile } from "./alds/project-file";
+import { CARDS } from "./cards/registry";
 import { seekTo, togglePlay } from "./playerRef";
-import type { ProjectData } from "./types";
 import { projectEndFrame } from "./types";
 import { applyLocaleToDocument, LOCALES, useLocale, useT, type Locale } from "./i18n";
 
@@ -59,6 +61,7 @@ const ExportButton: React.FC = () => {
     lastLine?: string;
     output?: string;
     alpha?: string;
+    audio?: string; // ALDS: result of the MP4 audio-start correction
     format?: string;
   } | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -122,6 +125,7 @@ const ExportButton: React.FC = () => {
           </a>
         )}
         {job.alpha && <span className="alds-export-note" title={job.alpha}>{job.alpha}</span>}
+        {job.audio && <span className="alds-export-note" title={job.audio}>{job.audio}</span>}
         <button
           className="btn"
           title={t("export.revealTitle")}
@@ -202,8 +206,13 @@ export const App: React.FC = () => {
   const setLocale = useLocale((s) => s.setLocale);
   useEffect(() => applyLocaleToDocument(locale), [locale]);
   // ALDS R2: a `?alds=<id>` link over saved work asks once, after the saved project is on screen
+  // ALDS: and a saved project whose clips or tracks shared an id says once which ones got a new id
   useEffect(() => {
-    const h = window.setTimeout(resolveAldsLink, 0);
+    const h = window.setTimeout(() => {
+      const repaired = takeStartupRepairs();
+      if (repaired.length) window.alert(t("alds.start.repairedIds", { list: listRepairedIds(repaired) }));
+      resolveAldsLink();
+    }, 0);
     return () => window.clearTimeout(h);
   }, []);
   const project = useStore((s) => s.project);
@@ -261,9 +270,17 @@ export const App: React.FC = () => {
   const importJson = (file: File) => {
     file.text().then((text) => {
       try {
-        const p = JSON.parse(text) as ProjectData;
-        if (!p || !Array.isArray(p.tracks)) throw new Error("bad format");
-        useStore.getState().setProject(p);
+        // ALDS: a file the preview cannot draw is refused with the reason and changes nothing (it used to
+        // replace the project and leave the editor blank on every reload)
+        const read = readProjectFile(JSON.parse(text), (id) => id in CARDS);
+        if (!read.ok) {
+          window.alert(read.problem === "not-a-project" ? t("import.invalid") : t(`alds.import.${read.problem}` as "alds.import.no-frame", { detail: read.detail }));
+          return;
+        }
+        useStore.getState().setProject(read.project);
+        // ALDS: clips or tracks that shared an id all open, each later one under a new id; say which
+        if (read.repairedIds.length) window.alert(t("alds.import.repairedIds", { list: listRepairedIds(read.repairedIds) }));
+        if (read.unknownCards.length) window.alert(t("alds.import.unknownCards", { list: listUnknownCards(read.unknownCards) }));
       } catch {
         window.alert(t("import.invalid"));
       }

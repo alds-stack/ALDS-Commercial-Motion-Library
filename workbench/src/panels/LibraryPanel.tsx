@@ -94,7 +94,8 @@ export const LazyCardLoop: React.FC<{ card: CardDef }> = ({ card }) => {
   const player = useRef<PlayerRef>(null);
   const [hover, setHover] = useState(false);
   const total = Math.max(2, card.durationInFrames);
-  const poster = Math.min(total - 1, Math.round(total * 0.45));
+  // ALDS: a card may name its resting frame (an effect whose 45% frame is empty)
+  const poster = Math.min(total - 1, card.posterFrame ?? Math.round(total * 0.45));
   // .lib-thumb 本身 pointer-events:none（让拖拽落到 .lib-cell 上），悬停监听挂到所属 cell
   useEffect(() => {
     const cell = ref.current?.closest(".lib-cell");

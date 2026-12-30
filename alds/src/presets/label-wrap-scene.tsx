@@ -25,6 +25,7 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { PropField } from "../types";
 import { ALDS_FPS, EASE, clamp01, easeOf, exitOut, exitStyle, lerp, prog } from "../motion";
+import { zoomAt } from "../camera";
 import { textInsets, useFrameBox } from "../layout";
 import { alpha, resolveColor, type BrandKit } from "../brand";
 import { ASSET_TIMEOUT_MS, fontStack } from "../fonts";
@@ -700,7 +701,10 @@ export const LabelWrapScene: React.FC<Props> = (p) => {
   const distEnd = (apparentH * H) / (2 * Math.tan(((fov / 2) * Math.PI) / 180) * prodH);
   const dolly = slider(p, "dolly");
   const dq = prog(t, delay, Math.max(0.5, endSec - delay), EASE.move);
-  const dist = lerp(distEnd / (1 - dolly), distEnd, dq);
+  // zoom move: the camera comes closer round the package centre (the lens shift keeps it at cx, cy), so the
+  // package is drawn again at full resolution rather than enlarged as a picture
+  const zoom = zoomAt({ move: choice(p, "zoomMove"), amount: slider(p, "zoomAmount"), peak: slider(p, "zoomPeak"), hold: slider(p, "zoomHold") }, t, endSec);
+  const dist = lerp(distEnd / (1 - dolly), distEnd, dq) / zoom;
   const scaleNow = distEnd / dist; // on-screen size relative to the end of the dolly
 
   // —— motion (all pure functions of t) ——

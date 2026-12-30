@@ -1,0 +1,28 @@
+{
+ "fps": 30,
+ "width": 1080,
+ "height": 1920,
+ "background": "#0B0B0C",
+ "name": "p3a impact splash",
+ "tracks": [
+  {
+   "id": "t1",
+   "name": "FX",
+   "clips": [
+    {
+     "id": "c1",
+     "cardId": "alds-fx-impact-splash",
+     "start": 0,
+     "duration": 75,
+     "inOffset": 0,
+     "speed": 1,
+     "opacity": 1,
+     "scale": 1,
+     "x": 0,
+     "y": 0,
+     "props": {}
+    }
+   ]
+  }
+ ]
+}

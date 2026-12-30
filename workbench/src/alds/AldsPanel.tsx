@@ -1,7 +1,7 @@
 // ALDS Commercial workspace (library tab): searchable preset catalog with technical status labels,
 // brand profile editor, and the demo commercials.
 import React, { useMemo, useState } from "react";
-import { openAldsCommercial, useStore } from "../store";
+import { openAldsCommercial, openAldsProject, useStore } from "../store";
 import { CARDS } from "../cards/registry";
 import { cardFps } from "../cards/types";
 import { setDragPayload } from "../dnd";
@@ -13,9 +13,9 @@ import { BrandPanel } from "./BrandPanel";
 // Phase 2A: link-only external references, a separate sub-tab so they are never mistaken for presets
 import { ReferencesPanel } from "./ReferencesPanel";
 import { LazyCardLoop } from "../panels/LibraryPanel";
-import { ALDS_COMMERCIALS, commercialEnd } from "@alds/src/index";
+import { ALDS_COMMERCIALS, ALDS_PROJECTS, commercialEnd } from "@alds/src/index";
 
-const CATEGORIES = ["all", "typography", "reveal", "callout", "cta", "endcard", "transition", "background"] as const;
+const CATEGORIES = ["all", "typography", "reveal", "callout", "cta", "endcard", "transition", "effect", "background"] as const;
 const STATUSES: ("all" | AldsStatus)[] = ["all", "render-verified", "editable", "preview", "recipe"];
 const STATUS_SHORT: Record<AldsStatus, string> = { recipe: "Recipe", preview: "Preview", editable: "Editable", "render-verified": "Render-verified" };
 
@@ -148,6 +148,30 @@ const Commercials: React.FC = () => {
                 {t("alds.commercials.open")}
               </button>
               <code className="alds-code" title={t("alds.commercials.cli")}>node alds/scripts/render-commercials.mjs {c.id}</code>
+            </div>
+          </div>
+        );
+      })}
+      <div className="lib-cat">{t("alds.projects.title")}</div>
+      <div className="dim alds-note">{t("alds.projects.note")}</div>
+      {ALDS_PROJECTS.map((x) => {
+        const p = x.project;
+        const sounds = p.tracks.reduce((n, tr) => n + tr.clips.filter((c) => c.cardId === "audio-clip").length, 0);
+        return (
+          <div key={x.id} className="alds-commercial">
+            <div className="alds-commercial-head">
+              <b>{x.name}</b>
+              <span className="dim">
+                {p.width}×{p.height} · {(commercialEnd(p) / p.fps).toFixed(1)}s
+              </span>
+            </div>
+            <div className="dim">{x.summary}</div>
+            <div className="dim">{t("alds.projects.sounds", { n: sounds })}</div>
+            <div className="alds-actions">
+              <button className="btn primary" onClick={() => openAldsProject(x.id)}>
+                {t("alds.commercials.open")}
+              </button>
+              <code className="alds-code" title={t("alds.projects.cli")}>node alds/scripts/render-project.mjs {x.file}</code>
             </div>
           </div>
         );

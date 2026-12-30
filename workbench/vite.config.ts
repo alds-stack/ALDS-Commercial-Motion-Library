@@ -9,6 +9,14 @@ import react from "@vitejs/plugin-react";
 import { prepareRenderPublic } from "./scripts/render-public.mjs";
 // ALDS: WebGL render policy (one browser tab, no render jobs overlapping a WebGL render), shared with the alds/scripts render tools
 import { acquireRenderSlot, explainWebglFailure, projectUsesWebgl, webglConcurrency } from "./scripts/render-slots.mjs";
+// ALDS: export formats and their CLI arguments (shared with alds/scripts/render-project.mjs); a request without `format` is H.264 MP4
+import { exportPlan } from "./scripts/export-plan.mjs";
+// ALDS: an H.264 MP4's AAC sound is played late by the encoder's start-up samples; the finished file's header is corrected
+import { correctExportAudioStart } from "./scripts/audio-sync.mjs";
+// ALDS: a media clip whose file is not in public/ is reported by name before anything renders
+import { describeMissingMedia, missingMediaFiles } from "./scripts/project-check.mjs";
+// ALDS Phase 3A.1: an export works in a folder of its own and its output name appears only when it is complete
+import { claimOutput } from "./scripts/render-output.mjs";
 
 // @proj = 外部成片工程源码（本机经 workbench/proj 符号链接接入，不进库；scripts/open.mjs 负责链接）。
 // 未链接时自动落到 proj-stub 降级实现：工程可构建可运行，素材 tab 显示接入提示。
@@ -30,22 +38,8 @@ type ExportJob = {
   /** ALDS: export format and, for alpha formats, the post-render alpha inspection result */
   format?: string;
   alpha?: string;
-};
-
-/** ALDS: export formats. A request without `format` keeps the original behaviour (H.264 MP4). */
-const exportPlan = (format: unknown, base: string, opts: { frame?: unknown; scale?: unknown }) => {
-  const scale = Number(opts.scale);
-  const scaleArg = Number.isFinite(scale) && scale > 0 && scale < 1 ? [`--scale=${scale}`] : [];
-  switch (format) {
-    case "still":
-      return { cmd: "still", output: `${base}.png`, args: [`--frame=${Math.max(0, Math.round(Number(opts.frame) || 0))}`, "--image-format=png", ...scaleArg], transparent: false };
-    case "png-seq":
-      return { cmd: "render", output: `${base}-alpha-png`, args: ["--sequence", "--image-format=png", ...scaleArg], transparent: true };
-    case "prores":
-      return { cmd: "render", output: `${base}-alpha.mov`, args: ["--codec=prores", "--prores-profile=4444", "--pixel-format=yuva444p10le", "--image-format=png", ...scaleArg], transparent: true };
-    default:
-      return { cmd: "render", output: `${base}.mp4`, args: ["--codec=h264", ...scaleArg], transparent: false };
-  }
+  /** ALDS: what the audio-start correction did to a finished MP4 (absent when there was nothing to correct) */
+  audio?: string;
 };
 
 /** ALDS: inspect the alpha channel of a finished transparent export with ffmpeg (if installed). */
@@ -84,6 +78,8 @@ const renderExportPlugin = (): Plugin => {
     name: "wb-render-export",
     configureServer(server) {
       // 每个任务结束（成功/失败/同步失败）都即时删除 props 文件；启动时清掉历史残留
+      // ALDS Phase 3A.1: an export's settings file now lives in the export's own working folder, so this sweep
+      // only removes what a version before that left; nothing writes exports/.props-*.json any more.
       const exportsDir = path.join(root, "exports");
       if (existsSync(exportsDir)) {
         for (const f of readdirSync(exportsDir)) {
@@ -117,6 +113,12 @@ const renderExportPlugin = (): Plugin => {
               send(400, { error: "缺少工程 JSON" });
               return;
             }
+            // ALDS: sound / video / image clips whose file is missing would fail the render part-way with a download error
+            const missing = missingMediaFiles(project, path.join(root, "public"));
+            if (missing.length) {
+              send(400, { error: describeMissingMedia(missing) });
+              return;
+            }
             // ALDS: render slot (scripts/render-slots.mjs): a WebGL project renders alone, nothing starts beside a
             // WebGL render, across the Workbench and the alds/scripts render tools of every checkout on this machine.
             const webgl = projectUsesWebgl(project);
@@ -133,9 +135,8 @@ const renderExportPlugin = (): Plugin => {
             }
             const releaseSlot: () => void = slot.release;
             const id = Date.now().toString(36);
-            const outDir = path.join(root, "exports");
-            const propsFile = path.join(outDir, `.props-${id}.json`);
-            const dropProps = () => rmSync(propsFile, { force: true });
+            // ALDS Phase 3A.1: removes this export's working folder (settings file, unpublished output); set once it is claimed
+            let dropJob = () => {};
             let dropRenderPublic = () => {};
             // ALDS: once the renderer process has started, its error / close handlers release the slot. Until then every
             // way out releases it (finally below): an early answer, or an unexpected throw such as a synchronous spawn error.
@@ -149,11 +150,26 @@ const renderExportPlugin = (): Plugin => {
               const glTabs = webgl && plan.cmd === "render" ? webglConcurrency(process.env) : null;
               if (glTabs?.warning) console.warn(`[render-slots] ${glTabs.warning}`);
               const output = plan.output;
+              // ALDS Phase 3A.1 (scripts/render-output.mjs): the export renders into its own folder,
+              // exports/<output>-rendering/, which also holds its settings file. The output name appears only
+              // once the render and its audio correction are complete, so a failed or stopped export leaves no
+              // file that looks finished, and no other process can write this output meanwhile.
+              const claim = claimOutput(path.join(root, output), { label: `Workbench export "${String(project.name ?? "project")}"` });
+              if (!claim.ok) {
+                send(claim.busy ? 409 : 500, { error: claim.message });
+                return;
+              }
+              dropJob = claim.release;
+              // A sequence goes to a folder without a dot in its name: Remotion's CLI takes a dot for a file extension.
+              const stagedAbs = body.format === "png-seq" ? claim.file("frames") : claim.staged;
+              // relative to the Workbench folder and with forward slashes on every system, like `output`
+              const staged = path.relative(root, stagedAbs).split(path.sep).join("/");
+              const propsFile = claim.file("props.json");
               try {
-                mkdirSync(outDir, { recursive: true });
                 writeFileSync(propsFile, JSON.stringify({ project, renderExact: true, transparent: plan.transparent }));
               } catch (e) {
-                // ALDS: a failed settings write must not keep the render slot (released below)
+                // ALDS: a failed settings write must not keep the render slot (released below) or the working folder
+                dropJob();
                 send(500, { error: `Could not write the render settings to exports/: ${e instanceof Error ? e.message : String(e)}` });
                 return;
               }
@@ -203,7 +219,7 @@ const renderExportPlugin = (): Plugin => {
                 }
               })();
               if (syncErr) {
-                dropProps();
+                dropJob();
                 job.status = "error";
                 job.lastLine = `素材同步失败（无法解引用 public/）：${syncErr}`;
                 send(500, { error: job.lastLine });
@@ -220,7 +236,7 @@ const renderExportPlugin = (): Plugin => {
                     plan.cmd,
                     "src/remotion/index.ts",
                     "Main",
-                    output,
+                    staged, // ALDS Phase 3A.1: published as `output` when the export is complete
                     `--props=${propsFile}`,
                     `--public-dir=${renderPublic}`,
                     ...plan.args,
@@ -230,7 +246,7 @@ const renderExportPlugin = (): Plugin => {
                 );
                 rendererStarted = true; // ALDS
                 child.on("error", (e: Error) => {
-                  dropProps();
+                  dropJob();
                   dropRenderPublic();
                   releaseSlot(); // ALDS
                   job.status = "error";
@@ -239,16 +255,28 @@ const renderExportPlugin = (): Plugin => {
                 child.stdout.on("data", onChunk);
                 child.stderr.on("data", onChunk);
                 child.on("close", (code) => {
-                  dropProps(); // Remotion CLI 启动时已读完 props，成功失败都不再需要
                   dropRenderPublic();
                   releaseSlot(); // ALDS
-                  job.status = code === 0 ? "done" : "error";
-                  if (code === 0) job.progress = 1;
                   // R6: inspect alpha only after a successful transparent export, and promote an error line
                   // only on failure (a successful export used to be reported with any log line containing "Error")
                   if (code === 0) {
-                    if (plan.transparent) job.alpha = inspectAlpha(path.join(root, output), body.format === "png-seq");
+                    // ALDS Phase 3A.1: everything is done to the export's own copy, and only then does the
+                    // output get its name; an export whose renderer left nothing is an error, not "done"
+                    const alpha = plan.transparent && existsSync(stagedAbs) ? inspectAlpha(stagedAbs, body.format === "png-seq") : undefined;
+                    // ALDS: MP4 only (ProRes carries PCM and is exact); it changes header fields, never the media
+                    const audio = correctExportAudioStart(stagedAbs);
+                    const published = claim.publish(stagedAbs);
+                    if (published.ok) {
+                      job.status = "done";
+                      job.progress = 1;
+                      if (alpha !== undefined) job.alpha = alpha;
+                      if (audio.status !== "not-needed") job.audio = audio.message;
+                    } else {
+                      job.status = "error";
+                      job.lastLine = published.message;
+                    }
                   } else {
+                    job.status = "error";
                     // 把最有信息量的错误行顶到 UI（否则 lastLine 常是堆栈尾行）
                     // ALDS: skip Remotion's code-frame lines ("103 │ … new Error(…)"), which precede the message
                     const err = job.logTail.find((l) => l.includes("Error") && !/^>?\s*\d+\s*[│|]/.test(l));
@@ -258,6 +286,7 @@ const renderExportPlugin = (): Plugin => {
                     const glError = webgl && !job.lastLine.includes("ALDS: ") ? explainWebglFailure(job.logTail) : null;
                     if (glError) job.lastLine = glError;
                   }
+                  dropJob(); // the settings file, and whatever was not published (Remotion CLI 启动时已读完 props，成功失败都不再需要)
                 });
               }
               send(200, { id });
@@ -270,11 +299,7 @@ const renderExportPlugin = (): Plugin => {
                 job.status = "error";
                 job.lastLine = message;
               }
-              try {
-                dropProps();
-              } catch {
-                // removed on the next Workbench start
-              }
+              dropJob(); // never throws; what it cannot delete now is removed by the next export
               dropRenderPublic();
               send(500, { error: message });
             } finally {

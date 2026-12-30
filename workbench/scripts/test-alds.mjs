@@ -3,8 +3,9 @@
 // Run: npm --prefix workbench run test:alds
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { createRequire } from "node:module";
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import { createHash } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
@@ -63,6 +64,8 @@ const ORIGINAL_PRESET_IDS = [
   "alds-cta-offer", "alds-end-lockup", "alds-tr-band-wipe", "alds-tr-iris", "alds-bg-stage",
 ];
 const PILOT_PRESET_IDS = ["alds-reveal-dual-layer", "alds-callout-screenshot-tour", "alds-pack-label-wrap"];
+// Added after Phase 2C.
+const ADDED_PRESET_IDS = ["alds-bg-water-drip", "alds-fx-impact-splash"];
 
 test("curated preset set covers the brief and every preset is schema-editable", () => {
   assert.ok(aldsCards.length >= 8, `expected ≥ 8 ALDS presets, got ${aldsCards.length}`);
@@ -598,7 +601,11 @@ test("2A: references stay out of the preset catalog and filter by text, category
   const refs = load(path.join(wb, "src/alds/references.ts"));
   const bridge = load(path.join(wb, "src/alds/bridge.ts"));
   assert.equal(refs.REFERENCES.length, refsDoc.items.length);
-  assert.deepEqual(aldsCards.map((c) => c.id).sort(), [...ORIGINAL_PRESET_IDS, ...PILOT_PRESET_IDS].sort(), "the 14-preset library: the 11 original presets plus the 3 Phase 2C pilots");
+  assert.deepEqual(
+    aldsCards.map((c) => c.id).sort(),
+    [...ORIGINAL_PRESET_IDS, ...PILOT_PRESET_IDS, ...ADDED_PRESET_IDS].sort(),
+    "the 16-preset library: the 11 original presets, the 3 Phase 2C pilots, the Water Drip background and the Impact Splash effect",
+  );
   assert.ok(!bridge.CATALOG.some((i) => i.cardId.startsWith("ref-")), "no reference in the preset catalog");
   assert.ok(!Object.keys(CARDS).some((id) => id.startsWith("ref-")), "no reference is a card");
   const all = refs.searchReferences(refs.REFERENCES, {});
@@ -870,6 +877,7 @@ test("2C: garbage props (strings for numbers, out-of-range numbers, unknown opti
     ...junk, labelFit: "squash", shape: "bottle", diameter: "wide", bodyHeight: 1e9, coverage: -20, bodyColor: "red", lidColor: 5, finish: "chrome", showBg: "yes", glowColor: null, glow: 9,
     shadow: "on", keyLight: -5, lightSide: "top", rimColor: [], rimLight: NaN, turns: "many", restAngle: 1e9, spinDur: 0, spinEase: "snappy", drift: -50, entrance: "teleport", float: 7,
     tilt: 90, posY: 1e5, dolly: 2, camAngle: "drone", showText: "true", name: {}, camera: "x",
+    zoomMove: "wobble", zoomAmount: "far", zoomPeak: 1e9, zoomHold: -5,
   };
   const cases = [
     ...["wipe", "iris", "split", "lift", "zigzag"].map((style) => ["alds-reveal-dual-layer", "dual-layer-reveal.tsx", "DualLayerReveal", { ...dualJunk, style }, 150]),
@@ -886,7 +894,7 @@ test("2C: garbage props (strings for numbers, out-of-range numbers, unknown opti
           assert.equal(r.thrown, null, `${where}: ${r.thrown}`);
           assert.ok(r.html.length > 1000, `${where}: the frame is drawn`);
           assert.ok(!/NaN|Infinity/.test(r.html), `${where}: no NaN / Infinity in the markup`);
-          assert.ok(!/explode|bouncy|sideways|teleport|rgb\(0,0,0\)/.test(r.html), `${where}: unknown option values are not used`);
+          assert.ok(!/explode|bouncy|sideways|teleport|wobble|rgb\(0,0,0\)/.test(r.html), `${where}: unknown option values are not used`);
         }
 });
 
@@ -1045,4 +1053,931 @@ test("2C: the Wavelet commercial's summary names the camera angle its pack shots
   for (const [word, angle] of [["low", "low"], ["high", "high"], ["eye", "eye"]])
     if (new RegExp(`\\b${word}\\b`, "i").test(c.summary)) assert.ok(angles.includes(angle), `the summary says "${word}" but the pack shots use ${angles.join(", ")}`);
   assert.match(c.summary, /\bhigh angle\b/);
+});
+
+// —— Water Drip background (added after Phase 2C) ——
+const dripAt = (props, frame, { w = 1080, h = 1920 } = {}) =>
+  renderPreset("alds-bg-water-drip", "water-drip.tsx", "WaterDrip", { duration: 120, ...props }, { frame, dur: 120, w, h });
+
+test("Water Drip: a pure function of the frame whose water moves, and every water control changes the drawing", () => {
+  const card = CARDS["alds-bg-water-drip"];
+  assert.equal(card.alds.category, "background");
+  assert.equal(card.durationProp, "duration");
+  assert.ok(!card.alds.webgl, "SVG and CSS only");
+  const a = dripAt({}, 45);
+  assert.equal(a.thrown, null, String(a.thrown));
+  assert.equal(dripAt({}, 45).html, a.html, "the same frame draws the same markup (no Math.random, no clock)");
+  assert.notEqual(dripAt({}, 46).html, a.html, "the next frame differs: the water moves");
+  assert.notEqual(dripAt({ seed: 2 }, 45).html, a.html, "Variation gives another arrangement");
+  const drops = (html) => (html.match(/<ellipse/g) ?? []).length;
+  assert.ok(drops(a.html) > 100, `the default glass carries drops (${drops(a.html)})`);
+  assert.equal(drops(dripAt({ density: 0, runners: 0, drips: 0 }, 45).html), 0, "condensation, running drops and drips off: no drops");
+  for (const [key, value] of [["density", 0.2], ["runners", 0], ["drips", 0], ["dropSize", 1.5], ["speed", 2], ["focus", 0], ["bokeh", 0], ["pool", 0.6], ["sweep", false], ["push", 0]])
+    assert.notEqual(dripAt({ [key]: value }, 45).html, a.html, `${key} changes the frame`);
+});
+
+test("Water Drip: garbage props never throw or reach the markup, at 9:16, 16:9, 1:1 and 4:5", () => {
+  const junk = {
+    base: 5, glow: "teal", glowStrength: "max", glowY: 1e9, grain: NaN, density: -3, runners: "many", drips: 1e6, dropSize: 0, speed: Infinity, focus: -Infinity,
+    seed: "x", light: [], shine: 1e9, sweep: "yes", bokeh: {}, pool: 9, poolY: -40, push: 5,
+    zoomMove: "wobble", zoomAmount: Infinity, zoomPeak: NaN, zoomHold: "long",
+  };
+  for (const duration of [120, "long", -30])
+    for (const frame of [0, 60, 119])
+      for (const [w, h] of [[1080, 1920], [1920, 1080], [1080, 1080], [1080, 1350]]) {
+        const r = dripAt({ ...junk, duration }, frame, { w, h });
+        const where = `${w}x${h} frame ${frame} duration ${duration}`;
+        assert.equal(r.thrown, null, `${where}: ${r.thrown}`);
+        assert.ok(r.html.length > 1000, `${where}: the frame is drawn`);
+        assert.ok(!/NaN|Infinity|teal|wobble/.test(r.html), `${where}: no NaN / Infinity / unknown value in the markup`);
+      }
+});
+
+// —— the ALDS zero can-spin project (alds/projects/alds-zero-can-spin.json, opened with Import JSON) ——
+test("ALDS zero project: a 4 s 9:16 project whose clips use registered cards, real fields and a local label", async () => {
+  const { projectUsesWebgl } = await import(pathToFileURL(path.join(wb, "scripts/render-slots.mjs")).href);
+  const p = JSON.parse(fs.readFileSync(path.join(repo, "alds/projects/alds-zero-can-spin.json"), "utf8"));
+  assert.deepEqual([p.width, p.height, p.fps], [1080, 1920, 30]);
+  assert.ok(Array.isArray(p.tracks), "Import JSON accepts it");
+  assert.equal(alds.commercialEnd(p), 120, "4 seconds");
+  assert.equal(projectUsesWebgl(p), true, "renders under the WebGL policy (one tab)");
+  for (const clip of allClips(p)) {
+    const card = CARDS[clip.cardId];
+    for (const k of ["id", "cardId", "start", "duration", "inOffset", "speed", "opacity", "scale", "x", "y", "props"]) assert.ok(k in clip, `${clip.id}.${k}`);
+    if (card?.kind === "audio") continue; // the SFX tracks, checked in "ALDS zero sound" below
+    assert.ok(card?.alds, `${clip.id}: ${clip.cardId} is an ALDS preset`);
+    const fields = new Map(card.schema.map((f) => [f.key, f]));
+    for (const [key, value] of Object.entries(clip.props)) {
+      const f = fields.get(key);
+      assert.ok(f, `${clip.id}: "${key}" is a field of ${card.name}`);
+      if (f.type === "select") assert.ok(f.options.some((o) => o.value === value), `${clip.id}.${key}: ${value} is an option`);
+      if (f.type === "slider") assert.ok(value >= f.min && value <= f.max, `${clip.id}.${key}: ${value} in range`);
+      if (f.type === "image") assert.ok(fs.existsSync(path.join(repo, "alds/public", value.replace(/^alds\//, ""))), `${clip.id}.${key}: ${value} exists`);
+    }
+  }
+  const can = allClips(p).find((c) => c.cardId === "alds-pack-label-wrap");
+  const water = allClips(p).find((c) => c.cardId === "alds-bg-water-drip");
+  assert.ok(p.tracks.findIndex((t) => t.clips.includes(can)) < p.tracks.findIndex((t) => t.clips.includes(water)), "the can is above the water");
+  assert.equal(can.props.showBg, false, "the can's own backdrop is off, so the water shows");
+  for (const k of ["zoomMove", "zoomPeak", "zoomHold"]) assert.equal(can.props[k], water.props[k], `${k}: the can and the water zoom as one camera`);
+  assert.equal(can.props.zoomMove, "in-out");
+  assert.ok(water.props.zoomAmount > 1 && water.props.zoomAmount < can.props.zoomAmount, "the water zooms less than the can (depth)");
+  assert.equal([can.start, can.duration].join(), [water.start, water.duration].join(), "same clip timing, so the turning point is the same frame");
+});
+
+// —— zoom move (alds/src/camera.ts), shared by Label-Wrap Pack Shot and Water Drip Background ——
+test("Zoom move: zooms in to the amount at the turning point, holds, zooms back out; out-in mirrors it", () => {
+  const cam = load(path.join(wb, "alds-lib/src/camera.ts"));
+  const z = { move: "in-out", amount: 1.7, peak: 55, hold: 0.5 };
+  const clip = 4; // seconds; turning point 2.2 s, held 1.95–2.45 s
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.equal(cam.zoomAt(z, 0, clip), 1, "starts at 1×");
+  assert.ok(near(cam.zoomAt(z, clip, clip), 1), "back to 1× at the end of the clip");
+  for (const t of [2, 2.2, 2.4]) assert.ok(near(cam.zoomAt(z, t, clip), 1.7), `held at 1.7× at ${t} s`);
+  let prev = 1;
+  let biggest = 0;
+  for (let f = 1; f <= 120; f++) {
+    const v = cam.zoomAt(z, f / 30, clip);
+    if (f <= 58) assert.ok(v >= prev, `frame ${f}: still zooming in`);
+    if (f >= 74) assert.ok(v <= prev, `frame ${f}: still zooming out`);
+    biggest = Math.max(biggest, Math.abs(Math.log(v / prev)));
+    prev = v;
+  }
+  assert.ok(biggest < 0.05, `no jumps: the largest frame-to-frame change is ${(Math.exp(biggest) - 1) * 100} %`);
+  const o = { ...z, move: "out-in" };
+  assert.ok(near(cam.zoomAt(o, 0, clip), 1.7) && cam.zoomAt(o, 2.2, clip) === 1 && near(cam.zoomAt(o, clip, clip), 1.7), "out-in starts and ends close, widest at the turning point");
+  for (const off of [{ ...z, move: "none" }, { ...z, move: "wobble" }, { ...z, amount: 1 }, { ...z, amount: NaN }]) assert.equal(cam.zoomAt(off, 2.2, clip), 1, JSON.stringify(off));
+  for (const [t, c, zz] of [[NaN, 4, z], [2, NaN, z], [2, 0, z], [-1, 4, z], [2, 4, { ...z, peak: NaN, hold: -3 }], [3, 4, { ...z, hold: 1e9 }]]) {
+    const v = cam.zoomAt(zz, t, c);
+    assert.ok(Number.isFinite(v) && v >= 1 && v <= 1.7, `t=${t} clip=${c}: ${v}`);
+  }
+});
+
+test("Zoom move: both presets apply it at the turning point and draw the same frame when it is off", () => {
+  const zoom = { zoomMove: "in-out", zoomAmount: 1.7, zoomPeak: 50, zoomHold: 0.5 };
+  // Water Drip: the backdrop's transform is the camera push times the zoom
+  const scaleOf = (html) => Number(/transform:scale\(([\d.]+)\)/.exec(html)?.[1]);
+  const water = (props) => dripAt(props, 60).html;
+  assert.ok(Math.abs(scaleOf(water(zoom)) / scaleOf(water({})) - 1.7) < 1e-6, "Water Drip zooms by the amount at the turning point");
+  assert.equal(water({ ...zoom, zoomMove: "none" }), water({}), "Water Drip: zoom off changes nothing");
+  // Label-Wrap: the camera comes closer, so the lit floor under the package (drawn at its on-screen size) grows by the zoom
+  const wrap = (props) => renderPreset("alds-pack-label-wrap", "label-wrap-scene.tsx", "LabelWrapScene", { duration: 120, ...props }, { frame: 60, dur: 120, mocks: NO_WEBGL });
+  const poolW = (html) => Number(/width:([\d.]+)px;height:[\d.]+px;border-radius:50%/.exec(html)?.[1]);
+  const [w0, w1] = [wrap({}), wrap(zoom)];
+  assert.equal(w1.thrown, null, String(w1.thrown));
+  assert.ok(Math.abs(poolW(w1.html) / poolW(w0.html) - 1.7) < 1e-6, `Label-Wrap: the package is 1.7× larger at the turning point (${poolW(w1.html)} vs ${poolW(w0.html)})`);
+  assert.equal(wrap({ ...zoom, zoomMove: "none" }).html, w0.html, "Label-Wrap: zoom off changes nothing");
+  const schemaKeys = (id) => CARDS[id].schema.filter((f) => f.key.startsWith("zoom")).map((f) => `${f.key}:${f.type}:${f.default === "none" ? "none" : typeof f.default}`);
+  assert.deepEqual(schemaKeys("alds-pack-label-wrap"), schemaKeys("alds-bg-water-drip"), "the same zoom fields on both presets");
+  assert.ok(CARDS["alds-bg-water-drip"].schema.find((f) => f.key === "zoomAmount").default < CARDS["alds-pack-label-wrap"].schema.find((f) => f.key === "zoomAmount").default, "the background's default zoom is smaller than the product's");
+});
+
+// —— Impact Splash FX (added after Phase 2C): the transparent hit layer of the ALDS zero spot ——
+const fxAt = (props, frame, { w = 1080, h = 1920, dur = 75 } = {}) =>
+  renderPreset("alds-fx-impact-splash", "impact-fx.tsx", "ImpactFx", { duration: dur, ...props }, { frame, dur, w, h });
+// what each part draws: flash rect, lens streak, droplets (one ellipse each), glints (one halo each)
+const fxParts = (html) => ({
+  flash: /-flash\)/.test(html),
+  streak: /-streak\)/.test(html),
+  drops: (html.match(/-drop\)/g) ?? []).length,
+  glints: (html.match(/-halo\)/g) ?? []).length,
+});
+
+test("Impact Splash FX: nothing before the hit, then flash, streak and droplets, then glints; every control works", () => {
+  const card = CARDS["alds-fx-impact-splash"];
+  assert.equal(card.alds.category, "effect");
+  assert.equal(card.alds.overlay, true, "an overlay: no backdrop of its own");
+  assert.equal(card.durationProp, "duration");
+  assert.ok(!card.alds.webgl, "SVG only");
+  for (const locale of ["en", "zh", "ru"])
+    for (const c of aldsCards) assert.ok(load(path.join(wb, "src/i18n.ts")).STRINGS[locale][`alds.cat.${c.alds.category}`], `${locale}: ${c.alds.category} has a label`);
+  const panel = fs.readFileSync(path.join(wb, "src/alds/AldsPanel.tsx"), "utf8");
+  for (const c of aldsCards) assert.ok(panel.includes(`"${c.alds.category}"`), `the library panel has a ${c.alds.category} tab`);
+  // hit at 1 s (frame 30); glints at 1.6, 1.9 and 2.2 s (frames 48, 57, 66)
+  const base = { hitAt: 1, glintDelay: 0.6, glintGap: 0.3, glints: 3 };
+  const at = (frame, props = {}) => fxAt({ ...base, ...props }, frame);
+  const before = at(29);
+  assert.equal(before.thrown, null, String(before.thrown));
+  assert.ok(!before.html.includes("<svg"), "before the hit the layer is empty");
+  assert.deepEqual(fxParts(at(30).html), { flash: true, streak: true, drops: 0, glints: 0 }, "the hit frame: flash and streak");
+  const burst = fxParts(at(33).html);
+  assert.ok(burst.drops > 20, `0.1 s later the droplets fly (${burst.drops})`);
+  assert.equal(fxParts(at(50).html).glints, 1, "the first glint");
+  assert.equal(fxParts(at(60).html).glints, 2, "the first two glints overlap as one fades");
+  assert.equal(at(33).html, at(33).html, "the same frame draws the same markup");
+  for (const [key, value, frame] of [["seed", 2, 33], ["dropSize", 1.5, 33], ["light", "#FF0000", 33], ["tint", "#00FF00", 33], ["flash", 0.9, 31], ["streak", 0.3, 31], ["glintSize", 2, 50], ["cx", 30, 50], ["boxH", 70, 50]])
+    assert.notEqual(at(frame, { [key]: value }).html, at(frame).html, `${key} changes frame ${frame}`);
+  assert.ok(!fxParts(at(31, { flash: 0 }).html).flash, "flash 0: no flash");
+  assert.ok(!fxParts(at(31, { streak: 0 }).html).streak, "streak 0: no streak");
+  assert.equal(fxParts(at(33, { droplets: 0 }).html).drops, 0, "droplets 0: no droplets");
+  assert.equal(fxParts(at(50, { glints: 0 }).html).glints, 0, "glints 0: no glints");
+  const off = { flash: 0, streak: 0, droplets: 0, glints: 0 };
+  for (const frame of [30, 33, 50, 60]) assert.ok(!at(frame, off).html.includes("<svg"), `everything off: empty at frame ${frame}`);
+});
+
+test("Impact Splash FX: the glints follow the zoom move on the product box; the flash and streak do not", () => {
+  // 2.5 s clip, 2× close-up held 1.05–1.45 s; the first glint (1.2 s) is drawn at 1.3 s (frame 39)
+  const props = { hitAt: 0.2, glintDelay: 1, glints: 1, cx: 50, cy: 45 };
+  const zoom = { zoomMove: "in-out", zoomAmount: 2, zoomPeak: 50, zoomHold: 0.4 };
+  const pos = (html) => html.match(/translate\(([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number);
+  const [x1, y1] = pos(fxAt(props, 39).html);
+  const [x2, y2] = pos(fxAt({ ...props, ...zoom }, 39).html);
+  const [cx, cy] = [540, 0.45 * 1920];
+  assert.ok(Math.abs((x2 - cx) / (x1 - cx) - 2) < 1e-3 && Math.abs((y2 - cy) / (y1 - cy) - 2) < 1e-3, "twice as far from the box centre at 2×");
+  assert.ok(x1 < cx && y1 < cy, "the first glint catches the top-left of the lid");
+  assert.equal(fxAt({ ...props, ...zoom }, 6).html, fxAt(props, 6).html, "the hit frame is the same with and without the zoom");
+});
+
+test("Impact Splash FX: glint i starts at hitAt + glintDelay + i × glintGap, within the fields' ranges", () => {
+  const { glintTimes } = load(path.join(wb, "alds-lib/src/presets/impact-fx.tsx"));
+  const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  assert.ok(near(glintTimes({ hitAt: 1.95, glintDelay: 1.05, glintGap: 0.27, glints: 3 }), [3, 3.27, 3.54]));
+  assert.ok(near(glintTimes({}), [1.35, 1.62, 1.89]), "defaults");
+  assert.deepEqual(glintTimes({ glints: 0 }), []);
+  assert.equal(glintTimes({ glints: 99 }).length, 6, "at most six");
+  assert.ok(near(glintTimes({ hitAt: "soon", glintDelay: NaN, glintGap: 0, glints: 2.4 }), [1.35, 1.4]), "junk falls back, the gap is at least 0.05 s, the count is rounded");
+});
+
+test("Impact Splash FX: garbage props never throw or reach the markup, at 9:16, 16:9, 1:1 and 4:5", () => {
+  const junk = {
+    hitAt: "soon", cx: NaN, cy: Infinity, boxW: -5, boxH: 1e9, light: [], tint: {}, flash: "max", streak: -Infinity, droplets: 1e6, dropSize: 0,
+    seed: "x", glints: 99, glintDelay: NaN, glintGap: 0, glintSize: "big", zoomMove: "wobble", zoomAmount: Infinity, zoomPeak: NaN, zoomHold: "long",
+  };
+  for (const duration of [75, "long", -30])
+    for (const frame of [0, 10, 14, 42, 74])
+      for (const [w, h] of [[1080, 1920], [1920, 1080], [1080, 1080], [1080, 1350]]) {
+        const r = fxAt({ ...junk, duration }, frame, { w, h });
+        const where = `${w}x${h} frame ${frame} duration ${duration}`;
+        assert.equal(r.thrown, null, `${where}: ${r.thrown}`);
+        assert.ok(!/NaN|Infinity|wobble|soon|big/.test(r.html), `${where}: no NaN / Infinity / unknown value in the markup`);
+      }
+  assert.ok(fxParts(fxAt(junk, 14).html).drops > 0, "junk props still draw the burst after the default hit time");
+});
+
+// —— the ALDS zero sound: alds/scripts/build-sfx.py writes the stems and the SFX tracks ——
+const ZERO = () => JSON.parse(fs.readFileSync(path.join(repo, "alds/projects/alds-zero-can-spin.json"), "utf8"));
+const wavInfo = (file) => {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString("latin1", 0, 4) + b.toString("latin1", 8, 12), "RIFFWAVE", `${file} is a WAV file`);
+  let fmt = null;
+  let data = 0;
+  for (let o = 12; o + 8 <= b.length; ) {
+    const id = b.toString("latin1", o, o + 4);
+    const size = b.readUInt32LE(o + 4);
+    if (id === "fmt ") fmt = { format: b.readUInt16LE(o + 8), channels: b.readUInt16LE(o + 10), rate: b.readUInt32LE(o + 12), bits: b.readUInt16LE(o + 22) };
+    if (id === "data") data = size;
+    o += 8 + size + (size & 1);
+  }
+  return { ...fmt, samples: data / (fmt.channels * (fmt.bits / 8)) };
+};
+
+test("ALDS zero sound: seven stems on their own tracks, each clip exactly as long as its 48 kHz file", () => {
+  const p = ZERO();
+  const sfx = p.tracks.filter((t) => t.id.startsWith("trk-sfx-"));
+  assert.deepEqual(sfx.map((t) => t.id.slice(8)), ["water-bed", "spin-whoosh", "zoom-riser", "impact", "can-open", "pull-back", "sparkle"]);
+  assert.deepEqual(p.tracks.slice(-sfx.length), sfx, "the sound tracks come after the picture tracks");
+  for (const t of sfx) {
+    assert.equal(t.clips.length, 1, t.id);
+    const [c] = t.clips;
+    assert.equal(CARDS[c.cardId]?.kind, "audio", `${c.id}: an audio clip`);
+    assert.equal(c.props.volume, 1, `${c.id}: the stems are balanced as one mix, at volume 1`);
+    assert.match(c.props.file, /^alds\/audio\/alds-zero\/[a-z-]+\.wav$/);
+    const file = path.join(repo, "alds/public", c.props.file.replace(/^alds\//, ""));
+    assert.ok(fs.existsSync(file), `${c.props.file} exists`);
+    const w = wavInfo(file);
+    assert.deepEqual([w.format, w.channels, w.rate, w.bits], [1, 2, 48000, 16], `${c.id}: 16-bit stereo PCM at 48 kHz`);
+    assert.equal(w.samples, c.duration * 1600, `${c.id}: the file is exactly ${c.duration} frames long`);
+    assert.ok(Number.isInteger(c.start) && c.start >= 0 && c.start + c.duration <= 120, `${c.id}: inside the 4 s spot`);
+    assert.equal([c.inOffset, c.speed].join(), "0,1");
+  }
+});
+
+test("ALDS zero: the hit effect and the sounds are timed to the can's zoom", () => {
+  const p = ZERO();
+  const clips = allClips(p);
+  const can = clips.find((c) => c.cardId === "alds-pack-label-wrap");
+  const fxc = clips.find((c) => c.cardId === "alds-fx-impact-splash");
+  const sfx = (name) => clips.find((c) => c.id === `sfx-${name}`);
+  assert.equal(p.tracks.findIndex((t) => t.clips.includes(fxc)), 0, "the effect is the top layer");
+  assert.equal([fxc.start, fxc.duration].join(), [can.start, can.duration].join(), "same clip timing as the can");
+  for (const k of ["zoomMove", "zoomAmount", "zoomPeak", "zoomHold"]) assert.equal(fxc.props[k], can.props[k], `${k}: the glints zoom with the can`);
+  // camera.ts: the close-up is reached at peak − hold / 2 and left at peak + hold / 2
+  const peak = (can.props.zoomPeak / 100) * (can.duration / 30);
+  const [reach, leave] = [peak - can.props.zoomHold / 2, peak + can.props.zoomHold / 2];
+  assert.ok(Math.abs(fxc.props.hitAt - reach) < 1e-9, `the hit is where the camera reaches the close-up (${reach} s)`);
+  const hitFrame = Math.ceil(fxc.props.hitAt * 30 - 1e-6);
+  const fxFrame = (f) => renderPreset("alds-fx-impact-splash", "impact-fx.tsx", "ImpactFx", { duration: fxc.duration, ...fxc.props }, { frame: f, dur: fxc.duration });
+  assert.ok(!fxFrame(hitFrame - 1).html.includes("<svg") && fxParts(fxFrame(hitFrame).html).flash, `the flash first shows on frame ${hitFrame}`);
+  assert.equal(sfx("impact").start, hitFrame, "the hit sound starts on the flash frame");
+  assert.ok(sfx("zoom-riser").start + sfx("zoom-riser").duration <= hitFrame, "the riser stops before the hit");
+  assert.ok(sfx("can-open").start >= Math.floor(leave * 30), "the can opens as the camera pulls back");
+  assert.ok(sfx("pull-back").start >= Math.floor(leave * 30), "the pull-back air starts with the pull-back");
+  const { glintTimes } = load(path.join(wb, "alds-lib/src/presets/impact-fx.tsx"));
+  const first = glintTimes(fxc.props)[0] * 30;
+  assert.ok(sfx("sparkle").start >= Math.floor(first) && sfx("sparkle").start <= Math.ceil(first) + 1, "the tings start with the first glint");
+});
+
+test("ALDS zero sound: the generator reads the can and the effect with the presets' defaults and ranges", () => {
+  const py = fs.readFileSync(path.join(repo, "alds/scripts/build-sfx.py"), "utf8");
+  const canFields = new Map(CARDS["alds-pack-label-wrap"].schema.map((f) => [f.key, f]));
+  const ranges = [...py.match(/CAN_RANGES = \{([\s\S]*?)\n\}/)[1].matchAll(/"(\w+)": \(([-\d.]+), ([-\d.]+)\)/g)];
+  assert.equal(ranges.length, 7);
+  for (const [, k, lo, hi] of ranges) assert.deepEqual([Number(lo), Number(hi)], [canFields.get(k).min, canFields.get(k).max], `can ${k} range`);
+  const defaults = [...py.matchAll(/num\("(\w+)", ([-\d.]+)\)/g)];
+  assert.ok(defaults.length >= 7);
+  for (const [, k, d] of defaults) assert.equal(Number(d), canFields.get(k).default, `can ${k} default`);
+  const fxFields = new Map(CARDS["alds-fx-impact-splash"].schema.map((f) => [f.key, f]));
+  const fx = [...py.matchAll(/slider\(fp, "(\w+)", ([-\d.]+), ([-\d.]+), ([-\d.]+)\)/g)];
+  assert.equal(fx.length, 4);
+  for (const [, k, d, lo, hi] of fx) assert.deepEqual([d, lo, hi].map(Number), [fxFields.get(k).default, fxFields.get(k).min, fxFields.get(k).max], `effect ${k}`);
+  for (const id of ["alds-pack-label-wrap", "alds-fx-impact-splash"]) assert.ok(py.includes(`"${id}"`), `reads the ${id} clip`);
+});
+
+// —— Sound effects: the earshot step (alds/scripts/make-sfx.mjs) and the kit it wrote into alds/public/sfx ——
+const sfx = await import(pathToFileURL(path.join(repo, "alds/scripts/make-sfx.mjs")).href);
+
+test("SFX: earshot always runs through uv at one reviewed commit, never an unpinned or installed copy", () => {
+  assert.match(sfx.EARSHOT.commit, /^[0-9a-f]{40}$/, "a full commit id, not a branch or tag that can move");
+  const plans = [sfx.parseArgs([]), sfx.parseArgs(["--set", "ui"]), sfx.parseArgs(["a soft whoosh", "--name", "card-whoosh", "--seed", "2", "--dur", "0.6"])];
+  for (const plan of plans) {
+    const argv = sfx.uvArgs(plan, "/somewhere/out");
+    assert.deepEqual(argv.slice(0, 2), ["tool", "run"], "uv tool run: nothing is installed on PATH");
+    assert.equal(argv[argv.indexOf("--from") + 1], `earshot @ git+${sfx.EARSHOT.repo}@${sfx.EARSHOT.commit}`);
+    assert.equal(argv.filter((a) => a.includes("git+")).length, 1, "one source only");
+    assert.ok(!argv.includes("--listen"), "the listening models (torch, 2 GB) are never pulled in");
+  }
+  assert.deepEqual(sfx.parseArgs([]), { mode: "set", set: "film" }, "no arguments: the film kit");
+  assert.deepEqual(sfx.uvArgs(plans[2], "/o/x.wav").slice(-9), ["make", "a soft whoosh", "-o", "/o/x.wav", "--json", "--seed", "2", "--dur", "0.6"]);
+});
+
+test("SFX: a custom sound needs a plain file name, and unknown options are refused before anything runs", () => {
+  assert.equal(sfx.parseArgs(["a paper slide", "--name", "card-slide_2"]).name, "card-slide_2");
+  for (const name of ["../escape", "a/b", "a\\b", ".hidden", "x.wav", "with space", ""])
+    assert.throws(() => sfx.parseArgs(["a paper slide", "--name", name]), /--name/, `name ${JSON.stringify(name)}`);
+  assert.throws(() => sfx.parseArgs(["a paper slide"]), /--name/, "a custom sound without a name");
+  assert.throws(() => sfx.parseArgs(["--set", "arcade"]), /film, ui/, "a set this library does not offer");
+  assert.throws(() => sfx.parseArgs(["a whoosh", "--name", "w", "--listen"]), /--listen/, "an earshot option this script does not pass on");
+  assert.throws(() => sfx.parseArgs(["a whoosh", "--name", "w", "--seed", "abc"]), /--seed/);
+  assert.throws(() => sfx.parseArgs(["a whoosh", "--name", "w", "--dur", "-1"]), /--dur/);
+  assert.equal(sfx.parseArgs(["a paper slide", "--name", "s", "--sound", "slide/paper"]).sound, "slide/paper");
+  assert.throws(() => sfx.parseArgs(["a paper slide", "--name", "s", "--sound", "--listen"]), /--sound/, "a design id, never another option");
+  assert.throws(() => sfx.parseArgs(["one sound", "another sound", "--name", "w"]), /one sound at a time/i);
+});
+
+test("SFX: the film kit matches its manifest, was made by the pinned earshot and is listed for the Sound tab", () => {
+  const dir = path.join(repo, "alds/public/sfx/film");
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
+  const source = JSON.parse(fs.readFileSync(path.join(dir, "source.json"), "utf8"));
+  assert.equal(source.commit, sfx.EARSHOT.commit, "the kit was rendered by another earshot commit than the script pins: run node alds/scripts/make-sfx.mjs");
+  assert.equal(manifest.sounds.length, 17);
+  const { MEDIA_ITEMS } = load(path.join(wb, "src/mediaManifest.ts"));
+  for (const s of manifest.sounds) {
+    assert.equal(s.ok, true, `${s.file}: earshot's own check (clicks, cut tails, clipping, DC)`);
+    const wav = fs.readFileSync(path.join(dir, s.file));
+    assert.equal(wav.toString("latin1", 0, 4) + wav.toString("latin1", 8, 16), "RIFFWAVEfmt ", `${s.file} is a WAV file`);
+    assert.equal(wav.readUInt32LE(24), 48000, `${s.file}: 48 kHz`);
+    assert.ok(MEDIA_ITEMS.some((m) => m.kind === "audio" && m.file === `alds/sfx/film/${s.file}`), `${s.file} is in the Sound tab's project audio`);
+  }
+  const onDisk = fs.readdirSync(dir).filter((f) => f.endsWith(".wav")).sort();
+  assert.deepEqual(onDisk, manifest.sounds.map((s) => s.file).sort(), "no stray or missing sound files");
+});
+
+// —— Audio start of H.264 MP4 exports: workbench/scripts/audio-sync.mjs, measured by alds/scripts/verify-audio-sync.mjs ——
+// Remotion encodes AAC to a raw .aac file and copies it into the MP4, so the encoder's start-up samples are
+// played as sound and everything is heard late. The export corrects the MP4's header, never the media.
+const audioSync = await import(pathToFileURL(path.join(wb, "scripts/audio-sync.mjs")).href);
+// the bytes of a synthetic export, built from numbers (shared with test-render-output.mjs)
+const { mp4 } = await import(pathToFileURL(path.join(wb, "scripts/test-util-mp4.mjs")).href);
+const tmpMp4 = (t, bytes, name = "export.mp4") => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "alds-audio-sync-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, bytes);
+  return file;
+};
+const audioTrack = (file) => audioSync.readMp4Timing(file).tracks.find((t) => t.handler === "soun");
+
+test("Audio start: the reader finds the timing fields of an H.264 + AAC export without touching the media", (t) => {
+  const file = tmpMp4(t, mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 }));
+  const timing = audioSync.readMp4Timing(file);
+  assert.equal(timing.ok, true);
+  assert.deepEqual([timing.fragmented, timing.movie.timescale, timing.movie.duration], [false, 1000, 5056]);
+  const [v, a] = timing.tracks;
+  assert.deepEqual([v.handler, v.format, v.mediaTimescale, v.mediaDuration, v.trackDuration], ["vide", "avc1", 90000, 450000, 5000]);
+  assert.deepEqual([a.handler, a.format, a.objectType, a.mediaTimescale, a.mediaDuration, a.trackDuration], ["soun", "mp4a", 0x40, 48000, 242688, 5056]);
+  assert.deepEqual(a.edits.map((e) => [e.segmentDuration, e.mediaTime, e.rate]), [[5056, 0, 1]], "Remotion's export: the sound starts at media time 0, start-up samples included");
+  assert.deepEqual(a.sampleRuns, [{ count: 237, delta: 1024 }]);
+  for (const bad of [Buffer.from("not a video file"), Buffer.alloc(0), mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 }).subarray(0, 300)]) {
+    const r = audioSync.readMp4Timing(tmpMp4(t, bad));
+    assert.equal(r.ok, false, "a file that is not a complete MP4 is reported, never thrown");
+    assert.equal(typeof r.reason, "string");
+  }
+  assert.equal(audioSync.readMp4Timing(path.join(os.tmpdir(), "alds-no-such-file.mp4")).ok, false);
+});
+
+test("Audio start: the correction rewrites three header fields to what ffmpeg's own remux writes, and no media byte", (t) => {
+  for (const v1 of [false, true]) {
+    const before = mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056, v1 });
+    const file = tmpMp4(t, before);
+    const r = audioSync.applyAacStartFix(file, 2048);
+    assert.equal(r.status, "corrected", r.message);
+    assert.match(r.message, /42\.7 ms/, "the message says how much sound start-up was removed");
+    const after = fs.readFileSync(file);
+    assert.equal(after.length, before.length, "the file keeps its size: nothing is re-muxed or re-encoded");
+    const changed = [...after.keys()].filter((i) => after[i] !== before[i]);
+    assert.ok(changed.length > 0 && changed.length <= (v1 ? 32 : 16), `${changed.length} bytes differ (${v1 ? "64" : "32"}-bit fields)`);
+    assert.ok(after.includes(mp4.MEDIA), "the media bytes are untouched");
+    const timing = audioSync.readMp4Timing(file);
+    const [v, a] = timing.tracks;
+    // measured on a real export: `ffmpeg -i in.mp4 -itsoffset -0.042666667 -i in.mp4 -map 0:v -map 1:a -c copy` writes exactly these
+    assert.deepEqual(a.edits.map((e) => [e.segmentDuration, e.mediaTime]), [[5013, 2048]], "the sound now starts after the 2048 start-up samples");
+    assert.equal(a.trackDuration, 5014);
+    assert.equal(timing.movie.duration, 5014);
+    assert.deepEqual([v.trackDuration, v.edits[0].segmentDuration, v.edits[0].mediaTime, v.mediaDuration], [5000, 5000, 6000, 450000], "the picture track is not changed");
+    const again = audioSync.applyAacStartFix(file, 2048);
+    assert.equal(again.status, "not-needed", "a corrected file is never corrected twice");
+    assert.deepEqual(fs.readFileSync(file), after);
+  }
+});
+
+test("Audio start: lengths are rounded up the way ffmpeg rounds them, at another frame rate", (t) => {
+  // 4 s of picture at 25 fps
+  const video = { ...mp4.video, count: 100, delta: 3600, trackDuration: 4000, edit: [4000, 7200] };
+  const aac = { ...mp4.aac, count: 190, trackDuration: 4054, edit: [4054, 0] };
+  const file = tmpMp4(t, mp4.file({ tracks: [video, aac], movieDuration: 4054 }));
+  assert.equal(audioSync.applyAacStartFix(file, 2048).status, "corrected");
+  assert.equal(audioSync.readMp4Timing(file).movie.duration, 4011, "190 × 1024 − 2048 samples = 4010.67 ms, rounded up like ffmpeg does");
+});
+
+test("Audio start: files that need no correction, or do not look like the measured export, are left exactly as they are", (t) => {
+  const cases = {
+    "MP3 in MP4 (ffmpeg already signals its delay)": [{ tracks: [mp4.video, { ...mp4.aac, objectType: 0x6b, count: 210, delta: 1152, trackDuration: 5016, edit: [5016, 1105] }], movieDuration: 5016 }, "not-needed"],
+    "PCM sound (ProRes .mov)": [{ tracks: [{ ...mp4.video, format: "ap4h", edit: [5000, 0] }, { ...mp4.aac, format: "sowt", objectType: 0, count: 240016, delta: 1, trackDuration: 5001, edit: [5001, 0] }], movieDuration: 5001 }, "not-needed"],
+    "no sound track": [{ tracks: [mp4.video], movieDuration: 5000 }, "not-needed"],
+    "AAC whose start is already signalled": [{ tracks: [mp4.video, { ...mp4.aac, trackDuration: 5014, edit: [5013, 2048] }], movieDuration: 5014 }, "not-needed"],
+    "AAC without the two start-up frames (an encoder that already trims them)": [{ tracks: [mp4.video, { ...mp4.aac, count: 235, trackDuration: 5014, edit: [5014, 0] }], movieDuration: 5014 }, "skipped"],
+    "AAC with one start-up frame (another encoder)": [{ tracks: [mp4.video, { ...mp4.aac, count: 236, trackDuration: 5035, edit: [5035, 0] }], movieDuration: 5035 }, "skipped"],
+    "AAC with far more sound than picture": [{ tracks: [mp4.video, { ...mp4.aac, count: 300, trackDuration: 6400, edit: [6400, 0] }], movieDuration: 6400 }, "skipped"],
+    "AAC with no edit list to adjust": [{ tracks: [mp4.video, { ...mp4.aac, edit: null }], movieDuration: 5056 }, "skipped"],
+    "a fragmented MP4": [{ tracks: [mp4.video, mp4.aac], movieDuration: 5056, fragmented: true }, "skipped"],
+  };
+  for (const [name, [spec, status]] of Object.entries(cases)) {
+    const bytes = mp4.file(spec);
+    const file = tmpMp4(t, bytes);
+    const r = audioSync.applyAacStartFix(file, 2048);
+    assert.equal(r.status, status, `${name}: ${r.message}`);
+    assert.ok(r.message.length > 10, `${name}: says why`);
+    assert.deepEqual(fs.readFileSync(file), bytes, `${name}: not one byte changed`);
+  }
+  const junk = tmpMp4(t, Buffer.from("not a video file"));
+  assert.equal(audioSync.applyAacStartFix(junk, 2048).status, "skipped");
+  for (const bad of [0, -2048, 2048.5, NaN, "2048", 1e9]) {
+    const bytes = mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 });
+    const file = tmpMp4(t, bytes);
+    assert.equal(audioSync.applyAacStartFix(file, bad).status, "skipped", `start-up of ${String(bad)} samples is refused`);
+    assert.deepEqual(fs.readFileSync(file), bytes);
+  }
+});
+
+test("Audio start: an export applies only the delay that was measured for the installed Remotion, and can be switched off", (t) => {
+  const record = { remotion: "4.0.484", sampleRate: 48000, aacPrimingSamples: 2048 };
+  const fresh = (name) => tmpMp4(t, mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 }), name);
+  const run = (file, o) => audioSync.correctExportAudioStart(file, { env: {}, record, remotionVersion: "4.0.484", ...o });
+  const ok = run(fresh());
+  assert.equal(ok.status, "corrected", ok.message);
+  const other = run(fresh(), { remotionVersion: "4.0.999" });
+  assert.equal(other.status, "skipped");
+  assert.match(other.message, /4\.0\.999/, "names the Remotion version that has no measurement");
+  assert.match(other.message, /verify-audio-sync/, "names the command that measures it");
+  assert.equal(run(fresh(), { record: null }).status, "skipped", "no measurement on file: nothing is assumed");
+  assert.equal(run(fresh(), { record: { ...record, aacPrimingSamples: 0 } }).status, "not-needed", "a measured delay of 0 means there is nothing to correct");
+  const off = run(fresh(), { env: { [audioSync.AUDIO_SYNC_ENV]: "off" } });
+  assert.equal(off.status, "skipped");
+  assert.match(off.message, new RegExp(audioSync.AUDIO_SYNC_ENV));
+  const rate = run(tmpMp4(t, mp4.file({ tracks: [mp4.video, { ...mp4.aac, timescale: 44100 }], movieDuration: 5056 })));
+  assert.equal(rate.status, "skipped", "another sample rate than the measured one");
+  for (const name of ["export-alpha.mov", "frame.png"]) assert.equal(run(fresh(name)).status, "not-needed", `${name}: only .mp4 files are looked at`);
+  assert.equal(audioSync.AUDIO_SYNC_ENV, "ALDS_AUDIO_SYNC");
+});
+
+// —— ALDS Phase 3A.1: the correction is a transaction ——
+// It used to write its four numbers into the export itself, one after the other. A failure after the first
+// write left that field changed while the result said "not corrected". These tests break the file system at
+// every stage (node:fs itself is made to fail, so they do not depend on how the correction is written) and
+// require the export to be byte-for-byte what the encoder wrote whenever the result is not "corrected".
+/** Run `fn` while some node:fs functions misbehave; they are always put back. `patches`: name → (real) => stand-in. */
+const withBrokenFs = (patches, fn) => {
+  const real = {};
+  for (const [name, make] of Object.entries(patches)) {
+    real[name] = fs[name];
+    fs[name] = make(real[name]);
+  }
+  syncBuiltinESMExports();
+  try {
+    return fn();
+  } finally {
+    Object.assign(fs, real);
+    syncBuiltinESMExports();
+  }
+};
+const diskError = (code, what) => Object.assign(new Error(`${code}: ${what}`), { code });
+const renderedExport = () => mp4.file({ tracks: [mp4.video, mp4.aac], movieDuration: 5056 });
+/** What a correct result is: the rendered bytes with the planned numbers in the planned places, and nothing else. */
+const correctedBytes = (t, rendered) => {
+  const plan = audioSync.planAacStartFix(audioSync.readMp4Timing(tmpMp4(t, rendered)), 2048);
+  const out = Buffer.from(rendered);
+  for (const w of plan.writes) w.bytes === 8 ? out.writeBigUInt64BE(BigInt(w.value), w.offset) : out.writeUInt32BE(w.value, w.offset);
+  return out;
+};
+/** The export is exactly as rendered, nothing was left beside it, and it can still be corrected. */
+const assertUntouched = (t, file, rendered, r, code, why) => {
+  assert.equal(r.status, "skipped", `${why}: ${r.message}`);
+  assert.equal(r.code, code, `${why}: ${r.message}`);
+  assert.match(r.message, /^Audio start not corrected: .+ The export is unchanged\.$/, why);
+  assert.deepEqual(fs.readFileSync(file), rendered, `${why}: not one byte of the export changed`);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), [path.basename(file)], `${why}: no working copy is left beside the export`);
+  assert.equal(audioSync.applyAacStartFix(file, 2048).status, "corrected", `${why}: the same file is still correctable afterwards`);
+  assert.deepEqual(fs.readFileSync(file), correctedBytes(t, rendered));
+};
+
+test("Audio start: a correction that fails at any of its four header writes leaves the export exactly as rendered", (t) => {
+  const rendered = renderedExport();
+  assert.equal(audioSync.planAacStartFix(audioSync.readMp4Timing(tmpMp4(t, rendered)), 2048).writes.length, 4);
+  for (let failAt = 1; failAt <= 4; failAt++) {
+    const file = tmpMp4(t, rendered);
+    let writes = 0;
+    const r = withBrokenFs({ writeSync: (real) => (...a) => {
+      if (++writes === failAt) throw diskError("EIO", "i/o error, write");
+      return real(...a);
+    } }, () => audioSync.applyAacStartFix(file, 2048));
+    assert.match(r.message, /EIO/);
+    assertUntouched(t, file, rendered, r, "write-failed", `write ${failAt} of 4 failed`);
+  }
+});
+
+test("Audio start: a write that stores only part of a field is finished, and one that stores nothing is a failure", (t) => {
+  const rendered = renderedExport();
+  // the system stores 2 of the 4 bytes of the second field and says so: the rest must follow
+  const part = tmpMp4(t, rendered);
+  let writes = 0;
+  const finished = withBrokenFs({ writeSync: (real) => (fd, buf, offset, length, position) =>
+    ++writes === 2 ? real(fd, buf, offset, 2, position) : real(fd, buf, offset, length, position),
+  }, () => audioSync.applyAacStartFix(part, 2048));
+  assert.equal(finished.status, "corrected", finished.message);
+  assert.deepEqual(fs.readFileSync(part), correctedBytes(t, rendered), "every byte of every field arrived");
+  assert.equal(writes, 5, "the remaining two bytes were written by a further call");
+
+  // a full disk: the third write stores nothing and reports no error
+  const none = tmpMp4(t, rendered);
+  writes = 0;
+  const r = withBrokenFs({ writeSync: (real) => (...a) => (++writes >= 3 ? 0 : real(...a)) }, () => audioSync.applyAacStartFix(none, 2048));
+  assertUntouched(t, none, rendered, r, "write-failed", "a write that stored nothing");
+});
+
+test("Audio start: a correction whose working copy cannot be made, completed or saved leaves the export exactly as rendered", (t) => {
+  const rendered = renderedExport();
+  const stages = {
+    "no room for the working copy": ["copy-failed", { copyFileSync: () => () => { throw diskError("ENOSPC", "no space left on device, copyfile"); } }],
+    "the working copy was cut short": ["check-failed", { copyFileSync: (real) => (from, to, ...rest) => {
+      real(from, to, ...rest);
+      fs.truncateSync(to, fs.statSync(to).size - 7);
+    } }],
+    "the working copy could not be saved to disk": ["write-failed", { fsyncSync: () => () => { throw diskError("EIO", "i/o error, fsync"); } }],
+    "closing the working copy reported a late write error": ["write-failed", { closeSync: (real) => (fd) => {
+      real(fd);
+      if (closed++ === 1) throw diskError("EIO", "i/o error, close"); // the first close is the reader's, the second the working copy's
+    } }],
+  };
+  let closed = 0;
+  for (const [why, [code, patches]] of Object.entries(stages)) {
+    const file = tmpMp4(t, rendered);
+    closed = 0;
+    const r = withBrokenFs(patches, () => audioSync.applyAacStartFix(file, 2048));
+    assertUntouched(t, file, rendered, r, code, why);
+  }
+});
+
+test("Audio start: the corrected copy is checked before it replaces the export, so a write that lies changes nothing", (t) => {
+  const rendered = renderedExport();
+  const lies = {
+    // the disk says "written" but stores other bytes in the third field
+    "a field holds other bytes than were written": (real) => (fd, buf, offset, length, position) =>
+      real(fd, ++writes === 3 ? Buffer.from(buf).fill(0x55) : buf, offset, length, position),
+    // or stores a field somewhere else in the file, damaging what was there
+    "a field landed in the wrong place": (real) => (fd, buf, offset, length, position) =>
+      real(fd, buf, offset, length, ++writes === 4 ? 40 : position),
+    // or stores more than was written: the four numbers are right, but the copy is longer than the export
+    // (the extra bytes are an empty "free" box, so the copy still reads as a correct MP4)
+    "the copy is longer than the export": (real) => (fd, buf, offset, length, position) => {
+      if (++writes === 4) real(fd, Buffer.from([0, 0, 0, 8, 0x66, 0x72, 0x65, 0x65]), 0, 8, rendered.length);
+      return real(fd, buf, offset, length, position);
+    },
+  };
+  let writes = 0;
+  for (const [why, writeSync] of Object.entries(lies)) {
+    const file = tmpMp4(t, rendered);
+    writes = 0;
+    const r = withBrokenFs({ writeSync }, () => audioSync.applyAacStartFix(file, 2048));
+    assertUntouched(t, file, rendered, r, "check-failed", why);
+  }
+
+  // a copy whose header cannot be read back is not trusted either, even though its bytes compare equal
+  const file = tmpMp4(t, rendered);
+  let reads = 0;
+  const r = withBrokenFs({ openSync: (real) => (target, flags, ...rest) => {
+    if (flags === "r" && String(target).endsWith(".tmp") && reads++ === 0) throw diskError("EIO", "i/o error, open");
+    return real(target, flags, ...rest);
+  } }, () => audioSync.applyAacStartFix(file, 2048));
+  assert.equal(reads > 0, true, "the corrected copy was read back");
+  assertUntouched(t, file, rendered, r, "check-failed", "the corrected copy could not be read back");
+});
+
+test("Audio start: an export that cannot be replaced is left as rendered; a short lock on it is waited out", (t) => {
+  const rendered = renderedExport();
+  // Windows: the export is open in a player, or the virus scanner still has it. The rename fails for as long as it is.
+  const open = tmpMp4(t, rendered);
+  let tries = 0;
+  const stuck = withBrokenFs({ renameSync: () => () => {
+    tries++;
+    throw diskError("EPERM", "operation not permitted, rename");
+  } }, () => audioSync.applyAacStartFix(open, 2048, { retryDelayMs: 1 }));
+  assert.ok(tries > 1, "the rename was tried again before giving up");
+  assert.match(stuck.message, /open in another program/);
+  assertUntouched(t, open, rendered, stuck, "replace-failed", "the export stayed locked");
+
+  // a lock that goes away: the correction lands
+  const brief = tmpMp4(t, rendered);
+  tries = 0;
+  const landed = withBrokenFs({ renameSync: (real) => (from, to) => {
+    if (++tries <= 2) throw diskError(tries === 1 ? "EBUSY" : "EPERM", "resource busy or locked, rename");
+    return real(from, to);
+  } }, () => audioSync.applyAacStartFix(brief, 2048, { retryDelayMs: 1 }));
+  assert.equal(landed.status, "corrected", landed.message);
+  assert.deepEqual(fs.readFileSync(brief), correctedBytes(t, rendered));
+  assert.deepEqual(fs.readdirSync(path.dirname(brief)), ["export.mp4"]);
+
+  // an error that waiting cannot cure is not retried
+  const other = tmpMp4(t, rendered);
+  tries = 0;
+  const failed = withBrokenFs({ renameSync: () => () => {
+    tries++;
+    throw diskError("EROFS", "read-only file system, rename");
+  } }, () => audioSync.applyAacStartFix(other, 2048, { retryDelayMs: 1 }));
+  assert.equal(tries, 1);
+  assertUntouched(t, other, rendered, failed, "replace-failed", "the folder is read-only");
+});
+
+test("Audio start: the transaction changes nothing about a successful correction, and the export policy reports a failed one", (t) => {
+  const rendered = renderedExport();
+  const file = tmpMp4(t, rendered);
+  const modes = process.platform !== "win32"; // Windows keeps no such permission bits
+  if (modes) fs.chmodSync(file, 0o640);
+  assert.equal(audioSync.applyAacStartFix(file, 2048).status, "corrected");
+  assert.deepEqual(fs.readFileSync(file), correctedBytes(t, rendered), "exactly the four planned numbers, as before");
+  if (modes) assert.equal(fs.statSync(file).mode & 0o777, 0o640, "the corrected export keeps the file permissions of the rendered one");
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ["export.mp4"]);
+
+  // through the export policy (what the Workbench and the render scripts call): the failure is reported, the file kept
+  const viaPolicy = tmpMp4(t, rendered);
+  const r = withBrokenFs({ writeSync: () => () => { throw diskError("ENOSPC", "no space left on device, write"); } },
+    () => audioSync.correctExportAudioStart(viaPolicy, { env: {}, record: { remotion: "4.0.484", sampleRate: 48000, aacPrimingSamples: 2048 }, remotionVersion: "4.0.484" }));
+  assert.equal(r.status, "skipped");
+  assert.match(r.message, /^Audio start not corrected: .*ENOSPC.* The export is unchanged\.$/);
+  assert.deepEqual(fs.readFileSync(viaPolicy), rendered);
+});
+
+test("Audio start: the measurement on file was made by real renders with the pinned Remotion", () => {
+  const record = audioSync.loadAudioSyncRecord();
+  assert.ok(record, "alds/catalog/audio-sync.json exists: run node alds/scripts/verify-audio-sync.mjs");
+  const pinned = JSON.parse(fs.readFileSync(path.join(wb, "package.json"), "utf8")).dependencies.remotion;
+  assert.equal(record.remotion, pinned, `Remotion is pinned at ${pinned} but the audio start was measured with ${record.remotion}: run node alds/scripts/verify-audio-sync.mjs`);
+  assert.ok(Number.isInteger(record.aacPrimingSamples) && record.aacPrimingSamples >= 0 && record.aacPrimingSamples < 48000);
+  assert.equal(record.sampleRate, 48000);
+  const aac = record.paths["mp4-h264-aac"];
+  assert.equal(aac.lagBeforeSamples, record.aacPrimingSamples, "the correction is exactly the measured delay");
+  assert.ok(Math.abs(aac.lagAfterSamples) <= 1, "after the correction the clicks are on their frames");
+  assert.ok(Math.abs(record.paths["mov-prores4444-pcm"].lagSamples) <= 1, "the PCM path was measured as already exact, so it is never corrected");
+  for (const k of ["os", "node", "decoder"]) assert.equal(typeof record.environment[k], "string", `environment.${k}`);
+  assert.match(record.checkedAt, /^\d{4}-\d\d-\d\dT/);
+});
+
+// —— opening a project the editor did not write itself: a file chosen with Import, or the project saved by an
+// earlier session. A project the preview cannot draw must never become the current one, because the editor
+// saves every change and would then come back blank on every reload. ——
+const projectFile = load(path.join(wb, "src/alds/project-file.ts"));
+const knownCard = (id) => id in CARDS;
+
+test("Project files: the editor's own exports and the bundled projects are read exactly as written", () => {
+  const files = [ZERO(), savedProject(), ...alds.ALDS_COMMERCIALS.map((c) => JSON.parse(JSON.stringify(c.build())))];
+  for (const p of files) {
+    const read = projectFile.readProjectFile(JSON.parse(JSON.stringify(p)), knownCard);
+    assert.equal(read.ok, true, `${p.name}: ${read.detail ?? ""}`);
+    assert.deepEqual(read.project, p, `${p.name}: nothing is added, removed or changed`);
+    assert.deepEqual(read.unknownCards, [], `${p.name}: every card is in the library`);
+    assert.deepEqual(read.repairedIds, [], `${p.name}: every clip and track already has an id of its own`);
+  }
+});
+
+test("Project files: a file without a frame size or frame rate is refused by name (it used to blank the editor for good)", () => {
+  const tracks = [{ id: "t1", name: "A", clips: [{ id: "c1", cardId: "alds-bg-stage", start: 0, duration: 60 }] }];
+  const read = projectFile.readProjectFile({ name: "no numbers", tracks }, knownCard);
+  assert.equal(read.ok, false);
+  assert.equal(read.problem, "no-frame");
+  assert.equal(read.detail, "width, height, fps");
+  const one = projectFile.readProjectFile({ ...savedProject(), fps: "30" }, knownCard);
+  assert.deepEqual([one.ok, one.problem, one.detail], [false, "no-frame", "fps"], "a number written as text is not a frame rate");
+  for (const bad of [0, -30, NaN, Infinity, null]) assert.equal(projectFile.readProjectFile({ ...savedProject(), height: bad }, knownCard).ok, false, `height ${bad}`);
+});
+
+test("Project files: anything that is not a project, or has a track or clip the timeline cannot place, is refused and says where", () => {
+  for (const junk of [null, undefined, 7, "text", [], {}, { tracks: "no" }, { fps: 30, width: 1080, height: 1920 }])
+    assert.deepEqual([projectFile.readProjectFile(junk, knownCard).ok, projectFile.readProjectFile(junk, knownCard).problem], [false, "not-a-project"], JSON.stringify(junk));
+  const base = savedProject();
+  const withTrack = (track) => projectFile.readProjectFile({ ...base, tracks: [base.tracks[0], track] }, knownCard);
+  for (const track of [null, "Shots", { id: "t2", name: "Captions" }, { id: "t2", name: "Captions", clips: {} }]) {
+    const r = withTrack(track);
+    assert.deepEqual([r.ok, r.problem], [false, "bad-track"], JSON.stringify(track));
+    assert.match(r.detail, /2/, "names the second track");
+  }
+  const clip = base.tracks[0].clips[0];
+  const withClip = (c) => projectFile.readProjectFile({ ...base, tracks: [{ ...base.tracks[0], clips: [clip, c] }] }, knownCard);
+  const cases = [
+    [null, /clip 2/], [{ ...clip, cardId: undefined }, /cardId/], [{ ...clip, cardId: "" }, /cardId/], [{ ...clip, start: undefined }, /start/],
+    [{ ...clip, start: -1 }, /start/], [{ ...clip, duration: 0 }, /duration/], [{ ...clip, duration: "90" }, /duration/], [{ ...clip, speed: 0 }, /speed/],
+    [{ ...clip, props: "x" }, /props/], [{ ...clip, opacity: "1" }, /opacity/],
+  ];
+  for (const [c, what] of cases) {
+    const r = withClip(c);
+    assert.deepEqual([r.ok, r.problem], [false, "bad-clip"], JSON.stringify(c));
+    assert.match(r.detail, what, JSON.stringify(c));
+    assert.match(r.detail, /Shots/, "names the track");
+  }
+});
+
+test("Project files: a hand-written file may leave out the neutral clip values; they are filled in and nothing else changes", () => {
+  const read = projectFile.readProjectFile(
+    { name: "By hand", fps: 30, width: 1080, height: 1920, note: "kept", tracks: [{ clips: [{ cardId: "alds-bg-stage", start: 0, duration: 60 }, { id: "mine", cardId: "alds-cta-offer", start: 60, duration: 90, scale: 0.8, props: { headline: "Hi" }, label: "Offer" }] }] },
+    knownCard,
+  );
+  assert.equal(read.ok, true, read.detail);
+  assert.equal(read.project.note, "kept", "fields this check does not know are kept");
+  const [a, b] = read.project.tracks[0].clips;
+  assert.deepEqual({ ...a, id: "" }, { id: "", cardId: "alds-bg-stage", start: 0, duration: 60, inOffset: 0, speed: 1, opacity: 1, scale: 1, x: 0, y: 0, props: {} });
+  assert.deepEqual(b, { id: "mine", cardId: "alds-cta-offer", start: 60, duration: 90, inOffset: 0, speed: 1, opacity: 1, scale: 0.8, x: 0, y: 0, props: { headline: "Hi" }, label: "Offer" });
+  assert.ok(a.id && a.id !== b.id && read.project.tracks[0].id && typeof read.project.tracks[0].name === "string", "missing ids and the track name are given");
+});
+
+test("Project files: clips made with cards this library does not have are counted, so Import can say what will draw nothing", () => {
+  const p = ZERO();
+  p.tracks[0].clips[0].cardId = "aizero-custom-hook";
+  p.tracks[1].clips.push({ ...p.tracks[1].clips[0], id: "extra", cardId: "aizero-custom-hook" }, { ...p.tracks[1].clips[0], id: "extra2", cardId: "another-card" });
+  const read = projectFile.readProjectFile(p, knownCard);
+  assert.equal(read.ok, true, "the project still opens: the clips stay on the timeline");
+  assert.deepEqual(read.unknownCards, [{ cardId: "aizero-custom-hook", clips: 2 }, { cardId: "another-card", clips: 1 }]);
+});
+
+test("Project files: a saved project the preview cannot draw does not load at start, and its text is kept aside", () => {
+  const broken = { name: "no numbers", tracks: [{ id: "t1", name: "A", clips: [{ id: "c1", cardId: "alds-bg-stage", start: 0, duration: 60 }] }] };
+  const { store, storage } = bootStore({ saved: broken, search: "" });
+  const p = store.useStore.getState().project;
+  assert.ok(Number.isFinite(p.width) && Number.isFinite(p.height) && Number.isFinite(p.fps), "the editor starts with a project it can draw");
+  assert.notEqual(p.name, "no numbers");
+  assert.deepEqual(JSON.parse(storage.get(`${STORE_KEY}-unreadable`)), broken, "the saved text is kept under a second key, not thrown away");
+  const fine = bootStore({ saved: savedProject(), search: "" });
+  assert.deepEqual(fine.store.useStore.getState().project, savedProject(), "a normal saved project loads as before");
+  assert.equal(fine.storage.has(`${STORE_KEY}-unreadable`), false);
+});
+
+// —— ids: the editor finds a clip or a track by its id, so two that share one were selected, changed and deleted
+// together. A file or a saved project with shared ids keeps every clip and track; each later holder of an id
+// gets a new one, the same one every time, and the editor says so. ——
+const idProject = (tracks) => ({ name: "Shared ids", fps: 30, width: 1080, height: 1920, tracks });
+const idClip = (id, label, start = 0) => ({ ...(id === undefined ? {} : { id }), cardId: "alds-cta-offer", start, duration: 30, inOffset: 0, speed: 1, opacity: 1, scale: 1, x: 0, y: 0, props: {}, label });
+const idsOf = (project) => project.tracks.map((t) => t.clips.map((c) => c.id));
+const labelsOf = (project) => project.tracks.map((t) => t.clips.map((c) => c.label));
+const sharedIds = () =>
+  idProject([
+    { id: "t1", name: "Shots", clips: [idClip("c1", "first"), idClip("c1", "second", 30)] },
+    { id: "t1", name: "Captions", clips: [idClip("c1", "third", 60)] },
+  ]);
+
+test("Project ids: two clips in one track that share an id are both kept, and the later one gets a new id", () => {
+  const read = projectFile.readProjectFile(idProject([{ id: "t1", name: "Shots", clips: [idClip("c1", "first"), idClip("c1", "second", 30), idClip("c2", "third", 60)] }]), knownCard);
+  assert.equal(read.ok, true, read.detail);
+  assert.deepEqual(idsOf(read.project), [["c1", "c1-2", "c2"]]);
+  assert.deepEqual(labelsOf(read.project), [["first", "second", "third"]], "no clip is dropped or reordered");
+  assert.deepEqual(read.repairedIds, [{ kind: "clip", from: "c1", to: "c1-2", at: "track “Shots”, clip 2" }]);
+});
+
+test("Project ids: clips in different tracks that share an id are both kept, and the later one gets a new id", () => {
+  const read = projectFile.readProjectFile(
+    idProject([
+      { id: "t1", name: "Shots", clips: [idClip("c1", "upper")] },
+      { id: "t2", name: "Captions", clips: [idClip("c9", "other"), idClip("c1", "lower", 30)] },
+    ]),
+    knownCard,
+  );
+  assert.equal(read.ok, true, read.detail);
+  assert.deepEqual(idsOf(read.project), [["c1"], ["c9", "c1-2"]]);
+  assert.deepEqual(labelsOf(read.project), [["upper"], ["other", "lower"]]);
+  assert.deepEqual(read.repairedIds, [{ kind: "clip", from: "c1", to: "c1-2", at: "track “Captions”, clip 2" }]);
+});
+
+test("Project ids: two tracks that share an id are both kept with their clips, and the later one gets a new id", () => {
+  const read = projectFile.readProjectFile(
+    idProject([
+      { id: "t1", name: "Shots", clips: [idClip("a", "upper")] },
+      { id: "t1", name: "Captions", clips: [idClip("b", "lower")] },
+    ]),
+    knownCard,
+  );
+  assert.equal(read.ok, true, read.detail);
+  assert.deepEqual(read.project.tracks.map((t) => [t.id, t.name, t.clips.length]), [["t1", "Shots", 1], ["t1-2", "Captions", 1]]);
+  assert.deepEqual(read.repairedIds, [{ kind: "track", from: "t1", to: "t1-2", at: "track 2 “Captions”" }]);
+});
+
+test("Project ids: a new id never lands on an id the file uses anywhere else, before or after it", () => {
+  const read = projectFile.readProjectFile(
+    idProject([
+      { id: "t1", name: "Shots", clips: [idClip("c1-2", "holds the first candidate"), idClip("c1", "first"), idClip("c1", "second", 30)] },
+      { id: "t2", name: "Captions", clips: [idClip("c1-3", "holds the next candidate, later in the file")] },
+    ]),
+    knownCard,
+  );
+  assert.deepEqual(idsOf(read.project), [["c1-2", "c1", "c1-4"], ["c1-3"]]);
+});
+
+test("Project ids: clips without an id and clips that share one never end up with the same id", () => {
+  const file = () =>
+    idProject([
+      { name: "Shots", clips: [idClip(undefined, "a"), idClip("clip-1", "b"), idClip("clip-1", "c"), idClip(undefined, "d"), idClip("", "e"), idClip(7, "f")] },
+      { name: "More", clips: [idClip(undefined, "g")] },
+    ]);
+  const read = projectFile.readProjectFile(file(), knownCard);
+  const ids = idsOf(read.project).flat();
+  assert.deepEqual(labelsOf(read.project), [["a", "b", "c", "d", "e", "f"], ["g"]], "every clip is still there");
+  assert.equal(new Set(ids).size, 7, `seven clips, seven ids: ${ids.join(", ")}`);
+  assert.equal(ids[1], "clip-1", "the first clip to hold an id keeps it");
+  assert.ok(ids.every((id) => typeof id === "string" && id), "every id is text");
+  assert.equal(new Set(read.project.tracks.map((t) => t.id)).size, 2, "tracks without an id get different ones");
+  assert.deepEqual(idsOf(projectFile.readProjectFile(file(), knownCard).project).flat(), ids, "the same file gets the same ids every time");
+});
+
+test("Project ids: a clip and a track may share an id, and ids that are already their own are never touched", () => {
+  const p = idProject([{ id: "intro", name: "Shots", clips: [idClip("intro", "same id as its track"), idClip("intro-2", "looks like a new id")] }]);
+  const read = projectFile.readProjectFile(JSON.parse(JSON.stringify(p)), knownCard);
+  assert.deepEqual(read.project, p, "nothing is changed");
+  assert.deepEqual(read.repairedIds, [], "nothing is reported");
+});
+
+test("Project ids: the warning names each clip and track that got a new id, and shortens a long list", () => {
+  const repairs = [
+    { kind: "clip", from: "c1", to: "c1-2", at: "track “Shots”, clip 2" },
+    { kind: "track", from: "t1", to: "t1-2", at: "track 2 “Captions”" },
+  ];
+  assert.equal(projectFile.listRepairedIds(repairs), "track “Shots”, clip 2 (“c1” → “c1-2”); track 2 “Captions” (“t1” → “t1-2”)");
+  const many = Array.from({ length: 9 }, (_, i) => ({ kind: "clip", from: "c", to: `c-${i + 2}`, at: `track “A”, clip ${i + 2}` }));
+  const text = projectFile.listRepairedIds(many);
+  assert.match(text, /clip 7 \(“c” → “c-7”\) … \+3$/, "six are named and the other three are counted");
+  const { STRINGS } = load(path.join(wb, "src/i18n.ts"));
+  for (const locale of ["en", "zh", "ru"])
+    for (const key of ["alds.import.repairedIds", "alds.start.repairedIds"]) assert.match(STRINGS[locale][key] ?? "", /\{list\}/, `${locale}: ${key} carries the list`);
+});
+
+test("Project ids: a saved project with shared ids starts with every clip, and select, edit, delete and undo act on one clip", () => {
+  const { store } = bootStore({ saved: sharedIds(), search: "" });
+  const s = () => store.useStore.getState();
+  assert.deepEqual(labelsOf(s().project), [["first", "second"], ["third"]], "nothing is dropped at start");
+  const [first, second] = s().project.tracks[0].clips;
+  const third = s().project.tracks[1].clips[0];
+  s().select(second.id);
+  assert.equal(store.findClip(s().project, s().selectedClipId).clip.label, "second", "the selected clip is the one that was clicked");
+  assert.equal(new Set([first.id, second.id, third.id]).size, 3, "three clips, three ids");
+  s().updateClip(third.id, { start: 200 });
+  assert.deepEqual(s().project.tracks.flatMap((t) => t.clips.map((c) => c.start)), [0, 30, 200], "an edit changes one clip");
+  s().removeClip(second.id);
+  assert.deepEqual(labelsOf(s().project), [["first"], ["third"]], "deleting one clip leaves the others");
+  s().undo();
+  assert.deepEqual(labelsOf(s().project), [["first", "second"], ["third"]], "Undo brings back exactly that clip");
+  assert.deepEqual(idsOf(s().project), [[first.id, second.id], [third.id]], "with the ids it had");
+});
+
+test("Project ids: a saved project with two tracks that share an id keeps both, and track actions reach the right one", () => {
+  const { store } = bootStore({ saved: sharedIds(), search: "" });
+  const s = () => store.useStore.getState();
+  const lower = s().project.tracks[1];
+  s().addClip("alds-cta-offer", lower.id, 300);
+  assert.deepEqual(s().project.tracks.map((t) => t.clips.length), [2, 2], "a clip dropped on the lower track lands on the lower track");
+  s().toggleTrackHidden(lower.id);
+  assert.deepEqual(s().project.tracks.map((t) => !!t.hidden), [false, true], "hiding the lower track hides the lower track");
+  s().removeTrack(lower.id);
+  assert.deepEqual(s().project.tracks.map((t) => t.name), ["Shots"], "deleting one track leaves the other");
+});
+
+test("Project ids: after such a start the saved copy is the corrected one, the earlier text is kept aside, and the warning is handed over once", () => {
+  const { store, storage } = bootStore({ saved: sharedIds(), search: "" });
+  const saved = JSON.parse(storage.get(STORE_KEY));
+  assert.deepEqual(idsOf(saved), [["c1", "c1-2"], ["c1-3"]], "a reload starts from ids that are each clip's own");
+  assert.deepEqual(saved.tracks.map((t) => t.id), ["t1", "t1-2"]);
+  assert.deepEqual(JSON.parse(storage.get(`${STORE_KEY}-before-id-repair`)), sharedIds(), "the project as it was saved is kept under a second key");
+  assert.equal(store.takeStartupRepairs().length, 3, "two clips and one track got new ids");
+  assert.deepEqual(store.takeStartupRepairs(), [], "the warning is shown once");
+  const again = bootStore({ saved, search: "" });
+  assert.deepEqual(again.store.useStore.getState().project, saved, "the corrected project reloads unchanged");
+  assert.deepEqual(again.store.takeStartupRepairs(), [], "and is not reported a second time");
+  assert.equal(again.storage.has(`${STORE_KEY}-before-id-repair`), false, "a project with nothing to correct writes no second copy");
+});
+
+test("Project ids: a full browser store does not stop a project with shared ids from opening with every clip", () => {
+  const storage = new Map([[STORE_KEY, JSON.stringify(sharedIds())]]);
+  const refused = [];
+  const localStorage = {
+    getItem: (k) => storage.get(k) ?? null,
+    setItem: (k) => {
+      refused.push(k);
+      throw new Error("QuotaExceededError");
+    },
+  };
+  const window = { location: { search: "", pathname: "/" }, addEventListener() {}, history: { replaceState() {} }, confirm: () => true };
+  const store = makeLoader({ globals: { window, localStorage } })(path.join(wb, "src/store.ts"));
+  const p = store.useStore.getState().project;
+  assert.equal(p.name, "Shared ids", "the saved project opens, not the demo project");
+  assert.deepEqual(labelsOf(p), [["first", "second"], ["third"]]);
+  assert.deepEqual(idsOf(p), [["c1", "c1-2"], ["c1-3"]]);
+  assert.ok(refused.includes(`${STORE_KEY}-before-id-repair`), "it tried to keep the saved text first");
+  assert.equal(storage.get(STORE_KEY), JSON.stringify(sharedIds()), "and what was saved is still there, untouched");
+});
+
+// —— finding the new work in the ALDS tab ——
+test("ALDS tab: the ALDS zero can spin project is offered next to the demo commercials and opens as the file's own data", () => {
+  assert.ok(Array.isArray(alds.ALDS_PROJECTS), "alds/src/index.ts exports ALDS_PROJECTS");
+  const zero = alds.ALDS_PROJECTS.find((x) => x.id === "alds-zero-can-spin");
+  assert.ok(zero, "the can spin project is listed");
+  assert.equal(zero.file, "alds/projects/alds-zero-can-spin.json");
+  assert.ok(fs.existsSync(path.join(repo, zero.file)), "the listed file exists (the command line renders it by this path)");
+  assert.deepEqual(JSON.parse(JSON.stringify(zero.project)), ZERO(), "what opens is the file, not a second copy of it");
+  for (const x of alds.ALDS_PROJECTS) {
+    assert.ok(x.name && x.summary, `${x.id}: has a name and a one-line summary`);
+    assert.equal(projectFile.readProjectFile(JSON.parse(JSON.stringify(x.project)), knownCard).unknownCards.length, 0, `${x.id}: every card is in the library`);
+    assert.deepEqual(projectFile.readProjectFile(JSON.parse(JSON.stringify(x.project)), knownCard).repairedIds, [], `${x.id}: every clip and track has an id of its own (the ALDS tab opens the file as it is)`);
+    assert.equal(alds.ALDS_COMMERCIALS.some((c) => c.id === x.id), false, `${x.id}: not also a demo commercial`);
+  }
+  const { store, log } = bootStore({ saved: savedProject(), search: "", answer: true });
+  assert.equal(typeof store.openAldsProject, "function", "store.ts exports openAldsProject");
+  assert.equal(store.openAldsProject("nope"), false);
+  assert.equal(store.openAldsProject("alds-zero-can-spin"), true);
+  assert.equal(log.confirms.length, 1, "it asks before replacing a project that has work in it");
+  assert.equal(store.useStore.getState().project.name, ZERO().name);
+  store.useStore.getState().undo();
+  assert.equal(store.useStore.getState().project.name, "My client cut", "the previous project is one Undo away");
+});
+
+test("ALDS tab: a preset whose middle frame is empty names the frame its library thumbnail rests on", () => {
+  const fx = CARDS["alds-fx-impact-splash"];
+  const hit = Math.round(fx.schema.find((f) => f.key === "hitAt").default * 30);
+  assert.ok(Number.isInteger(fx.posterFrame), "Impact Splash FX sets posterFrame (its 45% frame falls between the splash and the first glint)");
+  assert.ok(fx.posterFrame > hit && fx.posterFrame <= hit + 8, `the thumbnail rests inside the splash (hit at frame ${hit}, poster ${fx.posterFrame})`);
+  for (const c of aldsCards) if (c.posterFrame !== undefined) assert.ok(Number.isInteger(c.posterFrame) && c.posterFrame >= 0 && c.posterFrame < c.durationInFrames, `${c.id}: posterFrame is a frame of the preset`);
+  const panel = fs.readFileSync(path.join(wb, "src/panels/LibraryPanel.tsx"), "utf8");
+  assert.match(panel, /card\.posterFrame/, "the library thumbnail uses it");
 });
