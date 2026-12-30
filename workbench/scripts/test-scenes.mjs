@@ -591,3 +591,33 @@ test("scenes: the sound script works from the events it is handed, and agrees wi
   assert.equal(printed(offset.project, offset.events).hit_frame, 62);
   assert.equal(printed(offset.project).hit_frame, 59, "alone, the script places the hit where the zoom lands");
 });
+
+test("scenes: the card check reads the library in a process of its own, so the compiler does not stay in the render's process", async () => {
+  // Reading the registry means compiling its TypeScript. Loaded into the render script, the compiler stayed
+  // resident (about 250 MB) for the whole render; measured in Phase 3B.0.
+  const cards = await load("alds/scenes/lib/card-library.mjs");
+  const script = `
+    import { createRequire } from "node:module";
+    import { readCardIds } from ${JSON.stringify(pathToFileURL(path.join(repo, "alds/scenes/lib/card-library.mjs")).href)};
+    const ids = readCardIds(${JSON.stringify(wb)});
+    const compilerLoaded = Object.keys(createRequire(import.meta.url).cache).some((f) => /node_modules[\\\\/]typescript[\\\\/]/.test(f));
+    console.log(JSON.stringify({ ids: [...ids].sort(), compilerLoaded, isSet: ids instanceof Set }));`;
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", maxBuffer: 1 << 24 });
+  assert.equal(r.status, 0, r.stderr);
+  const seen = JSON.parse(r.stdout);
+  assert.equal(seen.isSet, true);
+  assert.equal(seen.compilerLoaded, false, "the TypeScript compiler was loaded into the calling process");
+  assert.deepEqual(seen.ids, [...cards.loadCardIds(wb)].sort(), "the same cards as reading the registry directly");
+  assert.ok(seen.ids.includes("audio-clip") && seen.ids.includes("alds-pack-label-wrap"));
+  // a library that cannot be read is still an error with its reason (the render script turns it into a warning)
+  const nowhere = fs.mkdtempSync(path.join(os.tmpdir(), "alds-no-workbench-"));
+  try {
+    assert.throws(() => cards.readCardIds(nowhere), (e) => e instanceof Error && e.message.length > 10 && !/^\s*$/.test(e.message));
+  } finally {
+    fs.rmSync(nowhere, { recursive: true, force: true });
+  }
+  // and the render script uses it
+  const renderScript = fs.readFileSync(path.join(repo, "alds/scripts/render-project.mjs"), "utf8");
+  assert.match(renderScript, /known = readCardIds\(wb\)/);
+  assert.doesNotMatch(renderScript, /loadCardIds/);
+});

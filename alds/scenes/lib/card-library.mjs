@@ -4,9 +4,11 @@
 // layer and still finish. The render script asks here before it starts.
 //
 // Run after workbench/scripts/gen-index.mjs (the registry imports the index it writes). Takes a few seconds.
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 /**
  * @param {string} wb absolute path of the workbench folder (with its dependencies installed)
@@ -52,6 +54,23 @@ export const loadCardIds = (wb) => {
 };
 
 /**
+ * The same ids, read in a process of its own. Reading the registry loads the TypeScript compiler, which stays
+ * resident once loaded (about 250 MB, measured): a render script that called loadCardIds itself carried it
+ * through the whole render. This is the one a long-running script calls.
+ * @param {string} wb absolute path of the workbench folder
+ * @returns {Set<string>} throws with the reason when the registry cannot be read
+ */
+export const readCardIds = (wb) => {
+  const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), CARD_IDS_FLAG, wb], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, windowsHide: true });
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw new Error(String(r.stderr ?? "").trim().split("\n").filter(Boolean).pop() || `reading the card registry ended with code ${r.status}`);
+  const ids = JSON.parse(r.stdout);
+  if (!Array.isArray(ids) || !ids.length) throw new Error("the card registry is empty");
+  return new Set(ids);
+};
+const CARD_IDS_FLAG = "--card-ids";
+
+/**
  * Cards used by resolved scene instances that the library does not have.
  * @param {{ id: string, scene: string, cards: string[] }[]} instances from resolveProjectScenes
  * @param {Set<string>} known
@@ -66,3 +85,14 @@ export const describeUnknownCards = (unknown) =>
     ...unknown.map((u) => `• "${u.cardId}" in the scene "${u.scene}" (instance "${u.instance}")`),
     "A clip of a card the library lacks draws nothing, so the render would be missing that layer. Correct the cardId in the scene file. Nothing was rendered.",
   ].join("\n");
+
+// As a process of its own (readCardIds): prints the ids as JSON; a registry that cannot be read is exit code 1
+// with the reason as the last line of stderr.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === CARD_IDS_FLAG) {
+  try {
+    process.stdout.write(JSON.stringify([...loadCardIds(path.resolve(process.argv[3] ?? ""))]));
+  } catch (e) {
+    console.error(String(e?.message ?? e).split("\n")[0]);
+    process.exit(1);
+  }
+}

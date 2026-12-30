@@ -44,7 +44,7 @@ import { claimOutput } from "../../workbench/scripts/render-output.mjs";
 import { prepareRenderPublic } from "../../workbench/scripts/render-public.mjs";
 import { WEBGL_CONCURRENCY_ENV, projectUsesWebgl, waitForRenderSlot, webglConcurrency } from "../../workbench/scripts/render-slots.mjs";
 // ALDS Phase 3B.0: reusable scenes
-import { describeUnknownCards, loadCardIds, unknownSceneCards } from "../scenes/lib/card-library.mjs";
+import { describeUnknownCards, readCardIds, unknownSceneCards } from "../scenes/lib/card-library.mjs";
 import { describeSceneSound, hasSceneInstances } from "../scenes/lib/scene-engine.mjs";
 import { makeSceneSound, resolveSceneProject } from "../scenes/lib/scene-files.mjs";
 
@@ -109,7 +109,7 @@ if (index.status !== 0) {
 if (scenes) {
   let known = null;
   try {
-    known = loadCardIds(wb);
+    known = readCardIds(wb); // in a process of its own: the compiler it needs must not stay in this one for the whole render
   } catch (e) {
     console.warn(`render-project: the cards of the scenes could not be checked against the library (${e?.message ?? e}). A clip of a card the library lacks draws nothing.`);
   }
