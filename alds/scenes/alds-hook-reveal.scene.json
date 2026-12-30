@@ -9,13 +9,20 @@
   "height": 1920,
   "fps": 30,
   "durationInFrames": 240,
+  "groups": [
+    "Product artwork",
+    "Headline and supporting text",
+    "Product positioning",
+    "Reveal text",
+    "Product statistics"
+  ],
   "parameters": [
     {
       "id": "kicker",
       "label": "Kicker above the headline",
       "type": "text",
       "default": "NEW · KILO PUCK 10K",
-      "group": "Words",
+      "group": "Headline and supporting text",
       "targets": [
         {
           "clip": "puck-s1",
@@ -25,10 +32,12 @@
     },
     {
       "id": "headline",
-      "label": "Headline (*accent*, new line = break)",
+      "label": "Headline",
       "type": "text",
       "default": "Snap on.\n*Power up.*",
-      "group": "Words",
+      "group": "Headline and supporting text",
+      "help": "A new line breaks the headline. Put *stars* around words to give them the accent color.",
+      "multiline": true,
       "targets": [
         {
           "clip": "puck-s1",
@@ -41,7 +50,8 @@
       "label": "Supporting line",
       "type": "text",
       "default": "A 10,000 mAh magnetic battery the size of a coaster.",
-      "group": "Words",
+      "group": "Headline and supporting text",
+      "multiline": true,
       "targets": [
         {
           "clip": "puck-s1",
@@ -54,7 +64,7 @@
       "label": "Product image",
       "type": "image",
       "default": "alds/products/power-puck.svg",
-      "group": "Product",
+      "group": "Product artwork",
       "targets": [
         {
           "clip": "puck-s2",
@@ -64,14 +74,15 @@
     },
     {
       "id": "focusX",
-      "label": "Close-up point X",
+      "label": "Close-up point, left to right",
       "type": "number",
       "min": 0,
       "max": 100,
       "step": 1,
       "default": 48,
       "unit": "%",
-      "group": "Product",
+      "group": "Product positioning",
+      "help": "Where on the product the close-up looks.",
       "targets": [
         {
           "clip": "puck-s2",
@@ -81,14 +92,14 @@
     },
     {
       "id": "focusY",
-      "label": "Close-up point Y",
+      "label": "Close-up point, top to bottom",
       "type": "number",
       "min": 0,
       "max": 100,
       "step": 1,
       "default": 73,
       "unit": "%",
-      "group": "Product",
+      "group": "Product positioning",
       "targets": [
         {
           "clip": "puck-s2",
@@ -101,7 +112,7 @@
       "label": "Line over the reveal",
       "type": "text",
       "default": "Small. Seriously strong.",
-      "group": "Words",
+      "group": "Reveal text",
       "targets": [
         {
           "clip": "puck-s2",
@@ -114,7 +125,7 @@
       "label": "Close-up label",
       "type": "text",
       "default": "LIVE BATTERY GAUGE",
-      "group": "Words",
+      "group": "Reveal text",
       "targets": [
         {
           "clip": "puck-s2",
@@ -130,7 +141,8 @@
       "max": 1000000,
       "step": 1,
       "default": 10000,
-      "group": "Words",
+      "group": "Product statistics",
+      "help": "The number the reveal counts up to.",
       "targets": [
         {
           "clip": "puck-s2",
@@ -143,7 +155,7 @@
       "label": "Figure suffix",
       "type": "text",
       "default": " mAh",
-      "group": "Words",
+      "group": "Product statistics",
       "targets": [
         {
           "clip": "puck-s2",
@@ -156,7 +168,7 @@
       "label": "Figure label",
       "type": "text",
       "default": "in your pocket",
-      "group": "Words",
+      "group": "Product statistics",
       "targets": [
         {
           "clip": "puck-s2",
@@ -188,6 +200,14 @@
     "scene-end": {
       "at": "end"
     }
+  },
+  "eventLabels": {
+    "scene-start": "the start of the scene",
+    "hook-start": "the start of the headline",
+    "iris-start": "the start of the transition",
+    "cut": "the cut to the product",
+    "iris-end": "the end of the transition",
+    "scene-end": "the end of the scene"
   },
   "eventOrder": [
     [

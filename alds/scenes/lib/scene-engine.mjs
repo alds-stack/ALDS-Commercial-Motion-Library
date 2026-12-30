@@ -287,13 +287,13 @@ const resolveScene = (def, given, where, cueOverrides = {}) => {
   const told = `${where.instance ? `(instance "${where.instance}") ` : ""}with ${Object.keys(given ?? {}).length ? Object.entries(given).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(", ") : "its default settings"}`;
   for (const [name, e] of Object.entries(events))
     if (e.seconds < -TIME_SLACK || e.seconds > seconds + TIME_SLACK)
-      errors.push(err("event-out-of-range", `In the scene "${def.id}" ${told}, "${name}" would fall at ${fmt(e.seconds)} s, outside the scene (0 to ${fmt(seconds)} s). This timing is not supported.`, { ...where, event: name }));
+      errors.push(err("event-out-of-range", `In the scene "${def.id}" ${told}, "${name}" would fall at ${fmt(e.seconds)} s, outside the scene (0 to ${fmt(seconds)} s). This timing is not supported.`, { ...where, event: name, at: e.seconds, sceneSeconds: seconds }));
   // an event outside the scene is the plainer fault; its place in the order is not reported on top of it
   for (const chain of errors.length ? [] : list(def.eventOrder))
     for (let i = 1; i < chain.length; i++) {
       const [a, b] = [chain[i - 1], chain[i]];
       if (events[a].seconds > events[b].seconds + TIME_SLACK)
-        errors.push(err("event-order", `In the scene "${def.id}" ${told}, "${a}" (${fmt(events[a].seconds)} s) would come after "${b}" (${fmt(events[b].seconds)} s). The scene needs ${a} first, so this timing is not supported.`, { ...where, event: a }));
+        errors.push(err("event-order", `In the scene "${def.id}" ${told}, "${a}" (${fmt(events[a].seconds)} s) would come after "${b}" (${fmt(events[b].seconds)} s). The scene needs ${a} first, so this timing is not supported.`, { ...where, event: a, before: b }));
     }
   if (errors.length) return { errors };
 
@@ -308,6 +308,28 @@ const resolveScene = (def, given, where, cueOverrides = {}) => {
     cues.push(placeCue(def, cue, own, events, values));
   }
   return { errors, values, tracks, events, cues };
+};
+
+/**
+ * Phase 3B.1B: one scene with one set of values, asked directly — no project around it, nothing cloned but the
+ * scene's own tracks. For an editor that asks "what would this value do?" for every step of a slider. It is the
+ * same calculation resolveProjectScenes runs for an instance (resolveScene, above); a test holds the two together.
+ * `def` must have passed validateSceneDefinition.
+ * @returns {{ ok: false, errors: object[] } | { ok: true, values: object, events: object, cues: object[],
+ *   broken: Record<string, { why: string | null, else: "regenerate" | "approximate", interval?: string[], made?: number, now?: number, parameter?: string }[]> }}
+ *   broken: per cue, what it assumes that no longer holds, as facts (the cue's `notes` say the same in a sentence)
+ */
+export const tryScene = (def, parameters = {}, cueOverrides = {}) => {
+  const r = resolveScene(def, parameters, { scene: def.id }, cueOverrides);
+  if (r.errors.length) return { ok: false, errors: r.errors };
+  const broken = {};
+  for (const cue of list(def.cues))
+    for (const a of list(cue.assumes)) {
+      if (!brokenAssumption(a, r.events, r.values, def.fps)) continue;
+      const fact = a.interval ? { interval: a.interval, made: a.seconds, now: micro(r.events[a.interval[1]].seconds - r.events[a.interval[0]].seconds) } : { parameter: a.parameter };
+      (broken[cue.id] ??= []).push({ why: a.why ?? null, else: a.else, ...fact });
+    }
+  return { ok: true, values: r.values, events: r.events, cues: r.cues, broken };
 };
 
 // ———————————————————————————————————————— checking a definition ————————————————————————————————————————
@@ -375,6 +397,10 @@ const structuralProblems = (def) => {
     if (!PARAMETER_TYPES.includes(p.type)) say(`parameter "${p.id}": the type must be one of ${PARAMETER_TYPES.join(", ")}`);
     else if (p.type === "number" && !(isNum(p.min) && isNum(p.max) && p.min <= p.max)) say(`parameter "${p.id}": a number needs "min" and "max"`);
     else if (p.default !== undefined && parameterProblem(p, p.default)) say(`parameter "${p.id}": its default cannot be ${JSON.stringify(p.default)}: ${parameterProblem(p, p.default)}`);
+    // Phase 3B.1B: how an editor presents the parameter. None of it changes what the scene resolves to.
+    for (const k of ["label", "group", "unit", "help"]) if (p[k] !== undefined && !(isStr(p[k]) && p[k].trim())) say(`parameter "${p.id}": "${k}" must be words`);
+    if (p.step !== undefined && !(p.type === "number" && isNum(p.step) && p.step > 0)) say(`parameter "${p.id}": "step" is a positive number, and only for a number`);
+    if (p.multiline !== undefined && !(p.type === "text" && typeof p.multiline === "boolean")) say(`parameter "${p.id}": "multiline" is true or false, and only for text`);
     if (!Array.isArray(p.targets)) say(`parameter "${p.id}": "targets" must be a list (it may be empty)`);
     for (const target of list(p.targets)) {
       if (!isObj(target) || !isStr(target.clip) || !isStr(target.prop) || !target.prop) say(`parameter "${p.id}": a target names a "clip" and a "prop"`);
@@ -389,6 +415,12 @@ const structuralProblems = (def) => {
           say(`parameter "${p.id}": the map of ${key} must be { "from": [a, b], "to": [c, d] } for a number, with an optional "clamp": [low, high] and "round": true`);
       }
     }
+  }
+
+  // Phase 3B.1B: the order an editor shows the groups in. With it, every group a parameter names is listed.
+  if (def.groups !== undefined) {
+    if (!Array.isArray(def.groups) || !def.groups.every((g) => isStr(g) && g.trim()) || new Set(def.groups).size !== def.groups.length) say(`"groups" must be a list of group names, each once`);
+    else for (const p of list(def.parameters)) if (isObj(p) && isStr(p.group) && !def.groups.includes(p.group)) say(`parameter "${p.id}" is in the group "${p.group}", which "groups" does not list`);
   }
 
   // events: four declared forms and nothing else
@@ -424,6 +456,15 @@ const structuralProblems = (def) => {
     } catch (cycle) {
       say(`the events have a circular reference: ${cycle.join(" → ")}`);
     }
+  }
+  // Phase 3B.1B: words for an event ("the last glint"), used when a refusal has to name it
+  if (def.eventLabels !== undefined) {
+    if (!isObj(def.eventLabels)) say(`"eventLabels" must be an object: event name, then the words for it`);
+    else
+      for (const [name, label] of Object.entries(def.eventLabels)) {
+        if (!(name in events)) say(`"eventLabels" names "${name}", which is not an event of this scene`);
+        else if (!isStr(label) || !label.trim()) say(`"eventLabels" gives "${name}" no words`);
+      }
   }
   for (const chain of list(def.eventOrder)) {
     if (!Array.isArray(chain) || chain.length < 2) say(`"eventOrder" holds lists of two or more event names`);

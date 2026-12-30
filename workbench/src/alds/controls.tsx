@@ -45,12 +45,36 @@ export const uploadImage = async (file: File): Promise<string> => {
 
 const IMAGES = MEDIA_ITEMS.filter((m) => m.kind === "image").map((m) => m.file);
 
-export const ImagePicker: React.FC<{ value: string; onChange: (v: string) => void; onBegin: () => void }> = ({ value, onChange, onBegin }) => {
+export const ImagePicker: React.FC<{
+  value: string;
+  onChange: (v: string) => void;
+  onBegin: () => void;
+  /**
+   * ALDS Phase 3B.1B: with this, a chosen file or list entry is handed over instead of being uploaded and set
+   * here. The caller looks at the picture before it uses it (scene-artwork.ts) and resolves to null, or to the
+   * reason it was not used, which is shown under the picker. onChange and onBegin are then not called.
+   */
+  onPick?: (source: File | string) => Promise<string | null>;
+  /** ALDS Phase 3B.1B: the picture "Original artwork" goes back to. With it there is no Clear: the artwork cannot be empty. */
+  original?: string;
+}> = ({ value, onChange, onBegin, onPick, original }) => {
   const t = useT();
   const uploads = useUploads();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<false | "upload" | "check">(false);
   const [err, setErr] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+  const pick = async (source: File | string) => {
+    if (!onPick) return;
+    setBusy(typeof source === "string" ? "check" : "upload");
+    setErr(null);
+    const problem = await onPick(source).catch((x) => (x instanceof Error ? x.message : String(x)));
+    if (typeof source !== "string") void refreshUploads();
+    if (!alive.current) return; // the picker is for another instance by now: its message belongs to no one here
+    setBusy(false);
+    setErr(problem);
+  };
   const options = [...new Set([...uploads, ...IMAGES.filter((f) => f.startsWith("alds/")), ...IMAGES.filter((f) => !f.startsWith("alds/"))])];
   const local = !value || isLocalAsset(value);
   return (
@@ -59,11 +83,12 @@ export const ImagePicker: React.FC<{ value: string; onChange: (v: string) => voi
         <span className="alds-img-thumb">{value && local ? <img src={`/${value}`} alt="" /> : <span className="dim">—</span>}</span>
         <select
           value={options.includes(value) ? value : ""}
-          onFocus={onBegin}
-          onChange={(e) => onChange(e.target.value)}
+          onFocus={onPick ? undefined : onBegin}
+          onChange={(e) => (onPick ? e.target.value && void pick(e.target.value) : onChange(e.target.value))}
           title={t("alds.img.choose")}
+          data-image-list
         >
-          <option value="">{value && !options.includes(value) ? value : t("alds.img.none")}</option>
+          {(!onPick || !options.includes(value)) && <option value="">{value && !options.includes(value) ? value : t("alds.img.none")}</option>}
           {uploads.length > 0 && (
             <optgroup label={t("alds.img.uploads")}>
               {uploads.map((f) => (
@@ -81,15 +106,28 @@ export const ImagePicker: React.FC<{ value: string; onChange: (v: string) => voi
       <span className="alds-img-row">
         <button
           className="mini"
-          disabled={busy}
+          disabled={!!busy}
           onClick={(e) => {
             e.preventDefault();
             fileRef.current?.click();
           }}
         >
-          {busy ? t("alds.img.uploading") : t("alds.img.upload")}
+          {busy === "check" ? t("alds.scene.edit.artwork.checking") : busy ? t("alds.img.uploading") : t("alds.img.upload")}
         </button>
-        {value && (
+        {original !== undefined && value !== original && (
+          <button
+            className="mini"
+            disabled={!!busy}
+            data-image-original
+            onClick={(e) => {
+              e.preventDefault();
+              void pick(original);
+            }}
+          >
+            {t("alds.scene.edit.artwork.original")}
+          </button>
+        )}
+        {value && original === undefined && (
           <button
             className="mini"
             onClick={(e) => {
@@ -110,7 +148,8 @@ export const ImagePicker: React.FC<{ value: string; onChange: (v: string) => voi
             const f = e.target.files?.[0];
             e.target.value = "";
             if (!f) return;
-            setBusy(true);
+            if (onPick) return void pick(f);
+            setBusy("upload");
             setErr(null);
             try {
               const path = await uploadImage(f);
@@ -125,7 +164,11 @@ export const ImagePicker: React.FC<{ value: string; onChange: (v: string) => voi
         />
       </span>
       {!local && <span className="alds-warn">{t("alds.img.localOnly")}</span>}
-      {err && <span className="alds-warn">{err}</span>}
+      {err && (
+        <span className="alds-warn" role="alert" data-image-problem>
+          {err}
+        </span>
+      )}
     </span>
   );
 };

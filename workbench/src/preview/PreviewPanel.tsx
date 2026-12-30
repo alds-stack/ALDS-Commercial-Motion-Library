@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Player } from "@remotion/player";
 import { MainComposition } from "./Composition";
 import { playerRef, seekTo, togglePlay } from "../playerRef";
-import { projectDuration, useStore } from "../store";
+import { projectDuration, shownProject, useStore } from "../store";
 import { sceneView } from "../alds/scenes";
 import { SceneStageNotice, SceneWarnings } from "../alds/SceneNotices";
 import type { PreviewItem } from "../store";
@@ -145,7 +145,8 @@ const Transport: React.FC<{
 
 export const PreviewPanel: React.FC = () => {
   useLocale((s) => s.locale); // 语言切换时连带走带条一起重渲染
-  const project = useStore((s) => s.project);
+  // ALDS Phase 3B.1B: what is on screen: a scene edit that is being tried, else the project (store.ts, shownProject)
+  const project = useStore(shownProject);
   const previewItem = useStore((s) => s.previewItem);
   const setPreview = useStore((s) => s.setPreview);
   const [loop, setLoop] = useState(true);

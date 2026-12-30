@@ -9,6 +9,14 @@
   "height": 1920,
   "fps": 30,
   "durationInFrames": 120,
+  "groups": [
+    "Product",
+    "Colors",
+    "Background",
+    "Rotation",
+    "Camera",
+    "Impact and effects"
+  ],
   "parameters": [
     {
       "id": "labelArt",
@@ -16,6 +24,7 @@
       "type": "image",
       "default": "alds/demo/label-wrap/alds-zero-can.svg",
       "group": "Product",
+      "help": "The flat artwork that wraps around the can.",
       "targets": [
         {
           "clip": "zero-can",
@@ -25,10 +34,11 @@
     },
     {
       "id": "bodyColor",
-      "label": "Can body colour",
+      "label": "Can body color",
       "type": "color",
       "default": "#151613",
-      "group": "Colours",
+      "group": "Colors",
+      "help": "The color of the can under its label. It shows where the label is see-through or does not wrap all the way round; a label that covers the whole can hides it.",
       "targets": [
         {
           "clip": "zero-can",
@@ -38,10 +48,10 @@
     },
     {
       "id": "lidColor",
-      "label": "Lid and rim colour",
+      "label": "Lid and rim color",
       "type": "color",
       "default": "#B89C74",
-      "group": "Colours",
+      "group": "Colors",
       "targets": [
         {
           "clip": "zero-can",
@@ -51,10 +61,11 @@
     },
     {
       "id": "accentColor",
-      "label": "Accent colour (rim light and splash tint)",
+      "label": "Accent color",
       "type": "color",
       "default": "#5AA672",
-      "group": "Colours",
+      "group": "Colors",
+      "help": "The rim light on the can and the tint of the splash.",
       "targets": [
         {
           "clip": "zero-can",
@@ -68,10 +79,10 @@
     },
     {
       "id": "backgroundColor",
-      "label": "Background colour",
+      "label": "Background color",
       "type": "color",
       "default": "#0C0D0B",
-      "group": "Colours",
+      "group": "Background",
       "targets": [
         {
           "clip": "zero-water",
@@ -81,10 +92,10 @@
     },
     {
       "id": "backgroundGlow",
-      "label": "Background glow colour",
+      "label": "Background glow color",
       "type": "color",
       "default": "#2F6A45",
-      "group": "Colours",
+      "group": "Background",
       "targets": [
         {
           "clip": "zero-water",
@@ -94,10 +105,10 @@
     },
     {
       "id": "highlightColor",
-      "label": "Water highlight colour",
+      "label": "Water highlight color",
       "type": "color",
       "default": "#E9D6B2",
-      "group": "Colours",
+      "group": "Background",
       "targets": [
         {
           "clip": "zero-water",
@@ -114,7 +125,8 @@
       "step": 0.05,
       "default": 1,
       "unit": "turns",
-      "group": "Motion",
+      "group": "Rotation",
+      "help": "How far the can turns. A negative amount turns it the other way.",
       "targets": [
         {
           "clip": "zero-can",
@@ -131,7 +143,7 @@
       "step": 0.1,
       "default": 2.6,
       "unit": "s",
-      "group": "Motion",
+      "group": "Rotation",
       "targets": [
         {
           "clip": "zero-can",
@@ -148,7 +160,7 @@
       "step": 0.05,
       "default": 1.7,
       "unit": "×",
-      "group": "Motion",
+      "group": "Camera",
       "targets": [
         {
           "clip": "zero-can",
@@ -176,14 +188,15 @@
     },
     {
       "id": "zoomPeak",
-      "label": "Zoom turning point (% of the scene)",
+      "label": "Zoom peak",
       "type": "number",
       "min": 10,
       "max": 90,
       "step": 1,
       "default": 55,
       "unit": "%",
-      "group": "Timing",
+      "group": "Camera",
+      "help": "When the camera is closest, as a percent of the scene's length. The impact follows this moment.",
       "targets": [
         {
           "clip": "zero-can",
@@ -201,14 +214,14 @@
     },
     {
       "id": "zoomHold",
-      "label": "Hold at the turning point",
+      "label": "Hold at the closest point",
       "type": "number",
       "min": 0.1,
       "max": 3,
       "step": 0.05,
       "default": 0.5,
       "unit": "s",
-      "group": "Timing",
+      "group": "Camera",
       "targets": [
         {
           "clip": "zero-can",
@@ -233,7 +246,7 @@
       "step": 0.05,
       "default": 0,
       "unit": "s",
-      "group": "Timing",
+      "group": "Impact and effects",
       "targets": []
     },
     {
@@ -245,7 +258,7 @@
       "step": 0.05,
       "default": 1,
       "unit": "×",
-      "group": "Motion",
+      "group": "Impact and effects",
       "targets": [
         {
           "clip": "zero-fx",
@@ -313,7 +326,7 @@
       "step": 0.05,
       "default": 1.05,
       "unit": "s",
-      "group": "Timing",
+      "group": "Impact and effects",
       "targets": [
         {
           "clip": "zero-fx",
@@ -330,7 +343,7 @@
       "step": 0.01,
       "default": 0.27,
       "unit": "s",
-      "group": "Timing",
+      "group": "Impact and effects",
       "targets": [
         {
           "clip": "zero-fx",
@@ -396,6 +409,20 @@
     "scene-end": {
       "at": "end"
     }
+  },
+  "eventLabels": {
+    "scene-start": "the start of the scene",
+    "spin-start": "the start of the spin",
+    "spin-end": "the end of the spin",
+    "push-start": "the start of the push-in",
+    "push-peak": "the closest point of the zoom",
+    "impact": "the impact",
+    "pull-back": "the pull-back",
+    "can-open": "the can opening",
+    "glint-1": "the first glint",
+    "glint-2": "the second glint",
+    "glint-3": "the last glint",
+    "scene-end": "the end of the scene"
   },
   "eventOrder": [
     [

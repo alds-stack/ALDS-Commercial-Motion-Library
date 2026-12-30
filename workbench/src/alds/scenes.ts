@@ -11,6 +11,8 @@
 // Workbench carries (alds/src/scenes.ts) and keeps the answer per source project.
 import { hasSceneInstances, resolveProjectScenes, sceneErrorLine } from "@alds/scenes/lib/scene-engine.mjs";
 import type { ResolvedInstance, SceneError, SceneInstance } from "@alds/scenes/lib/scene-engine.mjs";
+import { assignLanes, judgeProjectInstance, parameterCompatibility, sceneInstance, withParameters } from "@alds/scenes/lib/scene-edit.mjs";
+import type { EditJudgement, ParameterCompatibility, SceneParameter } from "@alds/scenes/lib/scene-edit.mjs";
 import { describeProjectSound, unknownCardErrors, unknownSceneCards } from "@alds/scenes/lib/scene-report.mjs";
 import type { SceneAssetProblem, SoundStatus } from "@alds/scenes/lib/scene-report.mjs";
 import { ALDS_SCENES, type AldsSceneFile } from "@alds/src/scenes";
@@ -116,13 +118,12 @@ export const sceneBlocks = (view: SceneView): SceneBlock[] => {
       state: "error",
     }));
   }
-  const laneEnds: number[] = [];
+  // Phase 3B.1B: rows are given in the order of time, so two instances that do not overlap share a row whichever
+  // way round the project lists them. The list itself (the order the scenes are drawn in) is not reordered.
+  const lanes = assignLanes(view.instances);
   return view.instances.map((i, n) => {
-    let lane = laneEnds.findIndex((end) => end <= i.start);
-    if (lane < 0) lane = laneEnds.length;
-    laneEnds[lane] = i.end;
     const headline = view.sound[n]?.headline ?? "none";
-    return { id: i.id, scene: i.scene, name: nameOf(i.scene), version: i.sceneVersion, start: i.start, duration: i.durationInFrames, lane, state: headline === "none" ? "ok" : headline };
+    return { id: i.id, scene: i.scene, name: nameOf(i.scene), version: i.sceneVersion, start: i.start, duration: i.durationInFrames, lane: lanes[n], state: headline === "none" ? "ok" : headline };
   });
 };
 
@@ -134,6 +135,71 @@ export const sceneOfClip = (source: ProjectData, clipId: string): string | null 
   const view = sceneView(source);
   if (!view.hasScenes || !view.project.tracks.some((t) => t.clips.some((c) => c.id === clipId))) return null;
   return view.instances.find((i) => clipId.startsWith(`${i.id}.`))?.id ?? null;
+};
+
+// ———————————————————————————————————————— changing an instance (Phase 3B.1B) ————————————————————————————————————————
+//
+// The controls of a scene are its file's parameter list, shown in the file's groups. Whether a value can be
+// used is asked of the scene engine for the instance as it is set (alds/scenes/lib/scene-edit.mjs): there is no
+// table of allowed values here, and no control written for one scene.
+
+export interface SceneControlGroup {
+  name: string;
+  /** the entries of the scene file themselves */
+  parameters: SceneParameter[];
+}
+/** The settings of a scene in the groups its file names, in the file's order. A scene the library lacks has none. */
+export const sceneControls = (sceneId: string): SceneControlGroup[] => {
+  const def = sceneDefinition(sceneId) as { groups?: string[]; parameters?: SceneParameter[] } | undefined;
+  if (!def || !Array.isArray(def.parameters)) return [];
+  const names = [...new Set([...(def.groups ?? []), ...def.parameters.map((p) => p.group ?? "Settings")])];
+  return names.map((name) => ({ name, parameters: def.parameters!.filter((p) => (p.group ?? "Settings") === name) })).filter((g) => g.parameters.length);
+};
+
+export interface TriedEdit {
+  /** the project the change would make (the project itself when it changes nothing) */
+  next: ProjectData;
+  judgement: EditJudgement;
+  /** true: it can be shown and kept (possibly with a sound warning, or as a picture whose sound is to be made again) */
+  usable: boolean;
+  /**
+   * true: the change alters what there is to say about the instance (a sound warning appears, goes or changes), or it
+   * is refused. false: the same is true before and after, so the control that was touched is not the one to say it.
+   */
+  news: boolean;
+}
+/** What changing some settings of one instance would come to. Nothing is changed. */
+export const tryParameters = (project: ProjectData, id: string, patch: Record<string, unknown>): TriedEdit => {
+  const next = withParameters(project, id, patch, sceneDefinition);
+  const judgement = judgeProjectInstance(next, id, sceneDefinition);
+  const usable = judgement.kind === "ok" || judgement.kind === "approximate" || judgement.kind === "picture-only";
+  const before = judgeProjectInstance(project, id, sceneDefinition);
+  const news = !usable || before.kind !== judgement.kind || before.reasons.join("\n") !== judgement.reasons.join("\n");
+  return { next, judgement, usable, news };
+};
+
+const compatibilities = new Map<string, ParameterCompatibility>();
+/** What the usable values of one setting depend on: the scene, the instance's sound and cue settings, and its other settings. Not its place on the timeline, not its own value. */
+export const compatibilityKey = (project: ProjectData, id: string, parameterId: string): string => {
+  const instance = sceneInstance(project, id);
+  const { [parameterId]: _own, ...others } = (instance?.parameters ?? {}) as Record<string, unknown>;
+  return JSON.stringify([instance?.scene, instance?.sceneVersion, instance?.sound, instance?.cues, parameterId, others]);
+};
+/** The answer for a key if it has been worked out already. */
+export const knownCompatibility = (key: string): ParameterCompatibility | undefined => compatibilities.get(key);
+/**
+ * Which values of one number setting can be used with the instance's other settings as they are: what a slider
+ * draws under its track. Kept per set of those other settings, so it is not worked out again when the instance
+ * is moved, when another instance changes, or while the slider itself is dragged.
+ */
+export const compatibility = (project: ProjectData, id: string, parameterId: string): ParameterCompatibility => {
+  const key = compatibilityKey(project, id, parameterId);
+  let known = compatibilities.get(key);
+  if (!known) {
+    if (compatibilities.size > 400) compatibilities.clear();
+    compatibilities.set(key, (known = parameterCompatibility(project, id, parameterId, sceneDefinition)));
+  }
+  return known;
 };
 
 // ———————————————————————————————————————— opening a project ————————————————————————————————————————

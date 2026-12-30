@@ -14,7 +14,9 @@ import { ALDS_COMMERCIALS, ALDS_PROJECTS } from "@alds/src/index";
 import { readProjectFile, type IdRepair, type ProjectProblem, type ProjectReading } from "./alds/project-file";
 // ALDS Phase 3B.1A: reusable scenes. `project` below is always the source project (the references); what they
 // resolve to is worked out for the preview in alds/scenes.ts and is never put into this store or saved.
-import { sceneOfClip } from "./alds/scenes";
+import { sceneOfClip, sceneView } from "./alds/scenes";
+// ALDS Phase 3B.1B: a scene instance is changed by making a new source project (alds/scenes/lib/scene-edit.mjs)
+import { withoutInstance } from "@alds/scenes/lib/scene-edit.mjs";
 import { t } from "./i18n";
 
 export { projectDuration } from "./types";
@@ -162,6 +164,21 @@ interface WorkbenchState {
   previewItem: PreviewItem;
   past: ProjectData[];
   future: ProjectData[];
+  /**
+   * ALDS Phase 3B.1B: a change to a scene instance that is being tried and is not the project yet: a slider in
+   * mid-drag, a block being moved, a text half typed. The preview, the timeline and the inspector show it in
+   * place of `project` (shownProject). It is never saved and never in the undo history; any other change to the
+   * project drops it.
+   */
+  sceneDraft: ProjectData | null;
+  /** ALDS: show `next`, a project made from `project` by a scene edit. Refused (what was shown stays) if it would leave nothing to draw. */
+  previewScene: (next: ProjectData) => boolean;
+  /** ALDS: make `next` (default: what is being tried) the project, as one undo step. No step when nothing changed; refused like previewScene. */
+  commitScene: (next?: ProjectData) => boolean;
+  /** ALDS: stop trying; the project is shown as it is */
+  cancelScenePreview: () => void;
+  /** ALDS: take one scene instance out of the project, as one undo step. The scene itself and its files are not touched. */
+  removeScene: (id: string) => void;
 
   /** 一次编辑手势开始前调用：压入撤销快照 */
   commit: () => void;
@@ -206,6 +223,17 @@ interface WorkbenchState {
   moveClipToTrack: (clipId: string, trackId: string) => void;
 }
 
+/** ALDS Phase 3B.1B: what is on screen: the scene edit being tried, else the project. */
+export const shownProject = (s: Pick<WorkbenchState, "project" | "sceneDraft">): ProjectData => s.sceneDraft ?? s.project;
+
+/**
+ * ALDS Phase 3B.1B: a scene edit may not turn a project the preview draws into one it cannot (a moment outside
+ * the scene, a timing the shipped sound cannot follow). A project that already cannot be drawn may be edited:
+ * that is how it is put right.
+ */
+const sceneEditAllowed = (next: ProjectData, current: ProjectData): boolean => sceneView(next).ok || !sceneView(current).ok;
+const stillThere = (project: ProjectData, sceneId: string | null): string | null => (sceneId !== null && project.scenes?.some((i) => i.id === sceneId) ? sceneId : null);
+
 const mutateProject = (
   project: ProjectData,
   fn: (draft: ProjectData) => void,
@@ -225,6 +253,38 @@ export const useStore = create<WorkbenchState>((set, get) => ({
   previewItem: null,
   past: initial.past,
   future: [],
+  sceneDraft: null,
+
+  previewScene: (next) => {
+    const { project, sceneDraft } = get();
+    if (next === project) {
+      if (sceneDraft) set({ sceneDraft: null });
+      return true;
+    }
+    if (!sceneEditAllowed(next, project)) return false;
+    set({ sceneDraft: next });
+    return true;
+  },
+  commitScene: (given) => {
+    const { project, sceneDraft } = get();
+    const next = given ?? sceneDraft;
+    const changed = !!next && next !== project && JSON.stringify(next) !== JSON.stringify(project);
+    if (!next || !changed || !sceneEditAllowed(next, project)) {
+      if (sceneDraft) set({ sceneDraft: null });
+      return false;
+    }
+    // the old project itself is the undo step: scene edits never change a project in place
+    set((s) => ({ project: next, past: [...s.past.slice(-49), s.project], future: [], sceneDraft: null, selectedSceneId: stillThere(next, s.selectedSceneId) }));
+    return true;
+  },
+  cancelScenePreview: () => {
+    if (get().sceneDraft) set({ sceneDraft: null });
+  },
+  removeScene: (id) => {
+    const next = withoutInstance(get().project, id);
+    if (next === get().project) return;
+    set((s) => ({ project: next, past: [...s.past.slice(-49), s.project], future: [], sceneDraft: null, selectedSceneId: s.selectedSceneId === id ? null : s.selectedSceneId }));
+  },
 
   commit: () =>
     set((s) => ({ past: [...s.past.slice(-49), clone(s.project)], future: [] })),
@@ -238,7 +298,9 @@ export const useStore = create<WorkbenchState>((set, get) => ({
         past: s.past.slice(0, -1),
         future: [clone(s.project), ...s.future.slice(0, 49)],
         selectedClipId: null,
-        selectedSceneId: null,
+        // ALDS Phase 3B.1B: the scene whose setting went back stays in the inspector, if it is still in the project
+        selectedSceneId: stillThere(prev, s.selectedSceneId),
+        sceneDraft: null,
       };
     }),
 
@@ -251,7 +313,8 @@ export const useStore = create<WorkbenchState>((set, get) => ({
         past: [...s.past.slice(-49), clone(s.project)],
         future: s.future.slice(1),
         selectedClipId: null,
-        selectedSceneId: null,
+        selectedSceneId: stillThere(next, s.selectedSceneId), // ALDS: as undo
+        sceneDraft: null,
       };
     }),
 
@@ -491,7 +554,14 @@ export const resolveAldsLink = (): boolean => {
   return openAldsCommercial(id);
 };
 
+// ALDS Phase 3B.1B: a scene edit being tried was made from the project as it was. Once the project changes in
+// any other way (an ordinary edit, a theme, an import) it is dropped, so it can never be committed over that change.
+useStore.subscribe((s, prev) => {
+  if (s.project !== prev.project && s.sceneDraft) useStore.setState({ sceneDraft: null });
+});
+
 // —— 自动保存：每次改动 800ms 防抖落 localStorage；关页/切后台时立即落盘 ——
+// ALDS: only `project` is saved. A scene edit being tried (sceneDraft) is not the project and is never written.
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const flushSave = () => {
   clearTimeout(saveTimer);

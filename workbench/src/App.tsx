@@ -11,6 +11,8 @@ import { openProjectText } from "./alds/open-project";
 // ALDS Phase 3B.1A: reusable scenes. The store holds the source project; lengths come from what it resolves to.
 import { listSceneErrors, sceneView } from "./alds/scenes";
 import { SceneExportNote, StartupNotice } from "./alds/SceneNotices";
+// ALDS Phase 3B.1B: which keys act on the selected scene, and where they must not
+import { holdsText, sceneKeyAction } from "./alds/scene-keys";
 import { seekTo, togglePlay } from "./playerRef";
 import { projectEndFrame } from "./types";
 import { applyLocaleToDocument, LOCALES, useLocale, useT, type Locale } from "./i18n";
@@ -249,13 +251,18 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isEditable(e.target)) return;
+      // ALDS Phase 3B.1B: Undo and Redo also work with a slider or a color field focused (they hold no text
+      // of their own to undo); in a field where text is typed the keys stay with the field, as before.
+      const undoKey = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey);
+      if (isEditable(e.target) && !(undoKey && !holdsText(e.target))) return;
       const s = useStore.getState();
       if (e.key === " ") {
         e.preventDefault();
         togglePlay();
       } else if (e.key === "Backspace" || e.key === "Delete") {
-        if (s.selectedClipId) s.removeClip(s.selectedClipId);
+        // ALDS Phase 3B.1B: the selected scene is removed like a clip, never while a field, list or button has the keyboard
+        if (sceneKeyAction(e, s) === "remove-scene") s.removeScene(s.selectedSceneId!);
+        else if (s.selectedClipId) s.removeClip(s.selectedClipId);
       } else if (e.key.toLowerCase() === "s" && !e.metaKey && !e.ctrlKey) {
         if (s.selectedClipId) s.splitClip(s.selectedClipId, s.playhead);
       } else if (e.key.toLowerCase() === "d" && (e.metaKey || e.ctrlKey)) {
@@ -307,8 +314,12 @@ export const App: React.FC = () => {
           value={project.name}
           onChange={(e) => updateName(e.target.value)}
           spellCheck={false}
+          title={project.name}
         />
-        <span style={{ flex: 1 }} />
+        {/* ALDS Phase 3B.1B: the actions are one group that moves to a second row, and wraps inside it, when the
+            window is too narrow for one row. They used to run off the right edge (from 1,500 px down, and after
+            every export from 1,760 px down), which hid Reset demo and the language list. */}
+        <div className="topbar-actions">
         <button className="btn" disabled={!canUndo} onClick={undo} title={t("undo.title")}>
           {t("undo")}
         </button>
@@ -338,6 +349,7 @@ export const App: React.FC = () => {
             <option key={l.id} value={l.id}>{l.label}</option>
           ))}
         </select>
+        </div>
         <input
           ref={fileRef}
           type="file"
