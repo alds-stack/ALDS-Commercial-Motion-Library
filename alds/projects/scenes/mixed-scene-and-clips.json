@@ -1,0 +1,77 @@
+{
+  "name": "Mixed · a scene followed by editable clips",
+  "note": "Test project for the editor (Phase 3B.1A): one reusable scene, used as a locked block, and two ordinary clips of the project's own that stay editable. The offer clip starts on the frame the scene ends (240).",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0E1012",
+  "brand": {
+    "name": "Kilo Labs",
+    "tagline": "Power that snaps on.",
+    "cta": "Pre-order now",
+    "url": "kilolabs.example",
+    "handle": "@kilolabs",
+    "logo": "alds/clients/kilo-mark.svg",
+    "background": "#0E1012",
+    "surface": "#1A1D21",
+    "text": "#F4F6F8",
+    "muted": "#9AA1A9",
+    "accent": "#C6F432",
+    "accentText": "#0E1012",
+    "displayFont": "Montserrat",
+    "bodyFont": "Inter",
+    "radius": 22
+  },
+  "brandProfile": "Kilo Labs",
+  "tracks": [
+    {
+      "id": "mix-shots",
+      "name": "Offer and end card",
+      "clips": [
+        {
+          "id": "mix-offer",
+          "cardId": "alds-cta-offer",
+          "start": 240,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Offer + CTA",
+          "props": {
+            "headline": "Launch week.",
+            "oldPrice": "$79",
+            "newPrice": "$59",
+            "badge": "-25%",
+            "fineprint": "Ships in November. Free returns for 30 days.",
+            "exit": "none"
+          }
+        },
+        {
+          "id": "mix-end",
+          "cardId": "alds-end-lockup",
+          "start": 360,
+          "duration": 90,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "End card",
+          "props": {}
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "puck",
+      "scene": "alds-hook-reveal",
+      "sceneVersion": 1,
+      "start": 0
+    }
+  ]
+}

@@ -3,11 +3,14 @@ import { LibraryPanel } from "./panels/LibraryPanel";
 import { Inspector } from "./panels/Inspector";
 import { PreviewPanel } from "./preview/PreviewPanel";
 import { Timeline } from "./timeline/Timeline";
-import { resetProject, resolveAldsLink, takeStartupRepairs, useStore } from "./store";
+import { resetProject, resolveAldsLink, takeStartupFailure, takeStartupRepairs, useStore, type StartupFailure } from "./store";
 import { aldsExportError } from "./alds/bridge";
 // ALDS: Import checks a project file before it replaces the current project
-import { listRepairedIds, listUnknownCards, readProjectFile } from "./alds/project-file";
-import { CARDS } from "./cards/registry";
+import { listRepairedIds } from "./alds/project-file";
+import { openProjectText } from "./alds/open-project";
+// ALDS Phase 3B.1A: reusable scenes. The store holds the source project; lengths come from what it resolves to.
+import { listSceneErrors, sceneView } from "./alds/scenes";
+import { SceneExportNote, StartupNotice } from "./alds/SceneNotices";
 import { seekTo, togglePlay } from "./playerRef";
 import { projectEndFrame } from "./types";
 import { applyLocaleToDocument, LOCALES, useLocale, useT, type Locale } from "./i18n";
@@ -62,6 +65,7 @@ const ExportButton: React.FC = () => {
     output?: string;
     alpha?: string;
     audio?: string; // ALDS: result of the MP4 audio-start correction
+    scenes?: string; // ALDS Phase 3B.1A: what the server says about the sound of the project's scenes
     format?: string;
   } | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -78,7 +82,14 @@ const ExportButton: React.FC = () => {
 
   const start = async () => {
     const { project, playhead } = useStore.getState();
-    const frame = Math.max(0, Math.min(playhead, projectEndFrame(project) - 1));
+    // ALDS Phase 3B.1A: the source project is sent (the server resolves its scenes itself); only the frame of a
+    // still is worked out here, on the resolved length. A project whose scenes cannot be resolved is not sent.
+    const view = sceneView(project);
+    if (!view.ok) {
+      window.alert(t("alds.scene.unresolved.export", { detail: listSceneErrors(view.errors) }));
+      return;
+    }
+    const frame = Math.max(0, Math.min(playhead, projectEndFrame(view.project) - 1));
     const r = await fetch("/api/export", { method: "POST", body: JSON.stringify({ project, format, frame, scale: draft ? 0.5 : 1 }) });
     const j = await r.json();
     if (!r.ok) {
@@ -126,6 +137,7 @@ const ExportButton: React.FC = () => {
         )}
         {job.alpha && <span className="alds-export-note" title={job.alpha}>{job.alpha}</span>}
         {job.audio && <span className="alds-export-note" title={job.audio}>{job.audio}</span>}
+        {job.scenes && <SceneExportNote key={job.id} text={job.scenes} />}
         <button
           className="btn"
           title={t("export.revealTitle")}
@@ -178,12 +190,15 @@ const FormatSelect: React.FC = () => {
   const width = useStore((s) => s.project.width);
   const height = useStore((s) => s.project.height);
   const setFormat = useStore((s) => s.setFormat);
+  // ALDS Phase 3B.1A: a scene is used at the frame it was made for
+  const locked = useStore((s) => !!s.project.scenes?.length);
   const current = FORMATS.find((f) => f.w === width && f.h === height)?.id ?? "custom";
   return (
     <select
       className="btn"
       value={current}
-      title={t("alds.format.title")}
+      disabled={locked}
+      title={locked ? t("alds.scene.formatLocked", { w: width, h: height }) : t("alds.format.title")}
       aria-label={t("alds.format.title")}
       onChange={(e) => {
         const f = FORMATS.find((x) => x.id === e.target.value);
@@ -211,10 +226,14 @@ export const App: React.FC = () => {
     const h = window.setTimeout(() => {
       const repaired = takeStartupRepairs();
       if (repaired.length) window.alert(t("alds.start.repairedIds", { list: listRepairedIds(repaired) }));
+      // ALDS Phase 3B.1A: the saved project could not be opened (e.g. its scenes are not in this library)
+      const failure = takeStartupFailure();
+      if (failure) setUnopened(failure);
       resolveAldsLink();
     }, 0);
     return () => window.clearTimeout(h);
   }, []);
+  const [unopened, setUnopened] = useState<StartupFailure | null>(null);
   const project = useStore((s) => s.project);
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
@@ -267,28 +286,19 @@ export const App: React.FC = () => {
     URL.revokeObjectURL(a.href);
   };
 
+  // ALDS: every check is made before the current project is replaced (alds/open-project.ts): a file that fails
+  // one changes nothing. Phase 3B.1A: projects with scenes open too, as their source.
   const importJson = (file: File) => {
-    file.text().then((text) => {
-      try {
-        // ALDS: a file the preview cannot draw is refused with the reason and changes nothing (it used to
-        // replace the project and leave the editor blank on every reload)
-        const read = readProjectFile(JSON.parse(text), (id) => id in CARDS);
-        if (!read.ok) {
-          window.alert(read.problem === "not-a-project" ? t("import.invalid") : t(`alds.import.${read.problem}` as "alds.import.no-frame", { detail: read.detail }));
-          return;
-        }
-        useStore.getState().setProject(read.project);
-        // ALDS: clips or tracks that shared an id all open, each later one under a new id; say which
-        if (read.repairedIds.length) window.alert(t("alds.import.repairedIds", { list: listRepairedIds(read.repairedIds) }));
-        if (read.unknownCards.length) window.alert(t("alds.import.unknownCards", { list: listUnknownCards(read.unknownCards) }));
-      } catch {
-        window.alert(t("import.invalid"));
-      }
-    });
+    file
+      .text()
+      .then((text) => openProjectText(text))
+      .then((result) => result.messages.forEach((message) => window.alert(message)))
+      .catch(() => window.alert(t("import.invalid")));
   };
 
   return (
     <div className="app">
+      {unopened && <StartupNotice failure={unopened} onClose={() => setUnopened(null)} />}
       <header className="topbar">
         <span className="logo">ShotCraft <b>Workbench</b></span>
         <span className="alds-tag" title={t("alds.tag.title")}>ALDS Commercial</span>

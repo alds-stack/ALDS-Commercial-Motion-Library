@@ -70,21 +70,8 @@ export const readCardIds = (wb) => {
 };
 const CARD_IDS_FLAG = "--card-ids";
 
-/**
- * Cards used by resolved scene instances that the library does not have.
- * @param {{ id: string, scene: string, cards: string[] }[]} instances from resolveProjectScenes
- * @param {Set<string>} known
- * @returns {{ instance: string, scene: string, cardId: string }[]}
- */
-export const unknownSceneCards = (instances, known) =>
-  instances.flatMap((i) => i.cards.filter((id) => !known.has(id)).map((cardId) => ({ instance: i.id, scene: i.scene, cardId })));
-
-export const describeUnknownCards = (unknown) =>
-  [
-    `${unknown.length === 1 ? "A scene uses a card" : "The scenes use cards"} this library does not have:`,
-    ...unknown.map((u) => `• "${u.cardId}" in the scene "${u.scene}" (instance "${u.instance}")`),
-    "A clip of a card the library lacks draws nothing, so the render would be missing that layer. Correct the cardId in the scene file. Nothing was rendered.",
-  ].join("\n");
+// What to say about a card a scene uses and the library lacks is in scene-report.mjs, which a browser can load too.
+export { describeUnknownCards, unknownSceneCards } from "./scene-report.mjs";
 
 // As a process of its own (readCardIds): prints the ids as JSON; a registry that cannot be read is exit code 1
 // with the reason as the last line of stderr.

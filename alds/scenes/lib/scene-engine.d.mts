@@ -1,0 +1,124 @@
+// Types of scene-engine.mjs for the Workbench's TypeScript. The rules are in the .mjs file; this file only
+// names the shapes that cross into typed code.
+
+/** One use of a scene in a project: a reference and the instance's own settings. Never a copy of the scene. */
+export interface SceneInstance {
+  id: string;
+  scene: string;
+  sceneVersion?: number;
+  /** timeline frame the scene starts on (default 0) */
+  start?: number;
+  parameters?: Record<string, unknown>;
+  /** "cues": the scene's shipped sound files · "regenerate": made again for this instance's timing by a render */
+  sound?: "cues" | "regenerate";
+  cues?: Record<string, { volume?: number; offsetFrames?: number; omit?: boolean }>;
+}
+
+export interface SceneError {
+  code: string;
+  message: string;
+  instance?: string;
+  scene?: string;
+  cue?: string;
+}
+
+export interface SceneEvent {
+  seconds: number;
+  frame: number;
+  timelineFrame: number;
+}
+
+export interface SceneAnchor {
+  seconds?: number;
+  sample?: number;
+  sampleRate?: number;
+  method: string;
+  status: "authored" | "measured" | "approved";
+}
+
+/** A sound of a resolved instance. `sync` says how well the file's inside fits this timing; it says nothing about listening. */
+export interface ResolvedCue {
+  id: string;
+  label: string;
+  file: string;
+  event: string;
+  eventFrame: number;
+  offsetFrames: number;
+  anchor: SceneAnchor;
+  /** start frame inside the scene */
+  start: number;
+  /** start frame on the project's timeline */
+  timelineStart: number;
+  duration: number;
+  inOffset: number;
+  volume: number;
+  residualMs: number;
+  anchorFrame: number;
+  sync: "exact" | "approximate" | "stale" | "regenerated";
+  notes: string[];
+}
+
+export interface SceneAsset {
+  file: string;
+  kind: string;
+  instance: string;
+  parameter?: string;
+  cue?: string;
+  sha256?: string;
+}
+
+export interface ResolvedInstance {
+  id: string;
+  scene: string;
+  sceneVersion: number;
+  start: number;
+  durationInFrames: number;
+  end: number;
+  parameters: Record<string, unknown>;
+  events: Record<string, SceneEvent>;
+  cues: ResolvedCue[];
+  cards: string[];
+  sound: "cues" | "regenerate";
+  assets: SceneAsset[];
+}
+
+export interface PendingSound {
+  instance: string;
+  scene: string;
+  generator: string;
+  project: unknown;
+  events: unknown;
+}
+
+export interface PlainClip {
+  id: string;
+  cardId: string;
+  start: number;
+  duration: number;
+  [key: string]: unknown;
+}
+export interface PlainTrack {
+  id: string;
+  name: string;
+  hidden?: boolean;
+  clips: PlainClip[];
+}
+
+export type SceneResolution<P> =
+  | { ok: false; errors: SceneError[] }
+  | { ok: true; project: Omit<P, "scenes" | "tracks"> & { tracks: PlainTrack[] }; instances: ResolvedInstance[]; warnings: string[]; pendingSound: PendingSound[] };
+
+export const SCENE_FORMAT: string;
+export const SCENE_FORMAT_VERSION: number;
+export const SCENE_FPS: number;
+export const UNRESOLVED_SCENES: string;
+export function hasSceneInstances(project: unknown): boolean;
+export function validateSceneDefinition(def: unknown): SceneError[];
+export function resolveProjectScenes<P extends object>(
+  project: P,
+  getScene: (id: string) => unknown,
+  options?: { generatedSound?: Record<string, { cue: string; file: string; start: number; duration: number }[]> },
+): SceneResolution<P>;
+export function sceneErrorLine(error: SceneError): string;
+export function describeSceneErrors(errors: SceneError[]): string;
+export function describeSceneSound(instances: ResolvedInstance[]): string;

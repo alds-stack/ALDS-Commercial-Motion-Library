@@ -12,6 +12,8 @@ import { findClip, useStore } from "../store";
 import { CARDS } from "../cards/registry";
 import { useT } from "../i18n";
 import { safeInsets } from "@alds/src/index";
+// ALDS Phase 3B.1A: layers a scene draws are locked; pointing at one names and picks its scene
+import { sceneBlocks, sceneOfClip, sceneView } from "./scenes";
 
 type Box = { left: number; top: number; width: number; height: number };
 type Hit = { clipId: string; key: string | null; el: HTMLElement };
@@ -73,6 +75,8 @@ export const CanvasEditor: React.FC<{ enabled: boolean; safeZones: boolean }> = 
     return root ? root.getBoundingClientRect().width / project.width : 1;
   };
   const labelOf = (clipId: string, key: string | null) => {
+    const scene = sceneOfClip(project, clipId);
+    if (scene) return `🔒 ${sceneBlocks(sceneView(project)).find((b) => b.id === scene)?.name ?? scene} · ${scene}`;
     const hit = findClip(project, clipId);
     const card = hit && CARDS[hit.clip.cardId];
     const field = key && card?.schema.find((f) => f.key === key);
@@ -112,8 +116,9 @@ export const CanvasEditor: React.FC<{ enabled: boolean; safeZones: boolean }> = 
       s.setFocusField(null);
       return;
     }
-    s.select(h.clipId);
-    s.setFocusField(h.key ? { clipId: h.clipId, key: h.key } : null);
+    s.select(h.clipId); // a layer of a scene selects its scene instead (store.ts)
+    const own = useStore.getState().selectedClipId === h.clipId;
+    s.setFocusField(own && h.key ? { clipId: h.clipId, key: h.key } : null);
   };
 
   const startEdit = (h: Hit) => {
@@ -195,9 +200,12 @@ export const CanvasEditor: React.FC<{ enabled: boolean; safeZones: boolean }> = 
         if (!enabled || e.button !== 0 || editing) return;
         const h = hitTest(e.clientX, e.clientY);
         if (!h) return;
-        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
         const clip = findClip(project, h.clipId)?.clip;
-        const card = clip && CARDS[clip.cardId];
+        // ALDS: no drag starts on a layer that is not a clip of this project (a scene's layer): a drag
+        // begins with an undo snapshot, and there is nothing here it could move
+        if (!clip) return;
+        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+        const card = CARDS[clip.cardId];
         const hasPosY = !!card?.schema.some((f) => f.key === "posY");
         drag.current = {
           x: e.clientX,
@@ -205,7 +213,7 @@ export const CanvasEditor: React.FC<{ enabled: boolean; safeZones: boolean }> = 
           hit: h,
           started: false,
           mode: hasPosY && h.key && !e.shiftKey ? "posY" : "xy",
-          base: { x: clip?.x ?? 0, y: clip?.y ?? 0, posY: Number(clip?.props.posY ?? (card?.schema.find((f) => f.key === "posY")?.default as number) ?? 0) },
+          base: { x: clip.x ?? 0, y: clip.y ?? 0, posY: Number(clip.props.posY ?? (card?.schema.find((f) => f.key === "posY")?.default as number) ?? 0) },
         };
       }}
       onPointerUp={() => {

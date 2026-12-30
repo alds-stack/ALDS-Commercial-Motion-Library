@@ -2034,15 +2034,36 @@ test("Scenes: a resolved scene is an ordinary project to the project reader, and
   assert.deepEqual(resolved.instances[0].cards.filter((id) => !knownCard(id)), ["aizero-custom-hook"], "the same list a render checks before it starts");
 });
 
-test("Scenes: the editor does not open a project that holds scene instances, and says how to render it", () => {
+// Until Phase 3B.1A the editor refused every project that held scene instances: opened as it was, it showed an
+// empty timeline and saved that. It now opens such a project as its source (the references; their clips are
+// worked out for the preview and never stored: scripts/test-workbench-scenes.mjs). What is still refused is a
+// project whose scenes this library cannot resolve.
+test("Scenes: the editor opens a project that holds scene instances as its source, and refuses one it cannot resolve", () => {
   const def = sceneDef("alds-can-spin.scene.json");
   const read = projectFile.readProjectFile(sceneHost(def), knownCard);
-  assert.deepEqual(read, { ok: false, problem: "scenes", detail: "1" }, "opened as it is, it would show an empty timeline and save that");
+  assert.equal(read.ok, true, read.detail);
+  assert.deepEqual(read.project.tracks, [], "the references are opened, not the clips they resolve to");
+  assert.deepEqual(read.project.scenes, [{ id: "s", scene: def.id, sceneVersion: def.version }], "with the version they were resolved against written in");
+  assert.deepEqual(read.pinnedScenes, [{ instance: "s", scene: def.id, version: def.version }], "which the reader reports, so the editor can say it");
+  // still refused, with the scene and the instance named: a scene the library lacks, a version it does not hold
+  const lost = projectFile.readProjectFile({ ...sceneHost(def), scenes: [{ id: "hero", scene: "no-such-scene" }] }, knownCard);
+  assert.equal(lost.ok, false);
+  assert.equal(lost.problem, "scenes");
+  assert.match(lost.detail, /"hero"[\s\S]*no scene "no-such-scene"/);
+  const other = projectFile.readProjectFile(sceneHost(def, { sceneVersion: def.version + 1 }), knownCard);
+  assert.deepEqual([other.ok, other.problem], [false, "scenes"]);
   const { STRINGS } = load(path.join(wb, "src/i18n.ts"));
-  for (const locale of ["en", "zh", "ru"]) assert.match(STRINGS[locale]["alds.import.scenes"] ?? "", /render-project\.mjs/, `${locale}: the message names the tool that renders it`);
-  // a saved project of that kind does not load at start either
-  const { store } = bootStore({ saved: sceneHost(def), search: "" });
-  assert.notEqual(store.useStore.getState().project.name, "Host");
+  for (const locale of ["en", "zh", "ru"]) {
+    assert.match(STRINGS[locale]["alds.import.scenes"] ?? "", /\{detail\}/, `${locale}: the refusal carries the reason`);
+    assert.doesNotMatch(STRINGS[locale]["alds.import.scenes"], /render-project\.mjs/, `${locale}: it no longer sends every scene project to the terminal`);
+  }
+  // a saved project of that kind loads at start, as the project that was saved
+  const { store } = bootStore({ saved: sceneHost(def, { sceneVersion: def.version }), search: "" });
+  assert.deepEqual(store.useStore.getState().project, sceneHost(def, { sceneVersion: def.version }));
+  // one that cannot be resolved does not: the demo project is shown and the saved text is kept
+  const unopened = bootStore({ saved: sceneHost(def, { scene: "no-such-scene" }), search: "" });
+  assert.notEqual(unopened.store.useStore.getState().project.name, "Host");
+  assert.equal(unopened.store.takeStartupFailure().problem, "scenes");
   // an empty list of scenes is an ordinary project
   assert.equal(projectFile.readProjectFile({ ...sceneHost(def), scenes: [] }, knownCard).ok, true);
 });

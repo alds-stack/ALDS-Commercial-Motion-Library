@@ -603,8 +603,9 @@ export REMOTION_BROWSER_EXECUTABLE=/path/to/chrome-headless-shell
 
 A **scene** is a short commercial sequence kept once in `alds/scenes/<id>.scene.json` and used by reference from
 any project: ordinary tracks and clips, plus named parameters, named events and sound cues. Status: **proof,
-verified on Linux only**. The editor has no scene controls yet; scenes are rendered from the command line.
-Measurements and limits are in [docs/PHASE-3B-SCENE-PROOF.md](docs/PHASE-3B-SCENE-PROOF.md).
+verified on Linux only**. Scenes render from the command line, and since Phase 3B.1A the editor opens, previews,
+saves and exports projects that use them ([next section](#scenes-in-the-workbench-phase-3b1a)); it does not edit
+them yet. Measurements and limits are in [docs/PHASE-3B-SCENE-PROOF.md](docs/PHASE-3B-SCENE-PROOF.md).
 
 | Scene | What it is | Parameters |
 |---|---|---|
@@ -656,9 +657,52 @@ with the same facts.
   over the committed files.
 - **Checks.** An unknown scene, an unsupported version, a missing or out-of-range value, a missing or changed
   file, a duplicate id, or a scene inside a scene stops the render before it starts, with the reason.
-- **Not yet.** The Workbench refuses to open or export a project that holds scene instances, and says so.
-  `resolve-scenes.mjs <project> --out=<file>` writes an ordinary project the editor can open; that is one-way
-  (the result no longer follows the scene).
+- **One-way conversion.** `resolve-scenes.mjs <project> --out=<file>` writes an ordinary project whose clips
+  can all be edited; the result no longer follows the scene.
+
+## Scenes in the Workbench (Phase 3B.1A)
+
+Status: **open, preview, play, save, reopen and export work; scenes are locked**. Verified on Linux in a real
+browser (development server and production build). Not verified on Windows or macOS. What was measured and what
+is still missing is in [docs/PHASE-3B1A-WORKBENCH-SCENES.md](docs/PHASE-3B1A-WORKBENCH-SCENES.md).
+
+- **Open.** Import takes a project with scenes, a project without, or a mix (`alds/projects/scenes/` has six
+  proof projects and `mixed-scene-and-clips.json`). Before the current project is replaced, the file's scenes
+  are checked: scene and version, settings and their ranges, ids, frame size, cards, and that the artwork and
+  sound files they need are on the server. A file that fails changes nothing and the message names the scene
+  instance and the reason.
+- **What is kept.** The editor holds the project as it is written: the references. The clips they resolve to
+  are worked out for the preview and are never saved, exported as JSON or put in the undo history.
+- **Timeline.** Each instance is one locked block in a *Scenes* row below the project's own tracks: scene name,
+  instance id, start frame, length and a warning badge. Click it to see its events, settings and sound status
+  in the inspector (read-only). The project's own clips are edited as always. The frame size of a project with
+  scenes cannot be changed.
+- **Sound status.** Five separate statements per instance: where the files come from, where the clips sit,
+  whether the inside of each file still fits the picture, how the files were mixed, and whether anyone listened.
+  A retimed scene on its shipped files shows, for example, *6 sound effects use approximate timing. Regenerate
+  audio for the updated animation.* No sound in this library is marked as approved by a listener.
+- **Sound that has to be made again.** A project whose instance says `"sound": "regenerate"` opens as a labelled
+  picture-only preview. The editor does not make sound, so exporting it as MP4 or ProRes is refused with this
+  command (a single frame or a PNG sequence can still be exported):
+
+```bash
+node alds/scripts/render-project.mjs <the exported file>.json
+```
+
+- **Export.** The Export button sends the project as written; the export server resolves the scenes itself with
+  the same functions and checks as `render-project.mjs`, then runs the existing export (one browser tab for a
+  3D scene, the output published only when complete, the MP4 sound-start correction).
+- **A saved project that no longer opens** (for example a scene that was removed): the editor starts with the
+  demo project, says why, keeps the saved text and offers it as a download. Nothing is saved over the only copy.
+- **Scene versions.** A reference keeps the version it names; it is never moved to a newer one. A reference
+  without a version gets the library's version written in when it is opened, and the editor says so.
+
+The browser check that was used, for another machine (it needs Playwright, which this repository does not
+install; start the editor first and pass its address):
+
+```bash
+node workbench/scripts/verify-scenes-browser.mjs --url=http://127.0.0.1:5173 --out=scene-browser-check
+```
 
 ## Windows
 

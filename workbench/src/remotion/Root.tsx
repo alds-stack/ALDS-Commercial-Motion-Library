@@ -12,6 +12,7 @@ import { buildProjectFromManifest } from "../projectImport";
 
 // ALDS: demo commercials as compositions (`ALDS-<id>`), rendered through the same Main composition
 import { ALDS_COMMERCIALS, commercialEnd } from "@alds/src/index";
+import { assertPlainProject } from "../alds/scenes-guard";
 
 type MainProps = { project: ProjectData; renderExact?: boolean; transparent?: boolean };
 const Main = MainComposition as React.ComponentType<MainProps>;
@@ -34,15 +35,19 @@ export const RemotionRoot: React.FC = () => {
         width={demo.width}
         height={demo.height}
         defaultProps={{ project: demo, renderExact: false }}
-        calculateMetadata={({ props }) => ({
-          // 导出成片（renderExact）用内容精确时长；Studio 预览留 1s 余量
-          durationInFrames: props.renderExact
-            ? Math.max(2, projectEndFrame(props.project))
-            : projectDuration(props.project),
-          fps: props.project.fps,
-          width: props.project.width,
-          height: props.project.height,
-        })}
+        calculateMetadata={({ props }) => {
+          // ALDS Phase 3B.1A: scene references must be resolved before a render; see alds/scenes-guard.ts
+          assertPlainProject(props.project);
+          return {
+            // 导出成片（renderExact）用内容精确时长；Studio 预览留 1s 余量
+            durationInFrames: props.renderExact
+              ? Math.max(2, projectEndFrame(props.project))
+              : projectDuration(props.project),
+            fps: props.project.fps,
+            width: props.project.width,
+            height: props.project.height,
+          };
+        }}
       />
       {MANIFEST && (
         <Composition

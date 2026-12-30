@@ -10,7 +10,13 @@
 // deleted together, so in the copy that opens every clip has an id no other clip has, and every track an id no
 // other track has. The first holder keeps the id; each later one gets `id-2`, `id-3`, … (the first that the
 // file does not use anywhere). No clip or track is dropped, and the caller is told what was renamed.
+//
+// Scenes (Phase 3B.1A): a project may hold scene instances, references to the scenes in alds/scenes/. They are
+// checked here (./scenes.ts, with the scene engine) before the project may open, and what opens is the source:
+// the references and each instance's settings, never the clips they resolve to. A project whose scenes cannot
+// be used is refused with the reason, like any other project the preview could not draw.
 import type { ClipData, ProjectData } from "../types";
+import { checkScenes, type PinnedScene } from "./scenes";
 
 export type ProjectProblem = "not-a-project" | "no-frame" | "bad-track" | "bad-clip" | "scenes";
 /** A clip or track that shared its id with an earlier one and was given a new id. */
@@ -23,7 +29,14 @@ export interface IdRepair {
 }
 export type ProjectReading =
   | { ok: false; problem: ProjectProblem; detail: string }
-  | { ok: true; project: ProjectData; unknownCards: { cardId: string; clips: number }[]; repairedIds: IdRepair[] };
+  | {
+      ok: true;
+      project: ProjectData;
+      unknownCards: { cardId: string; clips: number }[];
+      repairedIds: IdRepair[];
+      /** Scene references that named no version and were given the one they were resolved against. */
+      pinnedScenes: PinnedScene[];
+    };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -35,13 +48,13 @@ const NEUTRAL: [keyof ClipData, number][] = [["inOffset", 0], ["speed", 1], ["op
 
 /**
  * @param value the parsed JSON
- * @param isKnownCard whether the library has a card with this id (clips of other cards stay on the timeline but draw nothing)
+ * @param isKnownCard whether the library has a card with this id (clips of other cards stay on the timeline but draw nothing;
+ *   a card a scene uses must be known, or the project is refused)
+ * @param getScene the scene library; the Workbench's own unless a test gives another
  */
-export const readProjectFile = (value: unknown, isKnownCard: (cardId: string) => boolean): ProjectReading => {
+export const readProjectFile = (value: unknown, isKnownCard: (cardId: string) => boolean, getScene?: (id: string) => unknown): ProjectReading => {
   if (!isObj(value) || !Array.isArray(value.tracks)) return stop("not-a-project", "");
-  // Phase 3B.0: scene instances are references to alds/scenes/ files, resolved by alds/scripts/render-project.mjs.
-  // The editor has no scenes yet: opened as it is, the project would show its own tracks alone and be saved so.
-  if (Array.isArray(value.scenes) && value.scenes.length) return stop("scenes", String(value.scenes.length));
+  if (value.scenes !== undefined && !Array.isArray(value.scenes)) return stop("scenes", "• \"scenes\" must be a list of scene instances.");
   const frame = (["width", "height", "fps"] as const).filter((k) => !isNum(value[k]) || (value[k] as number) <= 0);
   if (frame.length) return stop("no-frame", frame.join(", "));
 
@@ -103,13 +116,26 @@ export const readProjectFile = (value: unknown, isKnownCard: (cardId: string) =>
     }
     tracks.push({ ...t, id: idFor("track", t.id, `track ${ti + 1} “${trackName}”`), name: trackName, clips } as ProjectData["tracks"][number]);
   }
+  const project = { ...value, tracks } as unknown as ProjectData;
+  let pinnedScenes: PinnedScene[] = [];
+  if (project.scenes?.length) {
+    // checked on the project as it would open: an id a scene gives must not be held by one of the project's own clips
+    const scenes = checkScenes(project, isKnownCard, getScene);
+    if (!scenes.ok) return stop("scenes", scenes.detail);
+    if (scenes.pinned.length) project.scenes = scenes.scenes;
+    pinnedScenes = scenes.pinned;
+  }
   return {
     ok: true,
-    project: { ...value, tracks } as unknown as ProjectData,
+    project,
     unknownCards: [...unknown].map(([cardId, clips]) => ({ cardId, clips })),
     repairedIds,
+    pinnedScenes,
   };
 };
+
+/** The list shown when scene references were given a version: `zero (alds-can-spin, version 1)`. */
+export const listPinnedScenes = (pinned: PinnedScene[]): string => pinned.map((p) => `${p.instance} (${p.scene}, version ${p.version})`).join("; ");
 
 /** The list shown when ids were corrected: `track “Shots”, clip 2 (“c1” → “c1-2”); track 2 “Captions” (“t1” → “t1-2”)`. */
 export const listRepairedIds = (repairs: IdRepair[], max = 6): string => {

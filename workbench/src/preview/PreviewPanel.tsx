@@ -3,6 +3,8 @@ import { Player } from "@remotion/player";
 import { MainComposition } from "./Composition";
 import { playerRef, seekTo, togglePlay } from "../playerRef";
 import { projectDuration, useStore } from "../store";
+import { sceneView } from "../alds/scenes";
+import { SceneStageNotice, SceneWarnings } from "../alds/SceneNotices";
 import type { PreviewItem } from "../store";
 import { fmtFrames } from "../time";
 import { CARDS } from "../cards/registry";
@@ -150,8 +152,11 @@ export const PreviewPanel: React.FC = () => {
   const [canvasEdit, setCanvasEdit] = useState(true);
   const [safeZones, setSafeZones] = useState(() => project.height > project.width);
 
-  const duration = projectDuration(project);
-  const inputProps = useMemo(() => ({ project }), [project]);
+  // ALDS Phase 3B.1A: what is drawn and timed is the resolved project: the same object for as long as the
+  // source project is the same object. An ordinary project is its own resolved project.
+  const view = sceneView(project);
+  const duration = projectDuration(view.project);
+  const inputProps = useMemo(() => ({ project: view.project }), [view]);
 
   return (
     <div className="preview-panel">
@@ -173,7 +178,9 @@ export const PreviewPanel: React.FC = () => {
           acknowledgeRemotionLicense
         />
         {!previewItem && <CanvasEditor enabled={canvasEdit} safeZones={safeZones} />}
+        {!previewItem && <SceneStageNotice view={view} />}
       </div>
+      {!previewItem && <SceneWarnings view={view} />}
       {!previewItem && (
         <Transport
           canvasEdit={canvasEdit}

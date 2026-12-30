@@ -11,7 +11,10 @@ import { upgradeLegacyTheme } from './theme';
 // ALDS: `?alds=<commercial id>` opens a demo commercial; with a saved project it asks first (resolveAldsLink)
 import { ALDS_COMMERCIALS, ALDS_PROJECTS } from "@alds/src/index";
 // ALDS: a saved project the preview cannot draw must not load (see alds/project-file.ts)
-import { readProjectFile, type IdRepair } from "./alds/project-file";
+import { readProjectFile, type IdRepair, type ProjectProblem, type ProjectReading } from "./alds/project-file";
+// ALDS Phase 3B.1A: reusable scenes. `project` below is always the source project (the references); what they
+// resolve to is worked out for the preview in alds/scenes.ts and is never put into this store or saved.
+import { sceneOfClip } from "./alds/scenes";
 import { t } from "./i18n";
 
 export { projectDuration } from "./types";
@@ -26,31 +29,73 @@ export const takeStartupRepairs = (): IdRepair[] => {
   return repairs;
 };
 
+// ALDS Phase 3B.1A: a saved project that could not be opened at start. Its exact text is kept under a second key
+// and handed to App, which says why and offers it as a download. The cases: text that is not a project, a project
+// the preview cannot draw, and a project whose scenes cannot be used with this library (a scene that is gone, a
+// scene of another version, a setting outside its range). The project that opens in its place (the demo) must
+// never be saved over the only copy: if the second copy could not be written, saving is held until the person
+// has the text (resumeSaving).
+export interface StartupFailure {
+  problem: ProjectProblem;
+  /** what is wrong, in words (for scenes: one line per problem, naming the scene or the instance) */
+  detail: string;
+  /** the saved text, exactly as it was */
+  raw: string;
+  /** whether it is also under `<key>-unreadable` in this browser */
+  copyKept: boolean;
+}
+let startupFailure: StartupFailure | null = null;
+export const takeStartupFailure = (): StartupFailure | null => {
+  const failure = startupFailure;
+  startupFailure = null;
+  return failure;
+};
+let saveHeld = false;
+/** True while nothing is saved automatically, because that would overwrite the only copy of a project that did not open. */
+export const savingHeld = (): boolean => saveHeld;
+/** Called once the person has the text of the project that did not open: the current project is saved from now on. */
+export const resumeSaving = (): void => {
+  saveHeld = false;
+};
+
 const loadSaved = (): ProjectData | null => {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      // ALDS: the same check as Import. A project without a frame size or with a clip the timeline cannot
-      // place would blank the editor on every start; its text is kept under a second key, not thrown away.
-      const read = readProjectFile(JSON.parse(raw), () => true);
-      if (read.ok) {
-        if (read.repairedIds.length) {
-          // The corrected project is saved at once (below), so the text as it was saved is kept first. A full
-          // store must not stop the project from opening: the correction itself drops nothing.
-          try {
-            localStorage.setItem(`${STORAGE_KEY}-before-id-repair`, raw);
-          } catch {
-            /* storage full */
-          }
-          startupRepairs = read.repairedIds;
-        }
-        return read.project;
-      }
-      localStorage.setItem(`${STORAGE_KEY}-unreadable`, raw);
-    }
+    raw = localStorage.getItem(STORAGE_KEY);
   } catch {
-    /* 损坏的存档直接回退 */
+    return null; // no storage at all (private mode): nothing was saved, nothing can be lost
   }
+  if (!raw) return null;
+  // ALDS: the same check as Import. A project without a frame size or with a clip the timeline cannot
+  // place would blank the editor on every start; its text is kept under a second key, not thrown away.
+  let read: ProjectReading;
+  try {
+    // the project's own clips may use cards of another library, as before; a card a scene uses must be here
+    read = readProjectFile(JSON.parse(raw), (id) => id in CARDS);
+  } catch {
+    read = { ok: false, problem: "not-a-project", detail: "" }; // 损坏的存档
+  }
+  if (read.ok) {
+    if (read.repairedIds.length) {
+      // The corrected project is saved at once (below), so the text as it was saved is kept first. A full
+      // store must not stop the project from opening: the correction itself drops nothing.
+      try {
+        localStorage.setItem(`${STORAGE_KEY}-before-id-repair`, raw);
+      } catch {
+        /* storage full */
+      }
+      startupRepairs = read.repairedIds;
+    }
+    return read.project;
+  }
+  let copyKept = true;
+  try {
+    localStorage.setItem(`${STORAGE_KEY}-unreadable`, raw);
+  } catch {
+    copyKept = false;
+    saveHeld = true;
+  }
+  startupFailure = { problem: read.problem, detail: read.detail, raw, copyKept };
   return null;
 };
 
@@ -59,9 +104,10 @@ const loadSaved = (): ProjectData | null => {
  *    存档不是这一版成片（清单内容哈希不同，见 manifestKey）就按清单重新导入，
  *    旧存档压进撤销栈（⌘Z 可找回改动）；是这一版的保留用户改动
  *  - 否则读存档；没有存档时用演示工程 */
-/** ALDS R2: work a demo link must not replace without asking: clips, or the project's brand settings. */
-const hasWork = (p: ProjectData | null) =>
-  !!p && (p.tracks.some((t) => t.clips.length > 0) || (!!p.brand && Object.keys(p.brand).length > 0));
+/** ALDS R2: work a demo link must not replace without asking: clips, the project's brand settings, or scenes
+ *  (Phase 3B.1A: a project made only of scene references has no clip of its own and is still a whole commercial). */
+export const hasWork = (p: ProjectData | null) =>
+  !!p && (p.tracks.some((t) => t.clips.length > 0) || (!!p.brand && Object.keys(p.brand).length > 0) || (Array.isArray(p.scenes) && p.scenes.length > 0));
 let pendingAldsLink: string | null = null;
 
 const loadInitial = (): { project: ProjectData; past: ProjectData[]; imported: boolean } => {
@@ -105,8 +151,11 @@ export type PreviewItem =
   | null;
 
 interface WorkbenchState {
+  /** ALDS: the source project. With scenes it holds references; their clips are never in it (alds/scenes.ts). */
   project: ProjectData;
   selectedClipId: string | null;
+  /** ALDS: the scene instance picked on the timeline or the canvas. Never set together with selectedClipId. */
+  selectedSceneId: string | null;
   playhead: number;
   playing: boolean;
   pxPerFrame: number;
@@ -123,6 +172,8 @@ interface WorkbenchState {
   /** Live palette edit; the caller commits once at the start of a gesture. */
   setThemeColors: (colors: ProjectData["themeColors"]) => void;
   select: (id: string | null) => void;
+  /** ALDS: pick a scene instance (shown read-only in the inspector); an id the project has no instance for clears it */
+  selectScene: (id: string | null) => void;
   /** ALDS: live brand edit (caller commits once per gesture); undefined = ALDS default profile */
   setBrand: (brand: ProjectData["brand"], profile?: string) => void;
   /** ALDS: change the frame (e.g. 1080×1920); undoable */
@@ -167,6 +218,7 @@ const mutateProject = (
 export const useStore = create<WorkbenchState>((set, get) => ({
   project: initial.project,
   selectedClipId: null,
+  selectedSceneId: null,
   playhead: 0,
   playing: false,
   pxPerFrame: 2,
@@ -186,6 +238,7 @@ export const useStore = create<WorkbenchState>((set, get) => ({
         past: s.past.slice(0, -1),
         future: [clone(s.project), ...s.future.slice(0, 49)],
         selectedClipId: null,
+        selectedSceneId: null,
       };
     }),
 
@@ -198,16 +251,25 @@ export const useStore = create<WorkbenchState>((set, get) => ({
         past: [...s.past.slice(-49), clone(s.project)],
         future: s.future.slice(1),
         selectedClipId: null,
+        selectedSceneId: null,
       };
     }),
 
   setProject: (p) => {
     get().commit();
-    set({ project: upgradeLegacyTheme(p, MANIFEST, CARDS), selectedClipId: null });
+    set({ project: upgradeLegacyTheme(p, MANIFEST, CARDS), selectedClipId: null, selectedSceneId: null });
   },
   setThemeColors: (themeColors) =>
     set((s) => ({ project: { ...s.project, themeColors }, previewItem: null })),
-  select: (id) => set({ selectedClipId: id }),
+  // ALDS: only a clip of the project itself can be the selected clip. A click on the canvas sends the id of the
+  // layer under the pointer, which may be a clip a scene resolves to: that picks the scene, which is locked, so
+  // Delete, Split, Duplicate and the inspector's controls have no clip to act on.
+  select: (id) => {
+    const project = get().project;
+    if (id === null || !project.scenes?.length || findClip(project, id)) set({ selectedClipId: id, selectedSceneId: null });
+    else set({ selectedClipId: null, selectedSceneId: sceneOfClip(project, id) });
+  },
+  selectScene: (id) => set((s) => ({ selectedClipId: null, selectedSceneId: id !== null && s.project.scenes?.some((i) => i.id === id) ? id : null })),
   setBrand: (brand, profile) =>
     set((s) => ({
       project: { ...s.project, brand: brand && Object.keys(brand).length ? brand : undefined, brandProfile: profile },
@@ -215,6 +277,8 @@ export const useStore = create<WorkbenchState>((set, get) => ({
   setFormat: (width, height) => {
     const p = get().project;
     if (p.width === width && p.height === height) return;
+    // ALDS: a scene is used at the frame it was made for; another frame would leave the project unable to resolve
+    if (p.scenes?.length) return;
     get().commit();
     set((s) => ({ project: { ...s.project, width, height } }));
   },
@@ -236,6 +300,8 @@ export const useStore = create<WorkbenchState>((set, get) => ({
   },
 
   removeTrack: (trackId) => {
+    // ALDS: an id that is not a track of this project (a track a scene resolves to) changes nothing: no undo step
+    if (!get().project.tracks.some((t) => t.id === trackId)) return;
     get().commit();
     set((s) => ({
       project: mutateProject(s.project, (d) => {
@@ -246,6 +312,7 @@ export const useStore = create<WorkbenchState>((set, get) => ({
   },
 
   toggleTrackHidden: (trackId) => {
+    if (!get().project.tracks.some((t) => t.id === trackId)) return; // ALDS: as removeTrack
     get().commit();
     set((s) => ({
       project: mutateProject(s.project, (d) => {
@@ -300,6 +367,7 @@ export const useStore = create<WorkbenchState>((set, get) => ({
         });
       }),
       selectedClipId: newId,
+      selectedSceneId: null,
     }));
   },
 
@@ -320,6 +388,7 @@ export const useStore = create<WorkbenchState>((set, get) => ({
     })),
 
   removeClip: (clipId) => {
+    if (!findClip(get().project, clipId)) return; // ALDS: not a clip of this project (e.g. one a scene resolves to): no undo step
     get().commit();
     set((s) => ({
       project: mutateProject(s.project, (d) => {
@@ -354,6 +423,7 @@ export const useStore = create<WorkbenchState>((set, get) => ({
         h.track.clips.push(right);
       }),
       selectedClipId: rightId,
+      selectedSceneId: null,
     }));
   },
 
@@ -374,6 +444,7 @@ export const useStore = create<WorkbenchState>((set, get) => ({
         h.track.clips.push(copy);
       }),
       selectedClipId: newId,
+      selectedSceneId: null,
     }));
   },
 
@@ -424,6 +495,7 @@ export const resolveAldsLink = (): boolean => {
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const flushSave = () => {
   clearTimeout(saveTimer);
+  if (saveHeld) return; // ALDS: the saved text is the only copy of a project that did not open (see loadSaved)
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(useStore.getState().project));
   } catch {

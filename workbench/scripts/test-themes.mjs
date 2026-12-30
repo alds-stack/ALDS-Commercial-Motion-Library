@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -11,6 +13,14 @@ require.extensions['.ts'] = (mod, filename) => mod._compile(ts.transpileModule(f
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX},
 }).outputText, filename);
 require.extensions['.tsx'] = require.extensions['.ts'];
+// ALDS: store.ts reaches the scene modules through the bundler's "@alds" alias (workbench/alds-lib -> ../alds).
+// Node gets the same mapping here, so the store below runs with the real scene lookup instead of a stub.
+const Module = require('node:module');
+const aldsRoot = fileURLToPath(new URL('../../alds/', import.meta.url));
+const resolveFilename = Module._resolveFilename;
+Module._resolveFilename = function (request, ...rest) {
+  return resolveFilename.call(this, request.startsWith('@alds/') ? path.join(aldsRoot, request.slice('@alds/'.length)) : request, ...rest);
+};
 const {switchTheme, themedProps, inheritedProps, selectedTheme, themedBackground, upgradeLegacyTheme} = require('../src/theme.ts');
 const card = {themeKey: 'title', schema: [{key:'ink',default:'#111'},{key:'text',default:'Title'}]};
 const manifest = {themeProp:'__theme', defaultTheme:'paper', themes:[

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { SceneInspector } from "../alds/SceneInspector";
 import type { PropField } from "../cards/types";
 import { cardFps, inOffsetFps, sourceLength } from "../cards/types";
 import { CARDS } from "../cards/registry";
@@ -138,6 +139,7 @@ export const Inspector: React.FC = () => {
   const removeClip = useStore((s) => s.removeClip);
   const commit = useStore((s) => s.commit);
   const focusField = useStore((s) => s.focusField);
+  const selectedSceneId = useStore((s) => s.selectedSceneId);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const hit = selectedClipId ? findClip(project, selectedClipId) : null;
@@ -151,6 +153,8 @@ export const Inspector: React.FC = () => {
   // 连续编辑合并为一步撤销：间隔 >800ms 才压新快照
   const lastBeginRef = useRef(0);
 
+  // ALDS Phase 3B.1A: a scene instance is picked: its read-only panel
+  if (!hit && selectedSceneId) return <SceneInspector id={selectedSceneId} />;
   if (!hit) {
     return (
       <div className="inspector">
