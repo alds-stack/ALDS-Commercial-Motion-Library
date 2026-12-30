@@ -20,6 +20,11 @@ export interface SceneError {
   instance?: string;
   scene?: string;
   cue?: string;
+  parameter?: string;
+  /** the event an "event-out-of-range" or "event-order" error is about */
+  event?: string;
+  /** "event-order": the event that `event` has to come before */
+  before?: string;
 }
 
 export interface SceneEvent {
@@ -119,6 +124,20 @@ export function resolveProjectScenes<P extends object>(
   getScene: (id: string) => unknown,
   options?: { generatedSound?: Record<string, { cue: string; file: string; start: number; duration: number }[]> },
 ): SceneResolution<P>;
+/** Phase 3B.1B: one scene with one set of values, asked directly (what resolveProjectScenes works out for an instance). */
+export function tryScene(
+  def: unknown,
+  parameters?: Record<string, unknown>,
+  cueOverrides?: Record<string, unknown>,
+):
+  | { ok: false; errors: SceneError[] }
+  | {
+      ok: true;
+      values: Record<string, unknown>;
+      events: Record<string, { seconds: number; frame: number }>;
+      cues: ResolvedCue[];
+      broken: Record<string, { why: string | null; else: "regenerate" | "approximate"; interval?: string[]; made?: number; now?: number; parameter?: string }[]>;
+    };
 export function sceneErrorLine(error: SceneError): string;
 export function describeSceneErrors(errors: SceneError[]): string;
 export function describeSceneSound(instances: ResolvedInstance[]): string;

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { projectDuration, useStore } from "../store";
+import { projectDuration, shownProject, useStore } from "../store";
 import { Ruler } from "./Ruler";
 import { ClipView } from "./ClipView";
 import { DRAG_MIME, readDragPayload } from "../dnd";
@@ -24,9 +24,13 @@ const PlayheadLine: React.FC = () => {
 export const Timeline: React.FC = () => {
   const t = useT();
   const tx = useTx();
-  const project = useStore((s) => s.project);
+  // ALDS Phase 3B.1B: with a scene edit being tried (a block in mid-drag), the timeline shows that
+  const project = useStore(shownProject);
   const ppf = useStore((s) => s.pxPerFrame);
   const selectedClipId = useStore((s) => s.selectedClipId);
+  // ALDS Phase 3B.1B: the Delete button also takes out a selected scene (as the Delete key does)
+  const selectedSceneId = useStore((s) => s.selectedSceneId);
+  const removeScene = useStore((s) => s.removeScene);
   const setZoom = useStore((s) => s.setZoom);
   const select = useStore((s) => s.select);
   const addTrack = useStore((s) => s.addTrack);
@@ -145,9 +149,9 @@ export const Timeline: React.FC = () => {
         </button>
         <button
           className="btn"
-          disabled={!selectedClipId}
-          title={t("tl.del.title")}
-          onClick={() => selectedClipId && removeClip(selectedClipId)}
+          disabled={!selectedClipId && !selectedSceneId}
+          title={selectedSceneId && !selectedClipId ? t("alds.scene.edit.remove.title") : t("tl.del.title")}
+          onClick={() => (selectedClipId ? removeClip(selectedClipId) : selectedSceneId && removeScene(selectedSceneId))}
         >
           {t("tl.del")}
         </button>

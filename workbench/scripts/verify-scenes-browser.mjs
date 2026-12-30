@@ -8,7 +8,7 @@
 //
 // It opens the editor in a fresh browser profile (nothing saved), and does what a person would: Import, play,
 // scrub, save, reload, replace, undo, export. Each of the 18 points of the phase brief's browser list is one or
-// more checks below ([1] … [18]); two more cover the locked timeline block ([lock]) and the sound status
+// more checks below ([1] … [18]); two more cover what stays locked inside a scene ([lock]) and the sound status
 // ([sound]). A check that cannot run in the given mode is reported as skipped, with the reason.
 //
 // Needs Playwright with a Chromium it can start. It is not a dependency of this repository: install it where
@@ -520,6 +520,7 @@ await check("sound", "sound status of a retimed scene: warning line, block badge
   const line = await s.page.locator('[data-scene-warning="approximate"]').first().innerText();
   expect(/6 sound effects use approximate timing\. Regenerate audio for the updated animation\./.test(line), `warning line: ${line}`);
   await s.page.click("[data-scene-warning='approximate'] .mini");
+  await s.page.locator("[data-scene-details] summary").click(); // Phase 3B.1B: the scene's moments are folded away until asked for
   const panel = await s.page.locator("[data-scene-inspector]").innerText();
   for (const [what, says] of Object.entries({
     "audio source": /The sound files that come with the scene/,
@@ -549,7 +550,10 @@ await check("sound", "sound status of a retimed scene: warning line, block badge
 });
 
 // ———————————————————————————————— locked scene content ————————————————————————————————
-await check("lock", "a scene block is locked: dragging, Delete, Split, Duplicate, the keyboard and the canvas change nothing (mixed project)", async () => {
+// Phase 3B.1B: a scene block can now be moved and removed as a whole (scripts/verify-scene-editing-browser.mjs
+// checks that). What stays locked is what this check is about: the layers inside a scene are not clips, so a
+// block is not trimmed, split or duplicated, and the picture of a scene is not moved or edited on the canvas.
+await check("lock", "the inside of a scene is locked: no trim, Split or Duplicate, and the canvas changes nothing (mixed project)", async () => {
   const s = await session();
   await importFile(s, proofPath("mixed"));
   const source = proofJson("mixed");
@@ -560,18 +564,18 @@ await check("lock", "a scene block is locked: dragging, Delete, Split, Duplicate
   await block.click();
   expect((await s.page.locator("[data-scene-inspector]").count()) === 1, "a click on the block did not show the scene in the inspector");
   expect(await s.page.$eval(".tl-toolbar .btn:has-text('Split')", (b) => b.disabled), "Split is enabled with a scene selected");
-  expect(await s.page.$eval(".tl-toolbar .btn:has-text('Delete')", (b) => b.disabled), "Delete is enabled with a scene selected");
   expect(await s.page.$eval(".tl-toolbar .btn:has-text('Duplicate')", (b) => b.disabled), "Duplicate is enabled with a scene selected");
-  // drag the block, then its right edge (where a clip has a trim handle)
-  await s.page.mouse.move(box.x + 60, box.y + box.height / 2);
-  await s.page.mouse.down();
-  await s.page.mouse.move(box.x + 200, box.y + box.height / 2, { steps: 6 });
-  await s.page.mouse.up();
+  for (const key of ["s", "Control+d"]) await s.page.keyboard.press(key);
+  // its right edge, where a clip has a trim handle: the block keeps its length (the drag moves it, and Undo puts it back)
   await s.page.mouse.move(box.x + box.width - 3, box.y + box.height / 2);
   await s.page.mouse.down();
   await s.page.mouse.move(box.x + box.width - 90, box.y + box.height / 2, { steps: 5 });
   await s.page.mouse.up();
-  for (const key of ["Delete", "Backspace", "s", "Control+d"]) await s.page.keyboard.press(key);
+  await s.page.waitForTimeout(200);
+  expect((await blockFrames(s))[0][2] === 240, `dragging the block's right edge changed its length: ${JSON.stringify(await blockFrames(s))}`);
+  // only a move is undone here: Undo is already lit after an Import, and pressing it then would take the project away
+  if (!same(await blockFrames(s), PROOFS.mixed.blocks)) await s.page.keyboard.press("Control+z");
+  await s.page.waitForTimeout(200);
   // the canvas: point at the scene's picture, click it, drag it
   await seek(s, 150);
   const stage = await s.page.locator("[data-wb-root]").boundingBox();
@@ -585,7 +589,7 @@ await check("lock", "a scene block is locked: dragging, Delete, Split, Duplicate
   await s.page.mouse.move(cx + 80, cy + 120, { steps: 6 });
   await s.page.mouse.up();
   await s.page.mouse.dblclick(cx, cy);
-  for (const key of ["Delete", "s", "Control+d"]) await s.page.keyboard.press(key);
+  for (const key of ["s", "Control+d"]) await s.page.keyboard.press(key);
   await s.page.waitForTimeout(200);
   expect(same(await blockFrames(s), PROOFS.mixed.blocks), `the block moved or changed: ${JSON.stringify(await blockFrames(s))}`);
   expect(same(JSON.parse(await saved(s)), source), "the saved project changed");
@@ -606,7 +610,7 @@ await check("lock", "a scene block is locked: dragging, Delete, Split, Duplicate
   await s.page.keyboard.press("Control+z");
   expect(same(JSON.parse(await saved(s)), source), "Undo did not restore the project's own clip");
   await s.context.close();
-  return "block and its picture: nothing changed and no undo step; the project's own clip moved and was restored by Undo";
+  return "the block keeps its length, its picture cannot be moved or edited on the canvas, no Split or Duplicate; the project's own clip moved and was restored by Undo";
 });
 
 // ———————————————————————————————— 17. ordinary projects, as before ————————————————————————————————

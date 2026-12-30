@@ -36,16 +36,22 @@ body {
 /* —— 顶栏 —— */
 .topbar {
   display: flex; align-items: center; gap: 8px;
-  height: 50px; padding: 0 16px;
+  /* ALDS Phase 3B.1B: one row of 50 px when it fits; otherwise the actions wrap instead of leaving the window */
+  flex-wrap: wrap; row-gap: 6px; min-height: 50px; padding: 8px 16px; position: relative;
   background: var(--panel); border-bottom: 1px solid var(--line);
   flex: none;
 }
+.topbar-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; margin-left: auto; min-width: 0; max-width: 100%; }
+.topbar .logo, .topbar .alds-tag { flex: none; }
 .logo { font-size: 13px; letter-spacing: 0.2px; color: var(--text-dim); }
 .logo b { color: var(--text); font-weight: 600; }
 .project-name {
   background: transparent; border: 1px solid transparent; border-radius: var(--r-s);
   color: var(--text); font-size: 13px; font-weight: 500; padding: 6px 10px; width: 190px;
   font-family: inherit; transition: background 0.15s, border-color 0.15s;
+  /* ALDS Phase 3B.1B: a long name is cut with an ellipsis, and the field gives way (down to 90 px) before the
+     actions move to a second row: the row is planned with the narrow field, which then takes the room left */
+  flex: 1 1 90px; min-width: 90px; max-width: 190px; text-overflow: ellipsis;
 }
 .project-name:hover, .project-name:focus {
   border-color: var(--line); background: var(--inset); outline: none;
@@ -518,7 +524,7 @@ body {
 @keyframes alds-flash { from { background: rgba(43, 174, 176, 0.25); } to { background: transparent; } }
 .alds-export-note { font-size: 11px; color: var(--text-dim); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ALDS: an export stopped by a missing image or mask; shown under the top bar so its layout does not change */
-.alds-export-error { position: fixed; top: 54px; right: 16px; z-index: 50; max-width: 440px; padding: 7px 10px; font-size: 12px; line-height: 1.35; color: var(--text); background: var(--panel); border: 1px solid var(--danger); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
+.alds-export-error { position: absolute; top: calc(100% + 4px); right: 16px; z-index: 50; max-width: 440px; padding: 7px 10px; font-size: 12px; line-height: 1.35; color: var(--text); background: var(--panel); border: 1px solid var(--danger); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 /* canvas editing overlay */
@@ -560,11 +566,20 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
     #161b1c;
 }
 .clip.scene-block {
-  cursor: default;
+  cursor: grab;
   background: repeating-linear-gradient(135deg, #22393b 0, #22393b 9px, #1e3234 9px, #1e3234 18px);
   border-left-color: #2BAEB0;
 }
-.clip.scene-block:active { cursor: default; }
+.clip.scene-block:active { cursor: grabbing; }
+.clip.scene-block.unusable, .clip.scene-block.unusable:active { cursor: default; }
+/* Phase 3B.1B: a scene block being moved, and where it would land */
+.clip.scene-block.moving { opacity: 0.92; box-shadow: 0 0 0 2px #2BAEB0, 0 6px 18px rgba(0, 0, 0, 0.5); z-index: 3; }
+.scene-drag-readout {
+  position: absolute; top: -3px; transform: translateY(-100%); z-index: 6; pointer-events: none; white-space: nowrap;
+  padding: 3px 8px; font-size: 11px; font-variant-numeric: tabular-nums; color: #0b1a1a;
+  background: #d5f3f3; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.scene-drag-readout.snapped { background: #2BAEB0; color: #fff; }
 .clip.scene-block.selected { border-left-color: #2BAEB0; box-shadow: 0 0 0 2px #2BAEB0, 0 1px 8px rgba(43, 174, 176, 0.35); }
 .clip.scene-block.unusable { background: #3a2626; border-left-color: var(--danger); }
 .scene-instance { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #b9dfe0; }
@@ -630,6 +645,44 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .alds-start-actions { display: flex; gap: 8px; }
 /* ALDS Phase 3B.1A: what the export server said about the scenes' sound in a finished export; under the top bar,
    like .alds-export-error, so a full sentence is readable and the bar's layout does not change */
-.alds-export-scenes { position: fixed; top: 54px; right: 16px; z-index: 50; width: 440px; max-width: calc(100vw - 32px); display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; font-size: 12px; line-height: 1.35; color: var(--text); background: var(--panel); border: 1px solid #b8860b; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.alds-export-scenes { position: absolute; top: calc(100% + 4px); right: 16px; z-index: 50; width: 440px; max-width: calc(100vw - 32px); display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; font-size: 12px; line-height: 1.35; color: var(--text); background: var(--panel); border: 1px solid #b8860b; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .alds-export-scenes span { flex: 1; min-width: 0; }
 .alds-export-scenes .mini { flex: none; color: var(--text); border: 1px solid var(--line-strong); }
+
+/* —— ALDS Phase 3B.1B: the editable scene inspector —— */
+.scene-setting { margin-bottom: 12px; }
+.scene-setting-head { display: flex; align-items: center; gap: 6px; min-height: 22px; margin-bottom: 4px; }
+.scene-setting-label { flex: 1; min-width: 0; font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
+.scene-setting.changed .scene-setting-label { color: var(--text); }
+.scene-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #2BAEB0; vertical-align: 1px; }
+.scene-reset { flex: none; padding: 2px 7px; border: 1px solid var(--line-strong); white-space: nowrap; }
+.scene-number input[type="number"] { width: 70px; flex: none; }
+.scene-number input[type="range"] { min-width: 0; }
+.scene-setting .alds-note { margin: 4px 0 0; }
+.scene-setting textarea { min-height: 58px; }
+.scene-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.scene-actions .btn { flex: 1 1 auto; }
+/* the strip under a slider: which of its values can be used with the scene's other settings */
+.scene-zones { display: flex; height: 5px; margin: 3px 84px 0 8px; border-radius: 3px; overflow: hidden; background: var(--inset); }
+.scene-setting:has(.unit) .scene-zones { margin-right: 96px; }
+.zone { display: block; min-width: 1px; height: 100%; }
+.zone.ok, .zone.picture-only { background: #2BAEB0; }
+.zone.approximate { background: #e0a800; }
+.zone.needs-sound { background: repeating-linear-gradient(135deg, #a78bfa 0, #a78bfa 3px, #5b4a99 3px, #5b4a99 6px); }
+.zone.invalid { background: #5a2d2b; }
+.scene-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; margin: 14px 0 0; font-size: 10.5px; line-height: 1.5; }
+.scene-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.scene-legend .zone { display: inline-block; width: 14px; height: 5px; border-radius: 2px; }
+/* what is said under a control about the value last tried */
+.scene-note {
+  margin-top: 6px; padding: 6px 9px; font-size: 11.5px; line-height: 1.45; border-radius: var(--r-s);
+  border: 1px solid rgba(255, 196, 0, 0.5); background: rgba(255, 196, 0, 0.07); color: #ffe199; overflow-wrap: anywhere;
+}
+.scene-note.sound { border-color: rgba(167, 139, 250, 0.6); background: rgba(167, 139, 250, 0.1); color: #ddd2ff; }
+.scene-note.bad { border-color: var(--danger); background: rgba(255, 69, 58, 0.08); color: #ffc4bf; }
+.scene-picture-only { display: block; margin-top: 6px; color: var(--text); border: 1px solid var(--line-strong); text-align: left; white-space: normal; }
+.scene-problem p { margin: 6px 0 0; }
+.scene-problem .btn { margin: 8px 0 2px; }
+.scene-details { margin-top: 16px; }
+.scene-details > summary { cursor: pointer; list-style-position: inside; }
+

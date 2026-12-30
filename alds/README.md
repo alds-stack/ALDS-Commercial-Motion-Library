@@ -603,9 +603,10 @@ export REMOTION_BROWSER_EXECUTABLE=/path/to/chrome-headless-shell
 
 A **scene** is a short commercial sequence kept once in `alds/scenes/<id>.scene.json` and used by reference from
 any project: ordinary tracks and clips, plus named parameters, named events and sound cues. Status: **proof,
-verified on Linux only**. Scenes render from the command line, and since Phase 3B.1A the editor opens, previews,
-saves and exports projects that use them ([next section](#scenes-in-the-workbench-phase-3b1a)); it does not edit
-them yet. Measurements and limits are in [docs/PHASE-3B-SCENE-PROOF.md](docs/PHASE-3B-SCENE-PROOF.md).
+verified on Linux only**. Scenes render from the command line; since Phase 3B.1A the editor opens, previews,
+saves and exports projects that use them ([next section](#scenes-in-the-workbench-phase-3b1a)), and since Phase
+3B.1B it customizes, moves and removes them ([the section after](#customizing-scenes-in-the-workbench-phase-3b1b)).
+Measurements and limits are in [docs/PHASE-3B-SCENE-PROOF.md](docs/PHASE-3B-SCENE-PROOF.md).
 
 | Scene | What it is | Parameters |
 |---|---|---|
@@ -662,7 +663,9 @@ with the same facts.
 
 ## Scenes in the Workbench (Phase 3B.1A)
 
-Status: **open, preview, play, save, reopen and export work; scenes are locked**. Verified on Linux in a real
+Status: **open, preview, play, save, reopen and export work**. (Phase 3B.1B then made the settings, the position
+and the removal of a scene editable; what follows about a "locked" block now means the inside of a scene: its
+layers cannot be trimmed, split or edited one by one.) Verified on Linux in a real
 browser (development server and production build). Not verified on Windows or macOS. What was measured and what
 is still missing is in [docs/PHASE-3B1A-WORKBENCH-SCENES.md](docs/PHASE-3B1A-WORKBENCH-SCENES.md).
 
@@ -702,6 +705,39 @@ install; start the editor first and pass its address):
 
 ```bash
 node workbench/scripts/verify-scenes-browser.mjs --url=http://127.0.0.1:5173 --out=scene-browser-check
+```
+
+## Customizing scenes in the Workbench (Phase 3B.1B)
+
+Status: **settings, artwork, position, removal, reset and undo work in the editor**. Verified on Linux in a real
+browser. Not verified on Windows or macOS; no sound was listened to. Measurements and limits are in
+[docs/PHASE-3B1B-SCENE-CUSTOMIZATION.md](docs/PHASE-3B1B-SCENE-CUSTOMIZATION.md).
+
+- **Settings.** Click a scene block: the panel on the right lists the scene's settings in groups (for the can:
+  Product, Colors, Background, Rotation, Camera, Impact and effects, Sound status). Sliders with a number field,
+  color pickers with a `#RRGGBB` field, text fields, an artwork picker. The controls are built from the scene
+  file, so a new scene gets its panel without new interface code. The preview follows while you drag.
+- **Artwork.** Pick from the picture list or upload a file (uploading needs the development server). A file that
+  is not a picture is refused and the previous artwork stays. An uploaded picture is a local file in
+  `workbench/public/uploads` (not in Git): a saved project that uses it needs that file on another computer.
+- **When a timing does not fit the sound.** The strip under each slider shows which values fit the scene's
+  sound, which make it approximate, which need new sound and which are not possible. A value that needs new
+  sound is not applied; *Preview the picture without its sound* applies it as a picture-only preview, and a film
+  with sound is then not exported until the sound is made by a command-line render or the timing is put back.
+  The editor never makes sound itself.
+- **Timeline.** Drag a block to move the scene (it snaps to the start, the playhead and other blocks; Alt turns
+  snapping off; Esc cancels), or type its start frame or time. *Remove scene*, Delete or Backspace takes the
+  selected scene out of the project; the scene file and its assets stay.
+- **Reset and undo.** Each changed setting has a Reset; *Reset all settings* clears them all and keeps the
+  position and the sound choice. A value equal to the scene's own is not stored. One finished gesture is one
+  undo step.
+- **Not there yet.** Adding or duplicating a scene, a scene browser, turning a scene into ordinary clips inside
+  the editor, trimming or editing one layer of a scene, making sound from the editor.
+
+The browser check for this phase (same requirements as the one above; add `--static` for a production build):
+
+```bash
+node workbench/scripts/verify-scene-editing-browser.mjs --url=http://127.0.0.1:5173 --out=scene-editing-check
 ```
 
 ## Windows
