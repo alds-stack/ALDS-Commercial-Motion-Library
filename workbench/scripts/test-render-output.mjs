@@ -378,6 +378,31 @@ test("a killed render leaves the previous outputs untouched, and the next render
   });
 });
 
+// The Windows check of the Phase 3A assessment (§11.7, check 4) ends the verification render with
+// `taskkill /F /T /PID <the id of that render>`. It used to select every Node process whose command line
+// named render-project.mjs, which would also have ended any other render on the PC. This is the property
+// the corrected step relies on, shown with the POSIX equivalent (the job's own process group).
+test("ending one render job by its own process id, with the renderer it started, leaves another render job running", { skip: !POSIX && "needs POSIX process groups to end one whole job" }, async (t) => {
+  const fx = renderFixture(t);
+  seed(fx, { "verify.mp4": "previous verify" });
+  const target = start(fx, [projectFile(fx, "projects", "verify", "Verification render", { holdAfter: 2 })]);
+  const other = start(fx, [projectFile(fx, "projects", "client", "Client render", { holdAfter: 2 })]);
+  await until("both renders to be part-way", () => renders(fx, "holding").length === 2);
+  process.kill(-target.child.pid, "SIGKILL"); // this job and its children only
+  assert.equal((await target.done).signal, "SIGKILL");
+  await sleep(150);
+  assert.equal(other.exited, false, "the other render-project job is still running");
+  const renderer = renders(fx, "holding").find((r) => r.name === "Client render");
+  assert.doesNotThrow(() => process.kill(renderer.pid, 0), "and so is the renderer it started");
+  fs.writeFileSync(fx.release, "");
+  const r = await other.done;
+  assert.equal(r.code, 0, r.err);
+  const left = snapshot(fx.out);
+  assert.equal(left["client.mp4"], "Client render finished", "the other render finished and was published");
+  assert.equal(left["verify.mp4"], "previous verify", "the output of the render that was ended is as it was");
+  assert.ok(Object.keys(left).some((k) => k.startsWith("verify.mp4-rendering/")), "its working folder stays for the next render to remove");
+});
+
 test("Ctrl-C during a render leaves the previous output untouched and nothing behind", { skip: !POSIX && "needs POSIX process groups to send Ctrl-C to the whole job" }, async (t) => {
   const fx = renderFixture(t);
   const file = projectFile(fx, "projects", "promo", "Interrupted", { holdAfter: 2 });
@@ -645,6 +670,154 @@ test("render-output: an output that cannot be replaced is kept, and the finished
   assert.equal(keptSeq.kept, path.join(dir, "seq.new"));
   seq.release();
   assert.deepEqual(snapshot(dir), { "promo.mp4": "previous", "promo.new.mp4": "new", "seq/element-00.png": "previous 0", "seq.new/element-00.png": "new 0" });
+});
+
+// Found by an independent review after Phase 3A.1 and reproduced by the four tests below before the code
+// changed: the render kept beside a locked output always took the name <name>.new.<ext>, and whatever had
+// that name was deleted first. A second kept render therefore replaced the first, any other file of that
+// name was lost, and when the move then failed nothing was left under that name at all.
+const lockedTarget = (target) => (from, to) => {
+  if (to === target || from === target) throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" });
+  return fs.renameSync(from, to);
+};
+
+test("render-output: each render kept beside a locked output gets a name of its own, and none replaces an earlier one", async (t) => {
+  const { claimOutput } = await loadOutput();
+  const dir = tmpDir(t);
+  const video = path.join(dir, "commercial.mp4");
+  fs.writeFileSync(video, "previous");
+  const keep = (content) => {
+    const job = claimOutput(video, { label: content, retryDelayMs: 1, rename: lockedTarget(video) });
+    fs.writeFileSync(job.staged, content);
+    const result = job.publish();
+    job.release();
+    return result;
+  };
+  const first = keep("render 1");
+  assert.equal(first.kept, path.join(dir, "commercial.new.mp4"));
+  const second = keep("render 2");
+  assert.equal(second.ok, false);
+  assert.equal(second.kept, path.join(dir, "commercial.new-2.mp4"), "the name the first kept render has is not used again");
+  assert.ok(second.message.includes(path.join(dir, "commercial.new-2.mp4")), `the message names the file that was written: ${second.message}`);
+  assert.doesNotMatch(second.message, /commercial\.new\.mp4/, "and not the one it did not write");
+  const third = keep("render 3");
+  assert.equal(third.kept, path.join(dir, "commercial.new-3.mp4"));
+  assert.deepEqual(snapshot(dir), {
+    "commercial.mp4": "previous",
+    "commercial.new-2.mp4": "render 2",
+    "commercial.new-3.mp4": "render 3",
+    "commercial.new.mp4": "render 1",
+  });
+  // a name that was freed (the owner took the first kept render away) is used again; the others stay
+  fs.rmSync(path.join(dir, "commercial.new.mp4"));
+  assert.equal(keep("render 4").kept, path.join(dir, "commercial.new.mp4"));
+  assert.equal(fs.readFileSync(path.join(dir, "commercial.new-2.mp4"), "utf8"), "render 2");
+});
+
+test("render-output: a file that already has the name of a kept render is never deleted, also when the finished render cannot be kept", async (t) => {
+  const { claimOutput } = await loadOutput();
+  const dir = tmpDir(t);
+  const video = path.join(dir, "commercial.mp4");
+  fs.writeFileSync(video, "previous");
+  // a finished export of a project that happens to be called "commercial.new", and an earlier kept render
+  fs.writeFileSync(path.join(dir, "commercial.new.mp4"), "another export");
+  fs.writeFileSync(path.join(dir, "commercial.new-2.mp4"), "kept earlier");
+  // nothing can be moved out of the working folder at all (Windows: the new file is still being scanned)
+  const stuck = () => {
+    throw Object.assign(new Error("EBUSY: resource busy or locked, rename"), { code: "EBUSY" });
+  };
+  const job = claimOutput(video, { label: "nothing moves", retryDelayMs: 1, rename: stuck });
+  fs.writeFileSync(job.staged, "new");
+  const result = job.publish();
+  assert.equal(result.ok, false);
+  assert.equal(result.kept, undefined, "nothing was kept, and the result does not claim otherwise");
+  assert.match(result.message, /could not be kept either \(EBUSY/);
+  job.release();
+  assert.deepEqual(snapshot(dir), { "commercial.mp4": "previous", "commercial.new-2.mp4": "kept earlier", "commercial.new.mp4": "another export" });
+  // the same when it can be kept: it goes to the first free name
+  const next = claimOutput(video, { label: "kept", retryDelayMs: 1, rename: lockedTarget(video) });
+  fs.writeFileSync(next.staged, "new");
+  assert.equal(next.publish().kept, path.join(dir, "commercial.new-3.mp4"));
+  next.release();
+  assert.deepEqual(snapshot(dir), { "commercial.mp4": "previous", "commercial.new-2.mp4": "kept earlier", "commercial.new-3.mp4": "new", "commercial.new.mp4": "another export" });
+  // a name held by a link that points nowhere is taken too: a rename onto it would replace the link
+  if (POSIX) {
+    fs.rmSync(path.join(dir, "commercial.new.mp4"));
+    fs.symlinkSync(path.join(dir, "not-there.mp4"), path.join(dir, "commercial.new.mp4"));
+    const linked = claimOutput(video, { label: "link", retryDelayMs: 1, rename: lockedTarget(video) });
+    fs.writeFileSync(linked.staged, "newer");
+    assert.equal(linked.publish().kept, path.join(dir, "commercial.new-4.mp4"));
+    linked.release();
+    assert.equal(fs.readlinkSync(path.join(dir, "commercial.new.mp4")), path.join(dir, "not-there.mp4"), "the link is as it was");
+  }
+});
+
+test("render-output: a PNG sequence kept beside a locked folder never replaces or empties a folder that is already there", async (t) => {
+  const { claimOutput } = await loadOutput();
+  const dir = tmpDir(t);
+  const frames = path.join(dir, "seq");
+  fs.mkdirSync(frames);
+  fs.writeFileSync(path.join(frames, "element-00.png"), "previous 0");
+  const keep = (content, rename = lockedTarget(frames)) => {
+    const job = claimOutput(frames, { label: content, retryDelayMs: 1, rename });
+    fs.mkdirSync(job.staged);
+    fs.writeFileSync(path.join(job.staged, "element-00.png"), content);
+    const result = job.publish();
+    job.release();
+    return result;
+  };
+  assert.equal(keep("first 0").kept, path.join(dir, "seq.new"));
+  // the owner has added a file to the kept folder; a second kept sequence must leave all of it alone
+  fs.writeFileSync(path.join(dir, "seq.new", "notes.txt"), "keep me");
+  const second = keep("second 0");
+  assert.equal(second.kept, path.join(dir, "seq.new-2"));
+  assert.ok(second.message.includes(path.join(dir, "seq.new-2")), second.message);
+  // a third that cannot be moved anywhere costs none of them
+  const lost = keep("third 0", () => {
+    throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" });
+  });
+  assert.equal(lost.ok, false);
+  assert.equal(lost.kept, undefined);
+  assert.deepEqual(snapshot(dir), {
+    "seq.new-2/element-00.png": "second 0",
+    "seq.new/element-00.png": "first 0",
+    "seq.new/notes.txt": "keep me",
+    "seq/element-00.png": "previous 0",
+  });
+  // the second step of the swap fails (the previous sequence goes back): the new one still gets a free name
+  const stuck = keep("fourth 0", (from, to) => (to === frames && path.basename(from) === "out" ? lockedTarget(frames)(from, to) : fs.renameSync(from, to)));
+  assert.equal(stuck.kept, path.join(dir, "seq.new-3"));
+  assert.equal(fs.readFileSync(path.join(frames, "element-00.png"), "utf8"), "previous 0");
+  assert.equal(fs.readFileSync(path.join(dir, "seq.new", "notes.txt"), "utf8"), "keep me");
+});
+
+test("render-output: a kept render never takes a name that another render job is writing to", async (t) => {
+  const { claimOutput } = await loadOutput();
+  const dir = tmpDir(t);
+  const video = path.join(dir, "commercial.mp4");
+  fs.writeFileSync(video, "previous");
+  // a running render of a project called "commercial.new": its output does not exist yet, its claim does
+  const live = foreignJob(dir, "commercial.new.mp4", {}, { "out.mp4": "partial" });
+  // and what a render that ended left for "commercial.new-2.mp4": not this job's to judge or to write over
+  foreignJob(dir, "commercial.new-2.mp4", null, { "out.mp4": "partial" });
+  const job = claimOutput(video, { label: "kept", retryDelayMs: 1, rename: lockedTarget(video) });
+  fs.writeFileSync(job.staged, "new");
+  const result = job.publish();
+  assert.equal(result.kept, path.join(dir, "commercial.new-3.mp4"), "the names two other jobs hold are passed over");
+  job.release();
+  assert.equal(fs.existsSync(path.join(dir, "commercial.new.mp4")), false, "nothing was put where the running render will publish");
+  assert.equal(fs.readFileSync(path.join(live, "out.mp4"), "utf8"), "partial", "the running render's folder was not touched");
+  // the same for a sequence folder
+  const frames = path.join(dir, "seq");
+  fs.mkdirSync(frames);
+  fs.writeFileSync(path.join(frames, "element-00.png"), "previous 0");
+  foreignJob(dir, "seq.new", {}, { "frames/element-00.png": "partial" });
+  const seq = claimOutput(frames, { label: "kept folder", retryDelayMs: 1, rename: lockedTarget(frames) });
+  fs.mkdirSync(seq.staged);
+  fs.writeFileSync(path.join(seq.staged, "element-00.png"), "new 0");
+  assert.equal(seq.publish().kept, path.join(dir, "seq.new-2"));
+  seq.release();
+  assert.equal(fs.existsSync(path.join(dir, "seq.new")), false);
 });
 
 test("render-output: a new sequence that cannot be moved into place never costs the previous one", async (t) => {

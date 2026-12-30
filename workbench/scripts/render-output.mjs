@@ -19,13 +19,18 @@
 // previous output that such a job had already moved aside is put back first. A folder held from another
 // machine, or one without a record of a render, is never removed here.
 //
+// When the output cannot be replaced (Windows: it is open in another program), the finished render is kept
+// beside it as <name>.new.<ext>, or <name>.new-2.<ext>, <name>.new-3.<ext> … (a folder: <name>.new,
+// <name>.new-2 …): the first of those names that nothing has and that no render job is writing to. Nothing
+// that already has one of those names is deleted or written over; it used to be (keepBeside below).
+//
 // The folder's name has no dot of its own on purpose: Remotion's CLI (4.0.484) refuses to write a PNG
 // sequence into a folder whose path contains a dot anywhere ("cannot have an extension").
 //
 // Used by alds/scripts/render-project.mjs, render-commercials.mjs, verify-presets.mjs and the Workbench
 // export (vite.config.ts). No new dependency: files, folders and rename.
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { LOCKED, renameWithRetry } from "./replace-file.mjs";
@@ -40,6 +45,23 @@ const RM = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 };
 // restart). A folder with this process's id whose token is not in here was released but could not be deleted.
 const held = (globalThis[Symbol.for("alds.renderOutputs")] ??= new Set());
 const reason = (e) => e?.code ?? e?.message ?? String(e);
+/** How many names are tried for a render that is kept beside its output: <name>.new, <name>.new-2 … */
+const KEPT_NAMES = 999;
+/** The n-th name for a render kept beside `to`: `promo.new.mp4`, `promo.new-2.mp4` … (a folder: `seq.new`, `seq.new-2` …). */
+const keptName = (to, isFolder, n) => {
+  const tag = n === 1 ? ".new" : `.new-${n}`;
+  const ext = isFolder ? "" : path.extname(to);
+  return path.join(path.dirname(to), `${path.basename(to, ext)}${tag}${ext}`);
+};
+/** Something has this name: a file, a folder or a link (also a link that points nowhere). In doubt: yes. */
+const nameTaken = (p) => {
+  try {
+    lstatSync(p);
+    return true;
+  } catch (e) {
+    return e?.code !== "ENOENT";
+  }
+};
 
 const readOwner = (folder) => {
   try {
@@ -114,7 +136,8 @@ const describeHolder = (final, folder) => {
  *   release: () => void }}
  *   Never throws. busy: a live job holds the output. staged: where the renderer must write (same extension as
  *   the output). publish() moves `staged` to the output; publish(from, to) moves another finished file of the
- *   job, such as a contact sheet. release() is idempotent.
+ *   job, such as a contact sheet. When the output could not be replaced, `kept` is where the finished render
+ *   was saved instead (absent when it could not be saved either). release() is idempotent.
  */
 export function claimOutput(finalPath, { label = "render", source, rename = renameSync, retryDelayMs = 250 } = {}) {
   const final = path.resolve(finalPath);
@@ -163,16 +186,31 @@ export function claimOutput(finalPath, { label = "render", source, rename = rena
   // open for as long as it shows it: the rename waits out a short lock (replace-file.mjs)
   /** returns the error that stayed, or null */
   const move = (from, to) => renameWithRetry(from, to, { rename, delayMs: retryDelayMs });
-  /** The output stays as it was; the finished render is kept under a name of its own beside it. */
+  /**
+   * The output stays as it was; the finished render is kept under a name of its own beside it.
+   * Reproduced before this was rewritten: the name was always <name>.new.<ext> and whatever had it was deleted
+   * first, so a second kept render replaced the first, an unrelated export of that name was lost, and when
+   * the move then failed nothing was left there at all. Now the name is chosen and taken inside the folder
+   * lock that claims use, so two jobs cannot pick the same one, and nothing is ever deleted here.
+   */
   const keepBeside = (from, to, isFolder, error) => {
-    const beside = isFolder ? `${to}.new` : path.join(path.dirname(to), `${path.basename(to, path.extname(to))}.new${path.extname(to)}`);
     const why = `${to} could not be replaced (${reason(error)}${LOCKED.has(error?.code) ? ": is it open in another program?" : ""}), so it is unchanged.`;
+    let beside = null;
+    let failed;
     try {
-      rmSync(beside, RM); // an earlier render that was kept the same way
-    } catch {
-      // the rename below reports it
+      failed = withDirLock(path.dirname(to), () => {
+        for (let n = 1; n <= KEPT_NAMES; n++) {
+          const name = keptName(to, isFolder, n);
+          // taken by a file, a folder or a link, or about to be: the output of a render job that holds a claim on it
+          if (nameTaken(name) || nameTaken(`${name}${WORKING_SUFFIX}`)) continue;
+          beside = name;
+          return move(from, name);
+        }
+        return new Error(`every name up to ${path.basename(keptName(to, isFolder, KEPT_NAMES))} is taken`);
+      });
+    } catch (e) {
+      failed = e instanceof Error ? e : new Error(String(e)); // the folder lock could not be taken
     }
-    const failed = move(from, beside);
     return failed
       ? { ok: false, message: `${why} The finished render could not be kept either (${reason(failed)}).` }
       : { ok: false, kept: beside, message: `${why} The finished render was kept as ${beside}.` };

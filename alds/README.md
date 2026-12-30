@@ -456,6 +456,9 @@ and `verify-presets.mjs`:
   measurable time.
 - If the previous output cannot be replaced because another program has it open (a player on Windows), it is
   left as it is and the finished render is kept beside it as `<name>.new.mp4` (a frame folder: `<name>.new`).
+  If that name is taken, the next free one is used: `<name>.new-2.mp4`, `<name>.new-3.mp4` and so on. A file or
+  folder that is already there is never deleted or written over, and the message names the one that was
+  written.
 
 `render-project.mjs` names its output after the project file. Two files called `promo.json` in different folders
 therefore share one output: rendered one after the other, the second replaces the first; started together, the

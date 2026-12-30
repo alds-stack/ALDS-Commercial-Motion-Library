@@ -848,7 +848,8 @@ frames is exact only for one-tab renders (§11.3), and inserted clips must be gi
 
 *29 and 30 December 2026 · commits `e26c41f`, `6a6bc8c`, `ae1b8d9`, `87f9efb`, `30e529e` and the one that added
 this section, on the same branch · no change to presets, defaults, loudness, the Remotion version or any
-dependency.*
+dependency. A correction made after the owner's review of this section is in §11.9; it changed item 1 of §11.6
+and checks 2, 4 and 6 of §11.7.*
 
 The owner's review of Phase 3A named three defects and doubted one statement. Each defect was reproduced here on
 commit `8b246b2` before anything was changed, and each fix began with a test that failed. The doubted statement
@@ -1079,7 +1080,8 @@ Open for Phase 3B planning:
 
 1. **Windows and macOS were not run.** On Windows a file that another program holds open cannot be replaced. The
    code waits out a short lock (nine attempts over two seconds). If the lock lasts, the old output stays and the
-   finished render is saved beside it as `<name>.new.<ext>` (a folder as `<name>.new`), with a message; an MP4
+   finished render is saved beside it as `<name>.new.<ext>` (a folder as `<name>.new`), or under the next free
+   name `<name>.new-2.<ext>`, `<name>.new-3.<ext>` … when that one is taken (§11.9), with a message; an MP4
    whose corrected copy cannot be put in place stays as rendered, 42.7 ms late, and says so. All of this is
    simulated in tests and has never met a real lock. Unknown as well: moving a folder into place while Explorer,
    an antivirus scanner or a sync client holds a file in it.
@@ -1165,18 +1167,28 @@ Then six checks by hand, in `C:\dev\alds-verify-3a1`. They are what no test cove
 | # | Do | Expected |
 |---|---|---|
 | 1 | Run the ALDS zero render a second time. | The MP4 and its sheet are replaced. No `…-rendering` folder remains. |
-| 2 | Open the MP4 in the Windows media player, leave it open, and render again. | Either the file is replaced, or the run ends with "… could not be replaced … so it is unchanged. The finished render was kept as …`alds-zero-can-spin.new.mp4`", and the open file keeps playing. |
+| 2 | Open the MP4 in the Windows media player, leave it open, and render again. | Either the file is replaced, or the run ends with "… could not be replaced … so it is unchanged. The finished render was kept as …`alds-zero-can-spin.new.mp4`", and the open file keeps playing. Repeat it with the player still open: the second render is kept as `alds-zero-can-spin.new-2.mp4` and the first kept file is unchanged (§11.9). |
 | 3 | Start the render and press Ctrl-C after a few frames. | The earlier MP4 is unchanged. The working folder is gone. |
-| 4 | Start the render and, from a second PowerShell window, end the job with the command below the table. | The earlier MP4 is unchanged. `alds-zero-can-spin.mp4-rendering` remains. The next render removes it and finishes. |
+| 4 | Paste the block below the table. It starts the render, waits, and ends that one render. | It prints `SUCCESS: The process with PID … has been terminated` for the render and for each process it had started. The earlier MP4 is unchanged. `alds-zero-can-spin.mp4-rendering` remains. The next render removes it and finishes. |
 | 5 | Start the same render in two terminals. | The second stops at once with "Another render is writing …" and names the first. |
-| 6 | Open one frame of the PNG sequence in the Photos app, leave it open, and run the PNG-sequence render again. | The folder is replaced, or it is kept as it was and the new one is saved beside it as `impact-splash-alpha-png.new`. |
+| 6 | Open one frame of the PNG sequence in the Photos app, leave it open, and run the PNG-sequence render again. | The folder is replaced, or it is kept as it was and the new one is saved beside it as `impact-splash-alpha-png.new` (a second time: `impact-splash-alpha-png.new-2`). |
 
-For check 4. This ends the render started by `render-project.mjs` together with the renderer it started, and
-no other Node program:
+For check 4. The block starts the render itself and keeps its process id, then ends that process and the
+processes it started (the renderer, its browser and ffmpeg), and nothing else. Run it in
+`C:\dev\alds-verify-3a1`:
 
 ```powershell
-Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*render-project.mjs*' } | ForEach-Object { taskkill /F /T /PID $_.ProcessId }
+$render = Start-Process node -ArgumentList 'alds/scripts/render-project.mjs','alds/projects/alds-zero-can-spin.json' -PassThru -NoNewWindow
+while (-not $render.HasExited -and -not (Test-Path 'alds\out\projects\alds-zero-can-spin.mp4-rendering')) { Start-Sleep -Milliseconds 200 }
+Start-Sleep -Seconds 20
+if ($render.HasExited) { 'The render had already ended, so nothing was stopped. Paste the block again.' } else { taskkill /F /T /PID $render.Id }
 ```
+
+The render's own lines appear in the same window while the block waits. `taskkill /T /PID` ends the process
+with that id and the processes it started (**D**); no other program is selected, whatever its name or command
+line. The earlier version of this step selected every Node process whose command line contained
+`render-project.mjs`, so it would also have ended a render in the everyday checkout or in a second terminal
+(§11.9). **This block has not been run:** there is no Windows and no PowerShell in the cloud container.
 
 Optional, for the editor: `cd workbench`, then `npx vite --port 5199`, open `http://localhost:5199`, open ALDS
 zero from **ALDS → Commercials → Projects with sound**, and press **Export video**. The top bar should end with
@@ -1224,6 +1236,43 @@ document.** The right-hand column is what Phase 3A and 3A.1 found that bears on 
 
 Order implied by these (**I**): 6 and 7 first, then 4 and 5, then 3, then 2 and 8, with 1 as the form they all take.
 Nothing here starts before the owner's review.
+
+### 11.9 Correction after review: kept renders and the Windows kill step
+
+*30 December 2026 · one commit on the Phase 3B branch, kept apart from the scene work so that it can be moved
+to this pull request on its own · no change to a successful render.*
+
+**The defect (reproduced before the change, M).** When an output could not be replaced, the finished render
+was kept beside it as `<name>.new.<ext>`, and whatever already had that name was deleted first. Four tests
+written against the old code failed:
+
+| Reproduced | Before | Now |
+|---|---|---|
+| A second render kept beside the same locked output | It replaced the first kept render. | `commercial.new.mp4`, then `commercial.new-2.mp4`, `commercial.new-3.mp4` … Each keeps its own name. |
+| A file that already has the name (an export of a project called `commercial.new`, or an earlier kept render), and the move then fails | The file was deleted, and nothing took its place. | Nothing is deleted. The result says the render could not be kept. |
+| The same for a PNG-sequence folder | The folder `seq.new`, with anything the owner had put in it, was deleted. | `seq.new`, then `seq.new-2` … |
+| The name is the output of a render that is running (`commercial.new.mp4-rendering` exists) | The kept render was put where that job publishes. | A name that a render job holds a working folder for is passed over. |
+
+**The fix.** `keepBeside` in `workbench/scripts/render-output.mjs` no longer deletes anything. It takes the
+first name that nothing has (a file, a folder or a link, also one that points nowhere) and that no render job
+is working on, inside the same folder lock that claims use, so two jobs cannot pick one name. The message and
+the `kept` field name the file or folder that was really written. A freed name is used again. After 999 names
+the render is reported as not kept. Publishing an output that can be replaced is unchanged.
+
+**Tests (M).** `test-render-output.mjs` has 30 tests, 25 before. Four are the ones above; each failed on the
+old code. Five deliberate breakages of the new code (no existence check, no check for a running job, following
+links, deleting first, reporting the wrong name) each make at least one of them fail. `test:platform`: 77 of 77.
+
+**What remains.** A render whose own output name is `commercial.new` still replaces `commercial.new.mp4`
+when it finishes: that is the output it was asked to write. A program outside this library that creates the
+chosen name in the instant between the check and the rename is not excluded; no rename on the three systems
+refuses an existing file through Node (**I**).
+
+**The Windows kill step (§11.7, check 4).** The command selected every Node process whose command line
+contained `render-project.mjs`. It now starts the verification render itself, keeps that process id and ends
+only that process tree. Not run on Windows (see the note under the block). The fifth new test shows the property it relies on
+with the POSIX equivalent: one job ended by its own process id together with its renderer, while a second
+`render-project.mjs` job and its renderer keep running and finish.
 
 ---
 
