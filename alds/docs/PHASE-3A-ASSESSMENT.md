@@ -1,10 +1,14 @@
 # Phase 3A assessment
 
-*29 December 2026 · branch `claude/zealous-davinci-ajhnrm` · based on `main` at `d1e42ea`*
+*29 December 2026 · branch `claude/zealous-davinci-ajhnrm` · based on `main` at `d1e42ea` · extended on
+30 December 2026 by the Phase 3A.1 reliability pass (§11)*
 
 Phase 3A consolidated the work that already existed (two open pull requests and three project branches) and fixed
 the problems that consolidation exposed. This document records what was verified, what was found, and what the
 evidence says about Phases 3B to 4B. It is the only planning document for this phase.
+
+Phase 3A.1 added §11 and corrected the earlier sections where they were wrong: two statements about sound
+(§1.3, §3.2), the Windows step (§8) and the first risk (§10). Each correction is marked where it stands.
 
 ## How to read the evidence
 
@@ -17,8 +21,8 @@ evidence says about Phases 3B to 4B. It is the only planning document for this p
 | **I** | Inference or estimate. |
 
 Everything marked **M** ran in a Linux cloud container: 4 CPU cores, 15 GB RAM, software WebGL (SwiftShader),
-Node 22.24, ffmpeg 6.1.1, Remotion 4.0.484. **Nothing in Phase 3A ran on Windows or macOS, no audio was listened
-to, and Blender was not available.**
+Node 22.24, ffmpeg 6.1.1, Remotion 4.0.484. **Nothing in Phase 3A or 3A.1 ran on Windows or macOS, no audio was
+listened to, and Blender was not available.**
 
 **D** items were gathered by research passes over official pages. Three were re-read by hand: Remotion's fix file
 at two release tags, Remotion's licence at the pinned tag, and Blender's GPU rendering page. Re-read the others
@@ -29,7 +33,8 @@ before a purchase or a licence decision depends on them.
 | Question | Verdict | Basis |
 |---|---|---|
 | Is the foundation ready to build on? | **Go** | Both pull requests are integrated with nothing dropped. Six defects and two gaps were closed (§2.2). All checks pass. Six representative renders were measured. |
-| What comes next? | **Phase 3B, narrowed** | Build scenes as a clip that contains other clips, and prove it on ALDS zero before any interface work (§9). |
+| Can a render or a correction damage existing work? (Phase 3A.1) | **No longer, on Linux. Unproven on Windows.** | The three defects named in the owner's review were reproduced and fixed, each from a failing test: clips sharing an id, renders that destroyed the output they were replacing, and an audio correction that could leave an MP4 half changed (§11). |
+| What comes next? | **The Windows pass (§11.7), then Phase 3B, narrowed** | Build scenes as a clip that contains other clips, and prove it on ALDS zero before any interface work (§9). The owner's directions for that plan are recorded in §11.8. |
 | Blender? | **Not yet** as an integration. **Go** for one measured test on the PC. | It is feasible only as an optional CPU renderer that hands over PNG frames. Its render time on the Ryzen 5700G is unknown and decides the question (§6). |
 | Largest unknowns | | Whether Phase 3 additions behave the same on Windows; how any of it sounds; whether MP4 exports play on a phone (§10). |
 
@@ -70,6 +75,7 @@ These are the steps of `.github/workflows/pr-checks.yml`, run locally (**M**).
 | Gallery drift (`sync-from-cards.py`, `build-seo.py`) | not recorded | none |
 
 `test:alds` gained 29 tests: 12 from PR #3, 3 from PR #4 and 14 written in Phase 3A. `test:platform` gained 2.
+Phase 3A.1 added 53 more and ran everything again: §11.2.
 
 Three parts of that workflow were not run locally: the comparison of gallery previews with the upstream media
 release (it reads another repository, outside this session's access), the demo-components compile, and the
@@ -85,10 +91,10 @@ All at 30 fps on Linux (**M**). Times are for the whole command, including bundl
 | # | Render | Result |
 |---|---|---|
 | 1 | A commercial that worked before: the tote demo at draft size (`render-commercials.mjs tote --scale=0.5`) | H.264, 540×960, 612 frames, 20.4 s, 2.6 MB, in 26 s. Eight frames viewed: product, headline, callouts, loupe and end card are drawn; no blank frame. |
-| 2 | ALDS zero can spin at full size (`render-project.mjs alds/projects/alds-zero-can-spin.json`) | H.264 High, 1080×1920, 120 frames; AAC-LC 48 kHz stereo; 3.6 MB; in 190 s. All seven sound files were found in the decoded audio at their timeline position, to the sample. Loudness −15.2 LUFS, true peak −1.1 dBTP. The picture brightens at frame 59, where the hit clip starts. Six frames viewed. The same project exported with the Workbench's **Export video** button at draft size in 117 s. |
+| 2 | ALDS zero can spin at full size (`render-project.mjs alds/projects/alds-zero-can-spin.json`) | H.264 High, 1080×1920, 120 frames; AAC-LC 48 kHz stereo; 3.6 MB; in 190 s. All seven sound files were found in the decoded audio within 16 samples (0.33 ms) of their timeline position; Remotion starts each sound on a whole millisecond (corrected in Phase 3A.1, which first said "to the sample": §11.3). Loudness −15.2 LUFS, true peak −1.1 dBTP. The picture brightens at frame 59, where the hit clip starts. Six frames viewed. The same project exported with the Workbench's **Export video** button at draft size in 117 s. |
 | 3 | Water Drip Background alone ([water-drip.json](evidence/phase3a/water-drip.json)) | H.264, 1080×1920, 120 frames, 2.3 MB, in 87 s. Eight frames viewed: drops, runs and glow in every frame. |
 | 4 | Impact Splash FX alone ([impact-splash.json](evidence/phase3a/impact-splash.json)) | See row 6. |
-| 5 | An MP4 with sound effects: Impact Splash over Water Drip, with the kit's `impact.wav` and `glint.wav` placed by the README rule ([splash-water-sfx.json](evidence/phase3a/splash-water-sfx.json)) | H.264, 1080×1920, 75 frames; AAC; 1.8 MB; in 62 s. Both files were found at their timeline position, to the sample. The loudest moment of `impact` plays at frame 8.5 and the splash is first drawn in frame 9. `glint` peaks at frame 40.75 and the first glint lights at frame 40.5. Clips start on whole frames, so half a frame is the limit of placement. Peak −7.2 dBFS. |
+| 5 | An MP4 with sound effects: Impact Splash over Water Drip, with the kit's `impact.wav` and `glint.wav` placed by the README rule ([splash-water-sfx.json](evidence/phase3a/splash-water-sfx.json)) | H.264, 1080×1920, 75 frames; AAC; 1.8 MB; in 62 s. Both files were found within 16 samples of their timeline position (corrected as in row 2). The largest sample of `impact` plays at frame 8.5 and its loudest 5 ms at frame 8.7; the splash is first drawn in frame 9. `glint` peaks at frame 40.75 by both measures and the first glint lights at frame 40.5. Clips start on whole frames, so half a frame is the limit of placement. Peak −7.2 dBFS. |
 | 6 | A transparent overlay: Impact Splash FX as ProRes 4444 and as a PNG sequence | ProRes: `yuva444p12le`, 75 frames, 86 MB, in 14 s. PNG: 75 RGBA files, 18 MB, in 8 s. Alpha is 0 over the whole frame before the hit (frame 0) and after the effect ends (frame 74), and spans 0 to 255 during it (frame 13). Frames 0, 13 and 41 of the two formats agree within 1/255 in alpha and 2/255 in colour. |
 
 `render-project.mjs` was also checked for a still (`--format=still --frame=13`), for an unknown format (exits 1 with
@@ -101,7 +107,8 @@ track).
 - How anything sounds. Every audio statement here is a measurement.
 - Playback on a phone, in a browser player or in an editing program.
 - 16:9 and 1:1 output.
-- Presets not used by the renders above. Their status rests on the existing records.
+- Presets not used by the renders above. Their status rests on the existing records. (Phase 3A.1 rendered all 16
+  on Linux without changing the records: §11.3, row 8.)
 
 ---
 
@@ -185,7 +192,7 @@ Ranked by how many of the projects needed the technique and how directly it serv
 
 | # | Technique | Built in | What it does for a commercial | To make it reusable | Phase |
 |---|---|---|---|---|---|
-| 1 | Sound cue helper | All three | Lands the loudest moment of a sound on the frame of the action it belongs to. | One helper that takes the action's frame and the file's loudest moment. The kit's manifest already holds that moment, and ALDS zero's script already works out action frames from clip settings. | 3B |
+| 1 | Sound cue helper | All three | Lands the loudest moment of a sound on the frame of the action it belongs to. | One helper that takes the action's frame and the sound's anchor, the position in the file that should meet the picture. No file holds anchors yet. (Corrected in Phase 3A.1: this row said the kit's manifest holds that moment. It holds a loudness level and no position; §11.4.) ALDS zero's script already works out action frames from clip settings. | 3B |
 | 2 | Shared timing: beat grid, named markers, shot table | All three | One place to retime a film, so picture and sound move together. | Named events per scene that clips and cues refer to. | 3B |
 | 3 | Delivery mastering | Trailer, promo | Consistent loudness under a peak ceiling, in a file that plays on phones. | One two-pass script on system ffmpeg that fails when it misses the target. The promo's version has defects (§3.4). | 3E |
 | 4 | Camera moves with blur that follows speed: push-through, pull-back, crash zoom that lands on a readable frame, whip between two pictures, shake | Trailer, portfolio. The promo adds tilt and a focus point per format. | Directs attention and joins shots for a reason. | Helpers written in seconds, added beside the zoom move in `alds/src/camera.ts`. | 3C |
@@ -376,8 +383,8 @@ Nothing below is implemented unless its class is *Available now*, and that class
    move on three presets; clip duplicate and split in the editor; `build-sfx.py`, which works out sound timing
    from one project's clip settings; brand profiles.
 2. **Reuse:** the composition, which draws any project and could therefore draw a scene inside a clip (**I**,
-   untested); the kit's loudest-moment values; the cue idea from the three branches; the Phase 3A project-file
-   reader for checking scene files.
+   untested); the measured positions of the kit's sounds, which no program can read yet (§11.4); the cue idea
+   from the three branches; the Phase 3A project-file reader for checking scene files.
 3. **Develop:** a scene file format (clips, parameters, events, cues); a scene clip that draws a nested project;
    mapping of parameters onto inner fields; insertion with fresh ids; pre-flight and the WebGL policy looking
    inside scenes.
@@ -713,7 +720,7 @@ Nothing below is implemented unless its class is *Available now*, and that class
 
 | Order | Work | Why at this point | Gate |
 |---|---|---|---|
-| 0 | Run Phase 3A on the PC (commands below), play one export on a phone, and listen once | Everything since Phase 2 is unverified on Windows and unheard. | Results recorded. Any failure fixed before new work. |
+| 0 | Run Phase 3A and 3A.1 on the PC (§11.7), play one export on a phone, and listen once | Everything since Phase 2 is unverified on Windows and unheard. | Results recorded. Any failure fixed before new work. |
 | 1 | Phase 3B core (§9) | Turns the one hand-built spot into a reusable unit. Camera, sound and assistant work all build on it. | Scene pictures match the original; sounds land on their events. |
 | 2 | Sound basics from 3E: fades and ducking, the cue helper, a mastering script, one loudness default | Three projects each rebuilt these. The measured foundation exists. | A mastered file meets its target on a second meter. |
 | 2 | Footage card from 3D | Unblocks Flow footage, alpha clips and Blender frames. | One 9:16 spot with real footage exports correctly. |
@@ -726,23 +733,10 @@ Nothing below is implemented unless its class is *Available now*, and that class
 
 The Remotion upgrade is a separate change, to be made when the PC is available (§4).
 
-**Step 0 on the PC.** None of these was run on Windows in this phase.
-
-```powershell
-git fetch origin
-git checkout claude/zealous-davinci-ajhnrm
-cd workbench
-npm ci
-cd ..
-npm --prefix workbench run test:alds
-npm --prefix workbench run test:platform
-node alds/scripts/verify-audio-sync.mjs --no-write
-node alds/scripts/verify-presets.mjs --only alds-bg-water-drip,alds-fx-impact-splash
-node alds/scripts/render-project.mjs alds/projects/alds-zero-can-spin.json
-```
-
-`verify-presets.mjs` replaces the two Linux records with the PC's results; commit the changed file. The last
-command writes `alds/out/projects/alds-zero-can-spin.mp4`. Play that file on the phone, and on headphones.
+**Step 0 on the PC.** None of this has run on Windows. The procedure is in §11.7. It was rewritten in
+Phase 3A.1 as two passes: the first in a separate clone with `--no-write`, which changes no record and nothing
+in the everyday checkout; the second, after the results have been reviewed, records the PC's results. The
+commands first printed here had the first run replace the two Linux records.
 
 ---
 
@@ -760,7 +754,7 @@ retimed, with sound that follows the picture.
 3. **Parameters.** A scene names a few fields, such as *Label art*, *Body colour* and *Zoom amount*, and maps each
    to fields of its inner clips. They appear in the inspector like the fields of any preset.
 4. **Events and cues.** Named frames worked out from the parameters, such as `spin-end`, `push-peak`, `hit` and
-   `glint-1`. A cue places a sound so that its loudest moment lands on an event. Changing a parameter moves
+   `glint-1`. A cue places a sound so that its anchor (§11.4) lands on an event. Changing a parameter moves
    picture and sound together.
 5. **Insert and detach.** *Insert scene at playhead*, and *Detach*, which turns a scene clip back into ordinary
    tracks for free editing.
@@ -792,15 +786,21 @@ identifies 3D renders by card id, so it has to look inside scenes.
 **Confidence.** Medium. The rendering side follows from how the composition works (**I**); none of it has been
 run.
 
+**Added in Phase 3A.1.** The owner's directions for this plan are recorded as proposals in §11.8, each with the
+evidence that bears on it. Two findings of that pass change details above: a comparison with the original
+frames is exact only for one-tab renders (§11.3), and inserted clips must be given fresh ids at insertion
+(§11.1).
+
 ---
 
 ## 10. Outstanding risks and decisions
 
 ### Risks
 
-1. **Windows.** Nothing added since Phase 2 has run on the PC. The audio correction rewrites MP4 header fields with
-   Node's file functions (**R**), so a Windows-specific fault is unlikely (**I**), but it is unmeasured. Step 0
-   covers it.
+1. **Windows.** Nothing added since Phase 2 has run on the PC. Since Phase 3A.1 every output is put in place by
+   renaming a finished file or folder, and the audio correction is a copy followed by a rename (**R**). Windows
+   refuses to replace a file that another program holds open. The code waits and then falls back (§11.6,
+   item 1); that path is tested by simulation and has never met a real lock. §11.7 covers it.
 2. **Nobody has listened.** Timing and level can be right while a sound is wrong for its picture. Listen on a
    phone speaker and on headphones before any client delivery.
 3. **Phone playback of MP4 exports.** The Workbench exports with Remotion's defaults. Four exports measured here
@@ -838,6 +838,392 @@ run.
 | 6 | `docs/SOURCE_AND_LICENSE_POLICY.md`, which `CLAUDE.md` cites and which does not exist | Write a short one from the rules in `alds/NOTICE.md`, or remove the reference. Until then `NOTICE.md` serves as the policy. |
 | 7 | The three project branches | Leave them unmerged. They hold project branding and audio that cannot be redistributed. |
 | 8 | The first product type for 3F | Choose it from the next real brief. |
+| 9 | Two project files with the same name (§11.1) | Keep the refusal and `--name`. Switch to automatic unique output names only if same-named projects are often rendered side by side, because that changes every output path. |
+| 10 | The first cue anchors (§11.4) | Enter all 17 sounds as measured, by the loudest 5 ms. Approve or move each by ear on the PC before a cue relies on it. |
+| 11 | When the PC's results replace the Linux records (§11.7) | Only in the second pass, after the first has been reviewed. |
+
+---
+
+## 11. Phase 3A.1: reliability pass
+
+*29 and 30 December 2026 · commits `e26c41f`, `6a6bc8c`, `ae1b8d9`, `87f9efb`, `30e529e` and the one that added
+this section, on the same branch · no change to presets, defaults, loudness, the Remotion version or any
+dependency.*
+
+The owner's review of Phase 3A named three defects and doubted one statement. Each defect was reproduced here on
+commit `8b246b2` before anything was changed, and each fix began with a test that failed. The doubted statement
+was checked against the files and was wrong. Two more problems surfaced on the way (rows 6 and 7 below).
+Everything ran in the Linux container described at the top (**M** unless marked). **Nothing in this section ran
+on Windows or macOS, and nothing was listened to.**
+
+| Status | What it covers |
+|---|---|
+| Implemented and verified here | Rows 1 to 5 of §11.1: by tests, and by repeating each failure with the real renderer. |
+| Implemented, partly verified | How Windows behaves when another program holds a file open (§11.6, item 1). Simulated in tests; never run on Windows. |
+| Documented only | The cue metadata of §11.4: a recommended structure, with no file and no reader. Remotion's dot rule (row 6) is explained to the user, not removed. |
+| Deferred | The Windows pass (§11.7) and every item of §11.8. |
+
+### 11.1 Defects confirmed and fixed
+
+| # | What was wrong, as reproduced | What changed |
+|---|---|---|
+| 1 | **Clips or tracks that share an id.** A project with two clips of one id was accepted by Import and when the browser's saved project was reopened. Clicking the second clip selected the first, an edit went to the first, and deleting one removed every clip with that id, in one track or across tracks. Deleting one of two tracks that shared an id removed both. | The project reader gives each clip and track an id of its own. The first holder keeps the id. Later ones become `<id>-2`, `<id>-3` and so on, never an id used anywhere else in the file. A missing id becomes `clip-N` or `track-N`. No clip or track is dropped. Ids that were already unique are not touched, so a valid project saves and loads unchanged. The editor lists what was renamed. On reopening, the saved project as it was is first kept under a second browser key (`shotcraft-workbench-project-v1-before-id-repair`). |
+| 2 | **A render destroyed the output it was about to replace.** A PNG-sequence render deleted the existing folder before it had a render slot, so a refused render left nothing: 60 frames before, none after. The same render killed at frame 20 left 21 new frames and none of the 60. An MP4 render killed as it began writing left the previous MP4 (418 849 bytes) as 48 bytes that no player opens. | Every render works in a folder of its own beside the output, `<output>-rendering/`. The finished file or folder moves to the final name only after the render and, for an MP4, the audio correction have succeeded. A render that is refused, fails, is interrupted or is killed leaves the previous output as it was. |
+| 3 | **Two jobs shared temporary files.** Settings and outputs were named after the project file's name alone, so `clientA/promo.json` and `clientB/promo.json` shared them. Started together, the first job rendered with the second project's settings. | The working folder is also the claim on the output. A second job for the same output is refused at once; the message names the job that holds it and its project file, and offers `--name=<output name>`. Settings, contact sheet and staged output are inside the job's folder. A job removes only a folder it still owns. What a dead job left is removed by the next render in that directory. A folder with no record of a job is never touched. |
+| 4 | **Preparation steps were not checked.** If building the card index (`gen-index`) or copying `workbench/public` failed, `render-project.mjs`, `render-commercials.mjs`, `verify-presets.mjs` and `verify-audio-sync.mjs` carried on. | Each step is checked in those four scripts. The job stops before rendering and prints the reason. |
+| 5 | **A failed audio correction left the MP4 half corrected.** The four header numbers were written into the export one by one. With the second write failing, the first stayed in the file while the message said it was not corrected. A second attempt then found "nothing to correct", so the file kept a shifted sound start with unchanged lengths. A write that stored only part of a number went unnoticed. | The export is never opened for writing. A copy beside it receives the four numbers and is flushed and closed. The copy is compared with the export byte for byte (it may differ in those numbers and nowhere else) and read back as a corrected file. One rename then replaces the export. Any failure removes the copy; the export stays exactly as rendered and the message says so. The measured 2048-sample correction, the version and sample-rate guards, `ALDS_AUDIO_SYNC=off` and the files that are never touched (ProRes, MP3, already corrected AAC) are as before. Nothing is re-encoded. |
+| 6 | **Found here: a dot in a PNG-sequence path.** Remotion's command line refuses a PNG-sequence output whose path contains a dot anywhere ("cannot have an extension"; `@remotion/cli` 4.0.484, **R**). A checkout under a folder such as `C:\Users\first.last\` could never render a PNG sequence from the terminal. | It is Remotion's rule, so it is not fixed. `render-project.mjs` now stops before rendering and explains it. The Workbench export is not affected: it passes a relative path that it builds without dots (**R**; not run in such a folder). |
+| 7 | **Found here: two Phase 3A statements were too strong.** "To the sample" in §1.3, and "the kit's manifest already holds that moment" in §3.2. | Both corrected in place. Details in §11.3 and §11.4. |
+
+Design choices the owner may want to change:
+
+- **Output names are unchanged.** Two projects with the same file name still share an output name. The second is
+  refused while the first runs, and replaces it if run afterwards. `--name=<name>` separates them. Automatic unique
+  names (a hash in the name) would have protected them without a flag but would have changed every existing output
+  path, so they were not introduced.
+- **Ids are repaired, not rejected.** Repair is safe here because nothing in a project refers to a clip by its id
+  (**R**), and it keeps a client's project usable. A project that cannot be read at all is still rejected before
+  the editor changes, as before.
+- **No new dependency and no new service.** The protection is two small modules,
+  `workbench/scripts/render-output.mjs` and `replace-file.mjs`, built on folders and renames.
+
+### 11.2 Regression tests and checks
+
+| Check | Phase 3A | Phase 3A.1 |
+|---|---|---|
+| `test:alds` | 71 of 71 | 88 of 88 |
+| `test:platform` | 36 of 36 | 72 of 72 |
+| `test:themes`; `test:legacy` | 11 of 11; 6 of 6 | same |
+| Root `npm test`; `test_sfx_source.py` | 23 of 23; 12 of 12 | same |
+| `tsc -b` and `vite build` in `workbench`; `tsc --noEmit` in `template` | pass | pass |
+| Gallery drift | none | none |
+| GitHub's five jobs | pass | Recorded in the pull request for its head commit. It is not written here, because writing it would make a new commit. |
+
+53 tests were added: 11 for ids, 36 for render outputs (25 in the new `workbench/scripts/test-render-output.mjs`,
+which `test:platform` now also runs, and 11 in `test-platform.mjs`) and 6 for the audio correction. Each test
+written for a fix failed on the code before that fix.
+
+To check that the tests notice mistakes, the new code was then broken on purpose, one change at a time:
+16 changes to the audio correction and 25 to the output protection, such as "the numbers are written into the
+export itself", "a failed render is published" or "a running job's folder counts as abandoned". The first round
+left four unnoticed, all on rare failure paths: a working copy that ends up longer than the export; a
+PNG-sequence swap whose second step fails, in two variants; and a render that reports success without an output.
+Each now has a test, and all 41 changes make at least one test fail.
+
+- **Render outputs.** The real `render-project.mjs` and `verify-audio-sync.mjs` run as child processes against a
+  stand-in renderer that enforces Remotion's dot rule. Jobs are really refused, failed, killed and interrupted.
+- **Audio.** Node's own file functions are made to fail: at each of the four writes, with a partial write, an empty
+  write, a failed copy, a copy cut short, a failed flush, a failed close, a write that stores other bytes or lands
+  elsewhere, a copy that cannot be read back, and a rename that fails briefly, lastingly or for another reason.
+
+The eight output cases named in the review, and the tests that cover them (names shortened):
+
+| Case | Test |
+|---|---|
+| 1. Same file name in different folders | "same file name in two folders: each render uses its own settings, and the second is refused while the first is under way"; "--name gives a render its own output" |
+| 2. Simultaneous requests | "simultaneous requests for one output: one renders, the others are refused by name" |
+| 3. Slot refusal | "a render that is refused its slot leaves the existing PNG sequence, MP4 and sheet exactly as they were" |
+| 4. Failed render | "a failed render leaves the previous MP4, its sheet and the previous PNG sequence untouched"; "a render that ends without an output is reported as a failure, and the previous output stays" |
+| 5. Interrupted render | "a killed render leaves the previous outputs untouched, and the next render removes what it left"; "Ctrl-C during a render leaves the previous output untouched and nothing behind" |
+| 6. Existing PNG sequences | Cases 3 to 5; "a finished PNG sequence replaces the previous one completely, including frames the new render does not have"; "a new sequence that cannot be moved into place never costs the previous one" |
+| 7. Temporary resources | "what a dead job left is removed by the next claim in that folder; what a live job holds, or what is not a job's, is not"; "a job whose folder was taken over neither publishes nor cleans up there"; "a dead job's folder that is still in use is reported as that, and removed once it can be" |
+| 8. Successful replacement | "a successful render replaces the previous MP4 and sheet, and the published file is the one with the corrected audio start" |
+
+In a browser, against the built editor: a project with shared ids was imported, then each clip was selected,
+edited, deleted and restored with undo, and the page was reloaded. Every action reached one clip.
+
+### 11.3 Renders and measurements repeated
+
+All at 30 fps. Times are for the whole command and are single runs.
+
+| # | Render | Result | Phase 3A |
+|---|---|---|---|
+| 1 | The six demo commercials at draft size (`render-commercials.mjs --scale=0.5`) | All six finished and were published from their own working folders, each with *Audio start aligned*. 251 s. | `tote` only, 26 s |
+| 2 | ALDS zero at full size, seven sound stems (`render-project.mjs`) | H.264 High, 1080×1920, 120 frames; AAC-LC 48 kHz stereo; 3 568 619 bytes; 152 s. **Byte-identical to the Phase 3A file.** Each of the seven stems is found exactly where Remotion places it, which is within 16 samples (0.33 ms) of its clip's frame. Read without the edit list, every stem is 2048 samples late. −15.2 LUFS, true peak −1.1 dBTP. The picture brightens at frame 59. | 190 s |
+| 3 | Water Drip Background alone | H.264, 1080×1920, 120 frames, 2.3 MB, 69 s. Not byte-identical: see the note below. | 87 s |
+| 4 | Impact Splash over Water Drip with the kit's `impact.wav` and `glint.wav` | 75 frames, 1.8 MB, 46 s. Both sounds found exactly where Remotion places them, 16 samples from their frame. The decoded sound is identical to Phase 3A's. Peak −7.2 dBFS. | 62 s |
+| 5 | Impact Splash FX as ProRes 4444 | `yuva444p12le`, 75 frames, 86 MB, 12 s. **Byte-identical.** | 14 s |
+| 6 | Impact Splash FX as a PNG sequence | 75 RGBA files, 18.6 MB, 6 s. **All 75 byte-identical.** Alpha is 0 on frames 0 and 74 and spans 0 to 255 on frame 13. On frames 0, 13, 41 and 74 the two formats agree within 1/255 in alpha and 2/255 in colour. | 8 s |
+| 7 | A still (`--format=still --frame=13`) | PNG, 1080×1920, same size in bytes as before. 4 s. | |
+| 8 | All 16 presets (`verify-presets.mjs --no-write`) | 16 of 16 pass. 514 s. The record was not changed. | Existing records were relied on. |
+| 9 | Audio start (`verify-audio-sync.mjs`) | MP4: 2048 samples late before the correction, on its frames after it. ProRes with PCM: on its frames. 16 s. Run with `--no-write` and once writing: only the date in the record changed, and that was not committed. | Same values |
+| 10 | The Workbench's own export, ALDS zero at draft size, through the export API | Done in 108 s; *Audio start aligned*; while it rendered only `<name>.mp4-rendering` existed. **Byte-identical to the Phase 3A exports.** | 117 s |
+
+Rows 2 to 6 each replaced an output left by Phase 3A. The earlier file or folder stayed in place until the new one
+was complete.
+
+**"To the sample" was too strong.** Remotion writes each sound's start into its mix as whole milliseconds
+(**R**, `@remotion/renderer`, `stringify-ffmpeg-filter.js`). At 30 fps a clip that starts on a frame not divisible
+by 3 therefore plays 16 samples (0.33 ms) early or late. That is 1 % of a frame and predates this work. §1.3 now
+says so.
+
+**Water Drip is not bit-identical from run to run when it renders in several browser tabs (found here).** Two
+renders with the same code, minutes apart, in four tabs: 118 of 120 frames differ. The differences are small:
+about 12 % of colour values differ, the largest by 36 of 255, median PSNR 51 dB. The Phase 3A render differs from
+this pass's by the same amount, and so does a one-tab render from a four-tab one. Two renders in one tab
+(`--concurrency=1`) are byte-identical. ALDS zero contains the same preset and renders in one tab under the WebGL
+policy, which is why row 2 could match exactly. The preset computes every value from the frame number and draws
+with SVG blur filters (**R**), so the differences arise inside Chrome when frames are spread over tabs (**I**);
+that was not investigated further. Consequence for Phase 3B: "the scene reproduces the original frames" can be
+tested exactly only in one tab; a several-tab comparison needs a tolerance.
+
+### 11.4 Sound cue metadata
+
+**Correction.** §3.2 said the kit's manifest holds each sound's loudest moment. It does not.
+`alds/public/sfx/film/manifest.json`, which earshot writes, has these fields per sound: `name`, `file`, `files`,
+`sound`, `dur_s`, `lufs_max`, `loop`, `ok`, `member`. `lufs_max` is a loudness level; recomputed from the files it
+matches within 0.1 LU. It is not a time. The notes beside custom sounds hold no position either. The only timing
+figures were a README column copied from earshot's output and a table in the evidence document. Neither can be read
+by a program, and for `riser` the README figure (44 frames) lay beyond every measurement of the shipped file (41.0
+to 43.3).
+
+**What was measured.** `alds/docs/evidence/phase3a1/measure-sfx-timing.py` (numpy only, writes nothing) reads the
+17 shipped files and reports four positions for each. The table is in
+[evidence/sfx-earshot.md](evidence/sfx-earshot.md), section 6. The README column now follows one stated
+definition, the loudest 5 ms; four entries moved by one frame. `manifest.json` was not changed.
+
+**Sample peak and perceived timing are different things.**
+
+- A **waveform sample peak** is the one largest sample. It is exact and repeatable. It says little about hearing:
+  it lasts 1/48000 s and can sit on a spike away from the body of the sound. In `success` it comes 2.7 frames after
+  the click. In `riser` it comes 1.6 frames before the loudest stretch.
+- **Perceived loudness timing** is where a listener places the event. The loudest short window of energy or
+  loudness comes closer to it than a sample peak does, but the answer depends on the window and the weighting: the
+  5 ms figure and the K-weighted 50 ms figure differ by up to 0.8 frame here. For a sound that builds, a listener
+  can place the event nearer its onset than its maximum (**I**); in `hit`, `impact`, `sting` and `logo` the onset
+  comes 3.5 to 13 frames before the maximum. No measurement settles this. It takes a person listening against the
+  picture.
+
+The three peak measures agree within one frame for 14 of the 17 sounds and spread 1.1 frames for `logo`, 2.3 for
+`riser` and 2.7 for `success`.
+
+**Recommended structure (not built).** One small file per sound folder, written by ALDS tooling and kept beside
+earshot's manifest, never inside it: `make-sfx.mjs` replaces `manifest.json` on every run, and that file is the
+record of where the kit came from. Suggested name: `cues.json`. The values below are the real measurement of the
+shipped `impact.wav`.
+
+```json
+{
+  "version": 1,
+  "sounds": {
+    "impact": {
+      "file": "impact.wav",
+      "sha256": "3ea5e91a14fe90772436fec562b95aaa8b034fb98ce59b6b3c782f39acf5fb6c",
+      "sampleRate": 48000,
+      "anchorSample": 12264,
+      "anchorSeconds": 0.2555,
+      "method": "loudest-5ms",
+      "status": "measured"
+    }
+  }
+}
+```
+
+| Field | Holds | Rule for a reader |
+|---|---|---|
+| `version` | Metadata version: a whole number, starting at 1. | Refuse a version it does not know. A change in what a method means is a new version. |
+| The key under `sounds` | Sound identifier: the name the Sound tab shows and a cue refers to. | |
+| `file`, `sha256` | The file the anchor was measured in, and its SHA-256. | Recompute the hash. If it differs the anchor is stale: do not place by it, and say that the file changed. The kit is byte-identical between runs on one machine only (evidence, section 3), so a kit remade elsewhere is expected to need new anchors. |
+| `sampleRate` | The file's sample rate in Hz. | Must equal the rate in the file. |
+| `anchorSample` | Cue anchor: samples from the start of the file to the moment that should meet the picture. This is the value of record. | A whole number inside the file. |
+| `anchorSeconds` | The same position in seconds, for people. | Must equal `anchorSample / sampleRate`. Refuse a file in which they disagree. |
+| `method` | How the anchor was found: `sample-peak`, `loudest-5ms`, `loudest-50ms-k`, `onset-30db` (the four the evidence script computes) or `by-ear`. | Refuse an unknown method; do not guess. |
+| `status` | `measured` or `approved`. | `approved` requires `approvedBy` and `approvedOn`. An approval belongs to one `sha256`: when the file changes, the entry is `measured` again. No script ever sets `approved`. |
+
+How a cue helper would use it (**I**): clip start = event frame − `anchorSample / sampleRate × fps`, rounded to a
+frame, with the remainder reported. Three errors add up and should be shown, not hidden: the definition of the
+anchor (above); whole-frame clip starts, up to 16.7 ms at 30 fps; and Remotion's whole-millisecond starts, up to
+0.5 ms.
+
+Why samples: the anchor then does not depend on the project's frame rate, it is exact, and it is the unit of
+`alds/catalog/audio-sync.json`.
+
+Open for Phase 3B planning:
+
+- Which method the first anchors use. Suggested: enter every sound as `measured` with `loudest-5ms`, and let the
+  owner move and approve them by ear on the PC.
+- Whether placement finer than a frame is wanted. A sound clip trims in whole frames today.
+- ALDS zero's seven stems need no anchors: `build-sfx.py` works out each action's time from the clip settings and
+  synthesises the sound at that time inside its stem (**R**). Those times exist only inside the script. Turning
+  them into data is what "named motion events" in §11.8 means.
+
+### 11.5 Cost of the protections
+
+**Time.**
+
+- The same small project (360×640, 300 frames) rendered three times with the old and the new `render-project.mjs`:
+  MP4 in 7.96, 7.76 and 7.92 s before, 7.66, 7.82 and 7.88 s after. PNG sequence in 8.51 and 8.63 s before, 8.34
+  and 8.63 s after. No measurable difference.
+- The full-size renders of §11.3 were all shorter than in Phase 3A. ALDS zero took 152 s, and 178 s in one more
+  run with the final code (byte-identical again), against 190 s. These are single runs on a shared machine, hours
+  apart, so the difference says only that nothing became slower.
+- The audio correction (copy, write, flush, compare, rename) took 10 ms for the 3.6 MB ALDS zero export, 0.15 s
+  for 100 MB and 1.4 s for 1 GB, on Linux (ext4).
+- Claiming an output is one folder and one small file. Publishing is one rename for a file and two for a folder.
+
+**Storage.**
+
+- While a render runs, the previous output stays in place and the new one is written beside it, so the folder
+  briefly holds both. Measured peaks: +3.6 MB for ALDS zero, +86 MB for the 2.5 s ProRes overlay, +18.6 MB for
+  its PNG sequence. Before this pass an MP4 or ProRes file was overwritten in place and a PNG folder was deleted
+  first.
+- An MP4 also needs its own size once more for a moment, for the copy that receives the correction.
+- At 34 MB per second of ProRes 4444 (§5), replacing a 30-second overlay needs about 2 GB free (**I**).
+- Working folders are removed on success, failure, refusal and Ctrl-C. After a kill or a crash the folder stays,
+  with whatever had been rendered, until the next render in that directory removes it.
+- The repository grew by text only: 22 files changed. Tests gained about 1 550 lines, other code about 790 (110
+  removed), documentation and the evidence script about 650. In `workbench/package.json` one line changed: the
+  `test:platform` script also runs the new test file. No dependency and no lockfile changed.
+
+### 11.6 Remaining limitations
+
+1. **Windows and macOS were not run.** On Windows a file that another program holds open cannot be replaced. The
+   code waits out a short lock (nine attempts over two seconds). If the lock lasts, the old output stays and the
+   finished render is saved beside it as `<name>.new.<ext>` (a folder as `<name>.new`), with a message; an MP4
+   whose corrected copy cannot be put in place stays as rendered, 42.7 ms late, and says so. All of this is
+   simulated in tests and has never met a real lock. Unknown as well: moving a folder into place while Explorer,
+   an antivirus scanner or a sync client holds a file in it.
+2. **Five process-level tests are skipped on Windows**, because they need POSIX process groups or the POSIX
+   stand-ins for ffmpeg: a killed render, Ctrl-C, replacement with corrected audio, contact sheets, and a second
+   `verify-audio-sync` run. §11.7 covers them by hand.
+3. **A killed job leaves its working folder** until the next render in that directory. Ctrl-C cleans up at once
+   in `render-project.mjs` only; the three batch scripts leave the folder for their next run. A job counts as
+   running while its first process lives. If only that process is ended and the renderer it started keeps going
+   (*End task* in the Windows Task Manager does this), the next render of that output is refused on Windows until
+   the renderer has finished, with a message that says so (**I**; tested by simulation). On Linux and macOS it
+   starts beside the leftover renderer, whose frames are discarded.
+4. **Claims are per machine.** A working folder made by another computer, on a shared or network drive, is never
+   removed automatically, because that computer's process cannot be checked. The message says how to clear it.
+5. **Replacing a folder takes two renames.** The old PNG sequence is moved aside and the new one moved in. A crash
+   exactly between the two leaves the old sequence inside the working folder, and the next render of that output
+   puts it back first (tested). None of the three systems can replace a folder in one step.
+6. **Disk room** for the old and the new output is needed until the swap (§11.5).
+7. **PNG sequences from the terminal need a path without dots** (§11.1, row 6).
+8. **`verify-audio-sync.mjs` writes its three probe files in place**, under one claim for the whole run. They are
+   scratch measurements. `verify-pilot-exports.mjs` was not changed: it exports through the Workbench, which is
+   protected, and its own call of `gen-index` is still unchecked.
+9. **Id repair goes by position.** The first clip in the file keeps a shared id. Nothing refers to a clip by id
+   today (**R**), so no reference can end up pointing at the wrong one. A scene format that adds such references
+   (§9) must settle this itself. The repaired ids are in the editor at once; a project file on disk changes only
+   when it is exported again.
+10. **Water Drip varies slightly between several-tab renders** (§11.3). Harmless to the eye; it limits exact
+    comparisons.
+11. **Unchanged from Phase 3A:** nobody has listened; no export has been played on a phone; no player that
+    ignores edit lists was tested (§10).
+
+### 11.7 First verification on Windows
+
+This replaces Step 0 of §8 with two passes. **The first pass changes nothing the PC already has**: not the
+existing checkout, not its records, not the project saved in the browser. The second pass records results, and
+happens only after the first has been reviewed.
+
+Why a separate clone and `--no-write`:
+
+- The existing checkout keeps its branch, its `node_modules`, its outputs and its records.
+- `verify-presets.mjs` and `verify-audio-sync.mjs` are the two commands that write records. With `--no-write`
+  they measure and print, and `alds/catalog/verification.json` and `audio-sync.json` stay as committed. The other
+  commands below write only into ignored folders. `git status` therefore stays empty.
+- The editor's saved project belongs to the address the Workbench is opened at. Opened on its usual port from the
+  new clone, it would load the project saved by the everyday Workbench, and since §11.1 it would rename shared
+  ids in it. Use another port, as shown.
+
+One-time setup is in the README (Windows): Developer Mode, Git, Node.js 22, ffmpeg. Clone into a folder with no
+dot in its path and outside OneDrive. The clone needs about 1 GB with its packages, and the first render
+downloads Remotion's browser. Do not render in the everyday checkout at the same time: the render queue is shared
+by every checkout on the machine.
+
+**First pass.** PowerShell:
+
+```powershell
+git clone -c core.symlinks=true --branch claude/zealous-davinci-ajhnrm --single-branch https://github.com/alds-stack/ALDS-Commercial-Motion-Library.git C:\dev\alds-verify-3a1
+cd C:\dev\alds-verify-3a1
+git rev-parse --short HEAD
+cd workbench
+npm ci
+cd ..
+npm --prefix workbench run test:themes
+npm --prefix workbench run test:platform
+npm --prefix workbench run test:legacy
+npm --prefix workbench run test:alds
+node alds/scripts/verify-audio-sync.mjs --no-write
+node alds/scripts/verify-presets.mjs --no-write --only alds-bg-water-drip,alds-fx-impact-splash
+node alds/scripts/render-project.mjs alds/projects/alds-zero-can-spin.json
+node alds/scripts/render-project.mjs alds/docs/evidence/phase3a/impact-splash.json --format=prores
+node alds/scripts/render-project.mjs alds/docs/evidence/phase3a/impact-splash.json --format=png-seq
+git status --short
+```
+
+What Linux gave, for comparison (**I** as an expectation for Windows): `test:themes` 11, `test:legacy` 6 and
+`test:alds` 88 pass; `test:platform` runs 72, of which 5 are skipped on Windows; the audio check prints MP4 clicks
+"2048 samples … late", the other two lines "on their frames", and "--no-write: the record was not updated."; both
+presets pass; `git status --short` prints nothing. If a command fails, send its output back as it is. Nothing
+needs fixing on the PC.
+
+Then six checks by hand, in `C:\dev\alds-verify-3a1`. They are what no test covers on Windows. In every case
+`alds\out\projects\alds-zero-can-spin.mp4` must remain a file that plays.
+
+| # | Do | Expected |
+|---|---|---|
+| 1 | Run the ALDS zero render a second time. | The MP4 and its sheet are replaced. No `…-rendering` folder remains. |
+| 2 | Open the MP4 in the Windows media player, leave it open, and render again. | Either the file is replaced, or the run ends with "… could not be replaced … so it is unchanged. The finished render was kept as …`alds-zero-can-spin.new.mp4`", and the open file keeps playing. |
+| 3 | Start the render and press Ctrl-C after a few frames. | The earlier MP4 is unchanged. The working folder is gone. |
+| 4 | Start the render and, from a second PowerShell window, end the job with the command below the table. | The earlier MP4 is unchanged. `alds-zero-can-spin.mp4-rendering` remains. The next render removes it and finishes. |
+| 5 | Start the same render in two terminals. | The second stops at once with "Another render is writing …" and names the first. |
+| 6 | Open one frame of the PNG sequence in the Photos app, leave it open, and run the PNG-sequence render again. | The folder is replaced, or it is kept as it was and the new one is saved beside it as `impact-splash-alpha-png.new`. |
+
+For check 4. This ends the render started by `render-project.mjs` together with the renderer it started, and
+no other Node program:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*render-project.mjs*' } | ForEach-Object { taskkill /F /T /PID $_.ProcessId }
+```
+
+Optional, for the editor: `cd workbench`, then `npx vite --port 5199`, open `http://localhost:5199`, open ALDS
+zero from **ALDS → Commercials → Projects with sound**, and press **Export video**. The top bar should end with
+*Audio start aligned*. Import a project in which two clips share an id; the editor should list the renamed ids
+and each clip should select, edit and delete on its own.
+
+Send back: the terminal output of every command, the listing of `alds\out\projects` after the hand checks, and
+the MP4.
+
+**Second pass, after review.** In the everyday checkout (use `main` in place of the branch name once this pull
+request has been merged):
+
+```powershell
+git fetch origin
+git checkout claude/zealous-davinci-ajhnrm
+cd workbench
+npm ci
+cd ..
+node alds/scripts/verify-audio-sync.mjs
+node alds/scripts/verify-presets.mjs --only alds-bg-water-drip,alds-fx-impact-splash
+```
+
+These two commands replace the Linux records with the PC's results; commit the changed files. Then play the MP4
+on the phone and on headphones.
+
+Remove the verification clone in File Explorer, not with `Remove-Item -Recurse` in Windows PowerShell 5.1 (README,
+Windows).
+
+### 11.8 Proposed decisions for Phase 3B planning
+
+These are the owner's stated directions, recorded as proposals. **None is built, and none is decided by this
+document.** The right-hand column is what Phase 3A and 3A.1 found that bears on each.
+
+| # | Proposed decision | What the evidence so far says |
+|---|---|---|
+| 1 | Nested reusable scene clips. | Agrees with §9. The composition can draw a project, so a scene inside a clip follows from the design (**I**); it has not been run. Retimed clips are wrapped in a freeze that silences sound (**R**), so a scene clip with sound cannot use that path. |
+| 2 | A Detach operation for independent editing. | Detached clips need ids that are unique in the host project. The id repair of §11.1 already produces them for an imported file. Insertion should assign fresh ids itself, so that it never depends on that repair. |
+| 3 | Parameterized product replacement. | ALDS zero's label is one image field and its colours are fields (**R**), so a parameter can map onto existing fields. Which fields a second product needs is unknown until one is tried. |
+| 4 | Named motion events. | The event times of ALDS zero exist only inside `build-sfx.py` (**R**). They have to become data that the picture and the sound both read. |
+| 5 | Event-linked sound cues. | Needs the anchor file of §11.4. Anchors start as measurements and become cues when the owner approves them by ear. Placement is to a whole frame. |
+| 6 | A terminal-based proof before editor integration. | `render-project.mjs` is the place. Since this pass it can be run repeatedly and side by side without one run damaging another's output (`--name`). |
+| 7 | ALDS Zero as the first reference implementation. | The acceptance test exists: the scene must reproduce the current render. ALDS zero renders in one tab and came out byte-identical in Phase 3A and in Phase 3A.1 (§11.3), so the comparison can be exact. |
+| 8 | A second, visually different scene to validate generality. | Agrees with the counterargument in §9. A scene without a 3D card renders in several tabs, where frames vary slightly (§11.3): compare it in one tab or with a tolerance. |
+| 9 | Blender as an optional external renderer in a later phase. | Agrees with §6: not yet as an integration; one measured test on the PC first; frames handed over as PNG, which needs the footage card planned for Phase 3D. |
+
+Order implied by these (**I**): 6 and 7 first, then 4 and 5, then 3, then 2 and 8, with 1 as the form they all take.
+Nothing here starts before the owner's review.
 
 ---
 

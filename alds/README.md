@@ -316,8 +316,9 @@ aligned*. Place a sound on the frame where it should be heard; do not shift it t
   rendered file's place. If any step fails (disk full, a write error, the file open in a player on Windows), the
   copy is removed, the export stays exactly as rendered, and the message says *Audio start not corrected: … The
   export is unchanged.* The sound of that file is then 42.7 ms late, as rendered. The copy needs room for the file
-  once more for a moment, except on file systems that can share data between files (APFS on a Mac), where it
-  takes neither time nor room.
+  once more for a moment. Measured on Linux: 10 ms for the 3.6 MB ALDS zero export, 0.15 s for 100 MB and 1.4 s
+  for 1 GB. On a file system that can share data between files (APFS on a Mac) the copy itself should cost
+  almost nothing; that was not measured.
 - Measured on Linux by decoding with ffmpeg 6.1 and 7.1. A player or editor that ignores MP4 edit lists would
   still play the sound 42.7 ms late; none was tested. Nothing here was judged by ear.
 - An MP4 exported before Phase 3A can be fixed by hand without re-encoding:
@@ -599,8 +600,10 @@ export REMOTION_BROWSER_EXECUTABLE=/path/to/chrome-headless-shell
 
 **Partly verified on Windows.** The records in `alds/catalog/verification.json` show the first 14 presets rendered
 on a Windows 11 PC (Ryzen 7 5700G, Radeon integrated graphics through ANGLE / Direct3D 11). Everything added
-since then (Water Drip, Impact Splash FX, the ALDS zero project, the sound scripts, and the Phase 3A export and
-project-file changes) was run on Linux only. The Workbench relies on symbolic
+since then (Water Drip, Impact Splash FX, the ALDS zero project, the sound scripts, the Phase 3A export and
+project-file changes, and the Phase 3A.1 output protection) was run on Linux only. The first check on the PC is
+described in the [Phase 3A assessment](docs/PHASE-3A-ASSESSMENT.md), section 11.7: a separate clone, and
+`--no-write` so no record changes until the results are reviewed. The Workbench relies on symbolic
 links (`workbench/alds-lib`, `workbench/demosrc` in Git, and five links `npm ci` creates under
 `workbench/public/`), so Windows needs a one-time setup first:
 
