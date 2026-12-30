@@ -122,12 +122,26 @@ const SOUND_GENERATORS = {
 };
 
 const pythons = () => [process.env.ALDS_PYTHON, "python3", "python"].filter(Boolean);
+
+/**
+ * Where a folder that is about to be made under `root` would really be, when a link on the way leads out of
+ * `root`; null when it stays inside. A public/ "copy" that still links to alds/public looks like a private
+ * folder and writes into the repository.
+ */
+const leadsOutside = (root, target) => {
+  let existing = target;
+  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) existing = path.dirname(existing);
+  const real = fs.realpathSync(existing);
+  const realRoot = fs.realpathSync(root);
+  return real === realRoot || real.startsWith(realRoot + path.sep) ? null : real;
+};
 const tail = (text, n = 8) => String(text ?? "").trim().split("\n").slice(-n).join("\n");
 
 /**
  * Step 2 of 2: make the sound of the instances that asked for it, then resolve the project again with it.
  * Every file is written under `renderPublic` (the public/ copy of one render) and `workDir`; the committed
- * sound files and project files are not touched, and the stems disappear with the render's copy.
+ * sound files and project files are not touched, and the stems disappear with the render's copy. A
+ * `renderPublic` whose folders are links to the original is refused before anything is written.
  * @param {object} project the source project (with its scene instances)
  * @param {{ pendingSound: object[] }} first what resolveSceneProject returned
  * @param {{ renderPublic: string, workDir: string, scenesDir?: string }} where
@@ -143,6 +157,15 @@ export const makeSceneSound = (project, first, { renderPublic, workDir, scenesDi
     const outDir = path.join(renderPublic, ...prefix.split("/"));
     const projectFile = path.join(workDir, `sound-${ask.instance}.project.json`);
     const eventsFile = path.join(workDir, `sound-${ask.instance}.events.json`);
+    const elsewhere = leadsOutside(renderPublic, outDir);
+    if (elsewhere)
+      return {
+        ok: false,
+        message:
+          `The sound of the scene instance "${ask.instance}" was not made: in ${renderPublic}, the folder for it is behind a link that leads to ${elsewhere}, ` +
+          `so the new files would have been written there and not into this render's own copy of public/. Nothing was written. ` +
+          `Use a real copy of public/ (workbench/scripts/render-public.mjs makes one; alds/scripts/render-project.mjs does this itself).`,
+      };
     fs.mkdirSync(outDir, { recursive: true });
     fs.mkdirSync(workDir, { recursive: true });
     fs.writeFileSync(projectFile, JSON.stringify(ask.project));

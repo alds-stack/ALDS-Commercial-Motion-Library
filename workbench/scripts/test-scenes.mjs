@@ -621,3 +621,37 @@ test("scenes: the card check reads the library in a process of its own, so the c
   assert.match(renderScript, /known = readCardIds\(wb\)/);
   assert.doesNotMatch(renderScript, /loadCardIds/);
 });
+
+test("scenes: new sound is written only inside the render's own copy of public/, never through a link to the original", { skip: spawnSync("python3", ["-c", "import numpy"]).status !== 0 && "needs python3 with numpy" }, (t) => {
+  // Seen in Phase 3B.0: a copy of public/ made without following its links still pointed at alds/public,
+  // and the stems of a scene instance landed in the repository. The render's own copy is a real one; this
+  // holds for any caller.
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "alds-scene-sound-")));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const original = path.join(dir, "original-public");
+  fs.cpSync(path.join(repo, "alds/public/demo"), path.join(original, "alds/demo"), { recursive: true });
+  const source = host([{ id: "r", scene: "alds-can-spin", sound: "regenerate", parameters: { zoomPeak: 50 } }]);
+  const first = ok(resolve(source));
+  const everything = (root) => fs.readdirSync(root, { recursive: true }).map(String).sort();
+  const before = everything(original);
+
+  // a "copy" whose alds folder is a link to the original
+  const linked = path.join(dir, "linked-public");
+  fs.mkdirSync(linked);
+  fs.symlinkSync(path.join(original, "alds"), path.join(linked, "alds"), "junction");
+  const refused = files.makeSceneSound(source, first, { renderPublic: linked, workDir: path.join(dir, "work-1") });
+  assert.equal(refused.ok, false);
+  assert.match(refused.message, /instance "r"/);
+  assert.match(refused.message, /link/);
+  assert.match(refused.message, /Nothing was written/);
+  assert.deepEqual(everything(original), before, "nothing was written through the link");
+
+  // a real copy: the seven stems are made inside it, and the original still has none
+  const copied = path.join(dir, "copied-public");
+  fs.cpSync(original, copied, { recursive: true });
+  const made = files.makeSceneSound(source, first, { renderPublic: copied, workDir: path.join(dir, "work-2") });
+  assert.equal(made.ok, true, made.message);
+  assert.equal(made.generated.length, 7);
+  assert.equal(fs.readdirSync(path.join(copied, "alds/generated/r")).length, 7);
+  assert.deepEqual(everything(original), before);
+});
