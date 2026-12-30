@@ -644,7 +644,10 @@ every named event and where every sound lands. The third renders; it writes `<na
 with the same facts.
 
 - **Timing.** Events (`impact`, `pull-back`, `glint-1` …) are worked out from the parameters. The picture's hit
-  and the sounds follow the same events, so moving the zoom's turning point moves both.
+  and the sound clips are placed on the same events, so moving the zoom's turning point moves the hit and the
+  start of every sound placed on a moved event (five of the seven; the water bed and the spin whoosh start with
+  the scene and stay). Where a clip starts and whether the sound still fits inside are separate questions; the
+  next point is about the second.
 - **Sound.** Each cue names a sound file, the event it belongs to and the point inside the file that belongs on
   that event. When a changed timing no longer fits a file (the ALDS zero stems were made for one timing), the
   render says so per sound: *approximate* (it starts on its event; its inner shape is from the old timing) or a

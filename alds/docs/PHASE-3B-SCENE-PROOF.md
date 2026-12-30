@@ -16,7 +16,7 @@ in this container), **Partially verified**, **Proposed**, **Deferred**, **Blocke
 | Proof A — scene reproduces the original | Verified | the two MP4 files are byte-identical (same SHA-256) |
 | Proof B — second product from the same scene | Verified | 7 parameter values in the project file; same scene file; sound identical to A, picture differs in all 120 frames |
 | Proof C — two instances in one project | Verified | 240 frames; each instance's hit flash and all 14 sounds on their own frames |
-| Proof D — retiming | Verified, with the limit in §5.4 | zoom turning point 55 % → 50 %: flash moves from frame 59 to 53; all seven sounds move with it |
+| Proof D — retiming | Clip placement: Verified. Inside the shipped sound files: Partially verified (§5.5). Listening: not done | zoom turning point 55 % → 50 %: the hit flash moves from frame 59 to 53; 5 of the 7 sound clips start 6 frames earlier and 2 stay at frame 0; 6 of the 7 are reported as approximate inside |
 | Proof E — a scene that is not the can | Partially verified | renders; both sounds land where placed; the sync points are measured, not heard |
 | Phase 3A.1 correction (kept-beside outputs, Windows stop command) | Implemented, Verified (Linux); the Windows command itself: Blocked | separate commit `43b3c25`, 5 new tests; no Windows machine here |
 | Editor support for scenes | Deferred | the editor refuses scene projects with a message naming the command-line route |
@@ -214,6 +214,25 @@ the folder it was given, with a test that reproduces the case.
 
 An interval counts as unchanged within half a frame (16.7 ms). A smaller change is not reported.
 
+`exact` is a statement about the assumptions a cue declares, and those cover how each sound was synthesised.
+They do not cover one thing the generator does to all stems together: it applies one gain and one linked peak
+limiter across the mix and bakes both into every file. Every shipped stem therefore also carries a small level
+imprint of the default mix. Measured on the spin whoosh, the one sound reported `exact` after the retiming of
+Proof D: against the whoosh the generator makes for the retimed timing, the shipped file differs in 34 % of its
+samples, by at most 151 of 32,768 (about −47 dBFS). Whether the cues should declare this is decision 7 in §15.
+
+### 5.5 Four statements about a sound that must not be confused
+
+| Statement | What it says | How it is established here |
+|---|---|---|
+| **Clip placement** | the frame on which a sound clip starts on the timeline | worked out by the resolver from the cue's event, anchor and offset; checked in the finished video by finding each file in the decoded sound (cross-correlation). This says where a file starts and nothing about what is inside it |
+| **Internal sound timing** | what happens inside the file, counted from its start: where the water bed dips, how long the riser climbs, how long a tail lasts, how far apart the tings are | declared per cue (`assumes`) and compared with the events by arithmetic, giving `exact`, `approximate` or `stale`. The audio itself is not analysed |
+| **Regenerated audio** | files made again by the generator from the instance's own events | the generator is handed the engine's numbers (test), the files are hashed, and their start is found in the finished video. What is inside the new files was not measured |
+| **Listening approval** | a person heard it and accepted it | not done for any output of this phase. No cue has `status: "approved"` |
+
+A sound can be right on the first and wrong on the second. In Proof D the water bed does not move and is still
+approximate: it stays at frame 0, and its dip stays where the hit used to be.
+
 ## 6. Results per proof
 
 Every render here was made from commit `b56ebd4` with `REMOTION_BROWSER_EXECUTABLE` set and no other job running;
@@ -256,23 +275,43 @@ at frame 120 with its own colours, a reversed spin (`spinTurns: -1`) and a stron
 - Ids are unique (`zero.zero-can`, `yuzu.zero-can` …); the engine test shows that changing one instance leaves
   the other's clips and the scene file untouched.
 
-**D. Retiming — Verified, with the limit in §5.4.** `proof-d-retimed.json` sets one value, `zoomPeak: 50`.
+**D. Retiming — clip placement Verified; inside the shipped files Partially verified; listening not done.**
+`proof-d-retimed.json` sets one value, `zoomPeak: 50`. The `impact` event moves from 1.95 s (frame 59) to
+1.75 s (frame 53), and the hit flash in the picture moves from frame 59 to frame 53 (measured). The zoom on all
+three picture layers, the splash and the glints move with it.
 
-| | Default | Retimed, shipped files moved | Retimed, sound made again |
-|---|---|---|---|
-| `impact` event | 1.95 s, frame 59 | 1.75 s, frame 53 | 1.75 s, frame 53 |
-| Hit flash in the picture | frame 59 | frame 53 | frame 53 |
-| Riser / impact / pull-back / can-open / sparkle placed | 16 / 59 / 74 / 75 / 91 | 10 / 53 / 68 / 69 / 85 | 10 / 53 / 68 / 69 / 85 |
-| Heard where placed | all 7 at 0 samples | all 7 at 0 samples | all 7 at 0 samples |
-| Sync as reported by the render | 7 exact | 6 approximate, 1 exact | 7 regenerated |
-| Loudness, true peak | −15.2 LUFS, −1.1 dBTP | −15.1 LUFS, −0.9 dBTP | −15.2 LUFS, −1.4 dBTP |
-| Render | 162 s, 2132 MB | 160 s, 2116 MB | 168 s, 2122 MB |
+The seven sounds, with the shipped files (output 5):
 
-One number in the project moved the zoom on all three picture layers, the flash, the splash, the glints and
-seven sounds. With the shipped files, six sounds are reported as approximate, each by name with what no longer
-fits. With `"sound": "regenerate"` the stems are made for the new timing; made again for this measurement, the
-seven files have the same SHA-256 as the ones the render reported. The two retimed renders have the same
-picture (120 of 120 decoded frames identical) and differ only in sound.
+| Sound | Placed on | Clip start, default → retimed | Clip placement | Inside the shipped file |
+|---|---|---|---|---|
+| Water bed | `scene-start` | 0 → 0 | unchanged | approximate: its dips under the hit and under the can opening are where they were made (1.95 s and 2.5 s); the picture's are now at 1.75 s and 2.3 s |
+| Spin whoosh | `spin-start` | 0 → 0 | unchanged | reported exact: the spin did not change (see §5.4 for what that does not cover) |
+| Zoom riser | `impact` − 43 frames | 16 → 10 | 6 frames earlier | approximate: its climb was made for a push-in of 1.95 s; here it is 1.75 s |
+| Impact | `impact` | 59 → 53 | 6 frames earlier | approximate: its tail and fade were made for 2.05 s to the scene end; here 2.25 s remain |
+| Can open | `can-open` | 75 → 69 | 6 frames earlier | approximate: its fizz and fade were made for 1.5 s to the scene end; here 1.7 s |
+| Pull-back | `pull-back` | 74 → 68 | 6 frames earlier | approximate: made for a pull-back of 1.55 s to the scene end; here 1.75 s |
+| Sparkle | `glint-1` + 1 frame | 91 → 85 | 6 frames earlier | approximate: its ring-out was made for 1 s to the scene end; here 1.2 s. The spacing of the three tings still fits |
+
+So 5 of the 7 clip starts changed, each by 6 frames, and 2 did not change. 6 of the 7 are approximate inside:
+the five that moved, and the water bed that did not.
+
+The same four statements (§5.5) for both retimed outputs:
+
+| | Output 5: shipped files | Output 5b: `"sound": "regenerate"` |
+|---|---|---|
+| Clip placement | 5 clips start 6 frames earlier, 2 stay at frame 0. Each file was found in the finished video at 0 samples from its placed frame | the same seven start frames. Four clips are longer (impact 61 → 66 frames, can-open 45 → 51, pull-back 45 → 50, sparkle 29 → 35). Each file was found at 0 samples from its placed frame |
+| Internal sound timing | that of the default timing: 6 approximate, 1 reported exact | made by the generator from this instance's events (hit at frame 53, can opening at 2.3 s, glints at 2.8, 3.07 and 3.34 s). Not measured inside the files |
+| Regenerated audio | none | all 7 files written again; all 7 differ from the shipped files, the two unmoved ones included (shared gain and limiter, §5.4). Made a second time, they have the same SHA-256 |
+| Listening approval | none | none |
+| Loudness, true peak | −15.1 LUFS, −0.9 dBTP | −15.2 LUFS, −1.4 dBTP |
+| Render | 160 s, 2116 MB | 168 s, 2122 MB |
+
+For comparison, the default (output 2): 7 exact, −15.2 LUFS, −1.1 dBTP, 162 s, 2132 MB. The two retimed renders
+have the same picture (120 of 120 decoded frames identical) and differ only in sound.
+
+What this proof shows: one number moves the picture's hit and the start of every sound that is placed on a
+moved event, and the render names each sound whose inside no longer fits. What it does not show: that either
+retimed output sounds right.
 
 An earlier render of this project showed the flash at frame 59. Cause: that render started while a
 fault-injection test run was temporarily rewriting the engine file in the same folder. It was discarded. The
@@ -294,7 +333,7 @@ Tool: `alds/docs/evidence/phase3b0/measure-proofs.py` (ffprobe facts, EBU R128 l
 every decoded frame, sample-by-sample sound comparison, cross-correlation to find each sound in the finished
 video, per-frame brightness for the flash).
 
-| # | File | Frames | Seconds | Bytes | LUFS | dBTP | Flash frame | Sounds: offset from placed frame |
+| # | File | Frames | Seconds | Bytes | LUFS | dBTP | Flash frame | Sound clips: start of each file against its placed frame |
 |---|---|---|---|---|---|---|---|---|
 | 1 | `1-original-control.mp4` | 120 | 4.011 | 3,568,619 | −15.2 | −1.1 | 59 | (same file as 2) |
 | 2 | `2-scene-reproduction.mp4` | 120 | 4.011 | 3,568,619 | −15.2 | −1.1 | 59 | all 7 at 0 samples |
@@ -305,7 +344,8 @@ video, per-frame brightness for the flash).
 | 6 | `6-other-commercial-type.mp4` | 240 | 8.021 | 2,089,717 | −21.9 | −6.9 | n/a | all 2 at 0 samples |
 
 Audio `start_time` is 0 in every file. Loudness and true peak were not tuned in this phase; the retimed and
-two-scene values are what the unchanged stems add up to.
+two-scene values are what the unchanged stems add up to. The last column is clip placement only (§5.5): it
+says where each file starts in the finished video, and nothing about what is inside the file.
 
 ## 8. Performance and memory
 
@@ -370,12 +410,16 @@ No existing test was changed to make the new code pass. The render-script test f
 
 1. **Linux only.** Not run on Windows or macOS. Paths, the Python launcher and the render working folders are
    the likely places for surprises.
-2. **Nobody listened.** Sync is shown by measurement. Anchors of the kit sounds are measured, not approved.
+2. **Nobody listened.** What was measured is clip placement: where each sound file starts. Whether a sound
+   fits the picture inside is declared and checked by arithmetic, never measured in the audio, and never heard
+   (§5.5). Anchors of the kit sounds are measured, not approved.
 3. **The editor cannot open or export a scene project.** It refuses with a message naming the two commands.
    `resolve-scenes.mjs --out` writes an ordinary project, one-way, and not for instances that ask for new sound.
 4. **Unknown cards** inside a scene are checked by the command-line render only.
 5. **Shipped ALDS zero stems fit one timing.** Retiming gives approximate or refused sounds unless they are made
-   again (§5.4). The other scene has no generator: its sounds only move.
+   again (§5.4). The other scene has no generator: its sounds only move. `exact` does not cover the gain and
+   limiter the generator shares across all stems (§5.4), so a sound reported `exact` after a retiming is not
+   the file the generator would make now.
 6. **Not modelled:** with zoom amount 1 there is no push-in, yet the riser and pull-back sounds are still placed.
    A change smaller than half a frame is not reported.
 7. **No nesting, no per-clip overrides inside an instance, no trimming of an instance,** no scenes of another
@@ -419,7 +463,9 @@ version, dependencies. No rendered media is committed.
 | following commit | this report and the README section |
 | Pull request | draft PR #6, `feature/phase-3b-scene-proof` → `claude/zealous-davinci-ajhnrm` (https://github.com/alds-stack/ALDS-Commercial-Motion-Library/pull/6) |
 
-PR #5 and its branch were not modified.
+PR #5's branch was fast-forwarded from `1d11ef7` to `43b3c25` on the owner's approval after the review of this
+report (a normal push, one commit, the Phase 3A.1 correction). Nothing else on it was changed. A later commit on
+this branch corrects the Proof D wording (§5.5, §6 D).
 
 ## 13. CI results
 
@@ -449,8 +495,7 @@ Not recommended yet: nested scenes, per-clip overrides inside an instance, a sce
 
 ## 15. Decisions requiring approval
 
-1. **Put the Phase 3A.1 correction on PR #5?** Commit `43b3c25` is only on this branch. Fast-forwarding PR #5's
-   branch to it would make this PR's diff scenes only. Not done: that branch was not mine to push to.
+1. ~~Put the Phase 3A.1 correction on PR #5?~~ Approved and done: PR #5's branch is at `43b3c25`.
 2. **Windows verification** of Phase 3A.1 and of scenes (`render-project.mjs` on the six proof projects) before
    any merge.
 3. **Listen to** outputs 5, 5b and 6 and either approve the anchors (name and date go into the scene file) or
@@ -460,6 +505,8 @@ Not recommended yet: nested scenes, per-clip overrides inside an instance, a sce
    `version`, and projects that name the old version are refused until updated.
 6. **Keep the proof projects** in `alds/projects/scenes/` as regression fixtures, or move them under
    `alds/docs/evidence/`.
+7. **Should every ALDS zero cue declare the shared gain and limiter** (§5.4)? Then all seven sounds, the whoosh
+   included, would be reported approximate whenever the hit moves, in place of six. Not changed here.
 
 ## Run it locally
 
