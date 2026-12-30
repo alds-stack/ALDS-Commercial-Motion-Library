@@ -4,10 +4,12 @@
 //   node scripts/verify-scenes-browser.mjs --url=http://127.0.0.1:5173 --out=<folder>            # development server
 //   node scripts/verify-scenes-browser.mjs --url=http://127.0.0.1:4173 --out=<folder> --static   # production build (vite preview)
 //   node scripts/verify-scenes-browser.mjs --url=... --out=<folder> --exports=a,b,c,d,e          # also export through the Export button
+//   node scripts/verify-scenes-browser.mjs --url=... --out=<folder> --exports=a,d2:still --points=16,18   # only these points
 //
 // It opens the editor in a fresh browser profile (nothing saved), and does what a person would: Import, play,
-// scrub, save, reload, replace, undo, export. Each of the 18 points of the phase brief is one or more checks
-// below; a check that cannot run in the given mode is reported as skipped, with the reason.
+// scrub, save, reload, replace, undo, export. Each of the 18 points of the phase brief's browser list is one or
+// more checks below ([1] … [18]); two more cover the locked timeline block ([lock]) and the sound status
+// ([sound]). A check that cannot run in the given mode is reported as skipped, with the reason.
 //
 // Needs Playwright with a Chromium it can start. It is not a dependency of this repository: install it where
 // you run this (`npm i -D playwright && npx playwright install chromium`), or run it where it already is.
@@ -26,6 +28,7 @@ const URL_BASE = arg("url", "http://127.0.0.1:5173").replace(/\/$/, "");
 const OUT = path.resolve(arg("out", path.join(process.cwd(), "scene-browser-check")));
 const STATIC = flag("static");
 const EXPORTS = (arg("exports", "") || "").split(",").filter(Boolean);
+const POINTS = (arg("points", "") || "").split(",").filter(Boolean); // empty: every point
 const STORE_KEY = "shotcraft-workbench-project-v1";
 const SCENES = path.join(repo, "alds/projects/scenes");
 const PROOFS = {
@@ -57,7 +60,9 @@ const record = (point, name, status, detail = "") => {
   results.push({ point, name, status, detail });
   console.log(`${status === "pass" ? "PASS" : status === "skip" ? "SKIP" : "FAIL"}  [${point}] ${name}${detail ? `  — ${detail}` : ""}`);
 };
+const wanted = (point) => !POINTS.length || POINTS.includes(String(point));
 const check = async (point, name, fn) => {
+  if (!wanted(point)) return;
   try {
     const detail = await fn();
     record(point, name, "pass", detail ?? "");
@@ -65,7 +70,7 @@ const check = async (point, name, fn) => {
     record(point, name, "fail", String(e?.message ?? e).split("\n").slice(0, 4).join(" | "));
   }
 };
-const skip = (point, name, why) => record(point, name, "skip", why);
+const skip = (point, name, why) => wanted(point) && record(point, name, "skip", why);
 const expect = (condition, message) => {
   if (!condition) throw new Error(message);
 };
@@ -291,6 +296,8 @@ await check(5, "seek across the boundary of two instances: no artwork, layer or 
   const before = await at(119);
   const after = await at(120);
   await shot(s, "05-boundary-frame-120");
+  await at(191);
+  await shot(s, "05-two-instances-second-on-screen");
   const yuzu220 = await at(220);
   const zeroAgain = await at(100);
   expect(before.ids.every((id) => id.startsWith("zero.")), `frame 119 draws ${before.ids.join(", ")}`);
@@ -507,7 +514,7 @@ await check(15, "a project waiting for new sound is shown as a picture, says how
   return "labelled picture, warning, command in the inspector; MP4 export refused with the command, nothing started";
 });
 
-await check(9, "sound status of a retimed scene: warning line, block badge and the five statements (proof D)", async () => {
+await check("sound", "sound status of a retimed scene: warning line, block badge and the five statements (proof D)", async () => {
   const s = await session();
   await importFile(s, proofPath("d"));
   const line = await s.page.locator('[data-scene-warning="approximate"]').first().innerText();
@@ -542,7 +549,7 @@ await check(9, "sound status of a retimed scene: warning line, block badge and t
 });
 
 // ———————————————————————————————— locked scene content ————————————————————————————————
-await check(8, "a scene block is locked: dragging, Delete, Split, Duplicate, the keyboard and the canvas change nothing (mixed project)", async () => {
+await check("lock", "a scene block is locked: dragging, Delete, Split, Duplicate, the keyboard and the canvas change nothing (mixed project)", async () => {
   const s = await session();
   await importFile(s, proofPath("mixed"));
   const source = proofJson("mixed");
@@ -661,21 +668,32 @@ else
     await check(16, `Export (${format}) of ${PROOFS[key].file} through the Export button`, async () => {
       const s = await session();
       await importFile(s, proofPath(key));
-      if (format !== "mp4") {
-        await s.page.selectOption('.topbar select:has(option[value="still"])', format);
-        await seek(s, PROOFS[key].impact[0] ?? 60);
-      }
+      if (format !== "mp4") await s.page.selectOption('.topbar select:has(option[value="still"])', format);
+      await seek(s, PROOFS[key].impact[0] ?? 150); // a still is of this frame; a film is the same wherever the playhead stands
       const started = Date.now();
       await s.page.click(".topbar .btn.primary:has-text('Export video')");
+      // "Exporting n%": a picture of it when it can be caught (a single frame may be done before it shows)
+      const running = await s.page.locator(".topbar .btn.primary[disabled]").waitFor({ timeout: 30_000 }).then(() => true, () => false);
+      if (running) await shot(s, `16-export-running-${key}${format === "mp4" ? "" : `-${format}`}`);
       const link = s.page.locator('.topbar a.btn[href^="/api/export/"]');
-      await link.waitFor({ timeout: 20 * 60_000 });
+      // wait for the finished file; a message from the editor or a failed render ends the wait at once
+      const asked = s.dialogs.length;
+      for (;;) {
+        if (await link.count()) break;
+        if (s.dialogs.length > asked) throw new Error(`the export answered with a message: ${s.dialogs[asked].message.slice(0, 300)}`);
+        const failed = s.page.locator(".topbar .btn.danger");
+        if (await failed.count()) throw new Error(`the render failed: ${await failed.getAttribute("title").catch(() => "")}`);
+        expect(Date.now() - started < 30 * 60_000, "no file after 30 minutes");
+        await s.page.waitForTimeout(250);
+      }
       const seconds = (Date.now() - started) / 1000;
       const title = await link.getAttribute("title");
       const file = path.join(repo, title);
       expect(fs.existsSync(file), `the export is not at ${title}`);
-      const note = await s.page.locator("[data-export-scenes]").innerText().catch(() => "");
-      await shot(s, `16-export-done-${key}`);
-      exported.push({ key, format, file, seconds, note, bytes: fs.statSync(file).size });
+      const noteAt = s.page.locator("[data-export-scenes]");
+      const note = (await noteAt.count()) ? await noteAt.innerText() : "";
+      await shot(s, `16-export-done-${key}${format === "mp4" ? "" : `-${format}`}`);
+      exported.push({ key, format, file, started: new Date(started).toISOString(), seconds, note, bytes: fs.statSync(file).size });
       if (key === "d2") expect(/Picture only/.test(note), `an export of a project without its sound is not labelled: "${note}"`);
       await s.context.close();
       return `${title} · ${(fs.statSync(file).size / 1e6).toFixed(2)} MB · ${seconds.toFixed(0)} s${note ? ` · note: ${note.slice(0, 90)}…` : ""}`;
