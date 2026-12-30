@@ -605,7 +605,9 @@ A **scene** is a short commercial sequence kept once in `alds/scenes/<id>.scene.
 any project: ordinary tracks and clips, plus named parameters, named events and sound cues. Status: **proof,
 verified on Linux only**. Scenes render from the command line; since Phase 3B.1A the editor opens, previews,
 saves and exports projects that use them ([next section](#scenes-in-the-workbench-phase-3b1a)), and since Phase
-3B.1B it customizes, moves and removes them ([the section after](#customizing-scenes-in-the-workbench-phase-3b1b)).
+3B.1B it customizes, moves and removes them ([the section after](#customizing-scenes-in-the-workbench-phase-3b1b)),
+and since Phase 3B.1C it lists, adds, duplicates and names them, starting from an empty commercial
+([the section after that](#building-a-commercial-from-scenes-in-the-workbench-phase-3b1c)).
 Measurements and limits are in [docs/PHASE-3B-SCENE-PROOF.md](docs/PHASE-3B-SCENE-PROOF.md).
 
 | Scene | What it is | Parameters |
@@ -731,13 +733,58 @@ browser. Not verified on Windows or macOS; no sound was listened to. Measurement
 - **Reset and undo.** Each changed setting has a Reset; *Reset all settings* clears them all and keeps the
   position and the sound choice. A value equal to the scene's own is not stored. One finished gesture is one
   undo step.
-- **Not there yet.** Adding or duplicating a scene, a scene browser, turning a scene into ordinary clips inside
-  the editor, trimming or editing one layer of a scene, making sound from the editor.
+- **Not there yet.** Turning a scene into ordinary clips inside the editor, trimming or editing one layer of a
+  scene, making sound from the editor. (Adding and duplicating a scene and a scene browser came with Phase
+  3B.1C, [next section](#building-a-commercial-from-scenes-in-the-workbench-phase-3b1c).)
 
 The browser check for this phase (same requirements as the one above; add `--static` for a production build):
 
 ```bash
 node workbench/scripts/verify-scene-editing-browser.mjs --url=http://127.0.0.1:5173 --out=scene-editing-check
+```
+
+## Building a commercial from scenes in the Workbench (Phase 3B.1C)
+
+Status: **a commercial can be started empty, assembled from library scenes, saved and exported without a
+prepared project file**. Verified on Linux in a real browser. Not verified on Windows or macOS; no film was
+watched or listened to by a person. Measurements and limits are in
+[docs/PHASE-3B1C-SCENE-LIBRARY.md](docs/PHASE-3B1C-SCENE-LIBRARY.md).
+
+- **New commercial** (top bar). An empty 1080×1920, 30 fps project. If the current project has clips, scenes
+  or brand changes, the editor asks first and offers *Export project JSON*; Cancel keeps everything, and Undo
+  brings the old project back afterwards. Uploaded pictures, sound files and earlier exports are not touched.
+- **Scenes** (ALDS tab → Scenes). Every scene file in `alds/scenes/` is listed with a still, its length, frame
+  size, what can be changed, how many sounds it brings and whether it covers the frame. The list is generated
+  from the scene files (`alds/scripts/gen-scene-index.mjs`), so a new scene file appears without interface code.
+  Its still comes from the scene itself:
+
+```bash
+node alds/scripts/render-scene-stills.mjs
+```
+
+- **Preview before adding.** Click a still: the scene plays on its own in the preview, with the project, the
+  undo history and the playhead left as they are. Sound plays only after Play is pressed.
+- **Adding.** *Add to end* puts the scene on the first frame after the last content (not after the editor's
+  padding). *Insert at playhead* and dragging a still onto the Scenes row put it where you say; if it overlaps
+  another scene the editor says which one and moves nothing. A scene made for another frame size or frame rate
+  is not added, and the reason is given.
+- **Duplicating.** *Duplicate scene* in the panel, the timeline's Duplicate button, or Ctrl+D / Command+D. The
+  copy has its own id and its own settings, goes right after the original, or to the end of the commercial when
+  that place is taken, and the editor says where it went.
+- **Names.** Each scene in a project can be given a name (panel → Name). The name is shown on the block; the
+  id, which the file uses, does not change. Project files without names open as before.
+- **Length.** The timeline shows *Commercial 16.00 s · 480 frames* (what will be exported) next to how many
+  seconds the editor shows, and marks the end of the content.
+- **Not there yet.** More scenes than the two, an end card scene, moving later scenes automatically when one is
+  inserted, scenes in 16:9 or 1:1, sound made inside the editor, a project file that carries its uploaded
+  pictures with it.
+
+The browser check for this phase (same requirements as the ones above; add `--static` for a production build).
+With `--assemble --art=<folder> --export` it also builds and exports the three-scene demonstration of the
+report; the folder must hold the demonstration's two pictures, which are not in the repository:
+
+```bash
+node workbench/scripts/verify-scene-library-browser.mjs --url=http://127.0.0.1:5173 --out=scene-library-check
 ```
 
 ## Windows
