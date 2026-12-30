@@ -130,7 +130,7 @@ const Transport: React.FC<{
       <span className="timecode">
         {/* ALDS Phase 3B.1C: the time after the slash is the commercial's own length, not the padded preview */}
         {fmtFrames(playhead, fps)}{" "}
-        <span className="dim" data-transport-length={content} title={t("alds.tl.length.title", { frames: content, seconds: (content / fps).toFixed(2), preview: (duration / fps).toFixed(2) })}>
+        <span className="dim" data-transport-length={content} data-player-length={duration} title={t("alds.tl.length.title", { frames: content, seconds: (content / fps).toFixed(2), preview: (duration / fps).toFixed(2) })}>
           / {fmtFrames(content > 0 ? content : duration, fps)}
         </span>
       </span>

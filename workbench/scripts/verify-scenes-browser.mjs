@@ -138,13 +138,16 @@ const blockFrames = async (s) => {
   const k = await ppf(s);
   return (await blocks(s)).map(([id, state, left, width]) => [id, Math.round(parseFloat(left) / k), Math.round(parseFloat(width) / k), state]);
 };
+// Phase 3B.1C: the time after the slash is now the commercial's own length (`film`). How long the player runs,
+// which is the content and one second after it (`total`), is on the same element.
 const timecode = async (s) => {
   const text = await s.page.$eval(".timecode", (e) => e.textContent);
-  const [now, total] = text.split("/").map((part) => {
+  const [now, film] = text.split("/").map((part) => {
     const m = /(\d+):(\d+)\.(\d+)/.exec(part);
     return (Number(m[1]) * 60 + Number(m[2])) * 30 + Number(m[3]);
   });
-  return { now, total };
+  const total = await s.page.$eval(".timecode [data-player-length]", (e) => Number(e.dataset.playerLength)).catch(() => null);
+  return { now, total, film };
 };
 /** Click the ruler at a frame, as a person does to move the playhead. */
 const seek = async (s, frame) => {
@@ -198,8 +201,9 @@ for (const [key, p] of Object.entries(PROOFS)) {
     const said = await importFile(s, proofPath(key));
     expect(said.length === 0, `a dialog appeared: ${said[0]?.message.slice(0, 160)}`);
     expect(same(await blockFrames(s), p.blocks), `timeline blocks ${JSON.stringify(await blockFrames(s))}, expected ${JSON.stringify(p.blocks)}`);
-    const { total } = await timecode(s);
+    const { total, film } = await timecode(s);
     expect(total === p.frames + 30, `the player is ${total} frames long; the content is ${p.frames} and the preview adds one second`);
+    expect(film === p.frames, `the transport shows ${film} frames as the length of the film; the content is ${p.frames}`);
     const at = p.impact[0] ? p.impact[0] + 12 : 150;
     expect((await seek(s, at)) === at, `the playhead did not go to frame ${at}`);
     const drawn = await layers(s);
@@ -552,20 +556,39 @@ await check("sound", "sound status of a retimed scene: warning line, block badge
 // ———————————————————————————————— locked scene content ————————————————————————————————
 // Phase 3B.1B: a scene block can now be moved and removed as a whole (scripts/verify-scene-editing-browser.mjs
 // checks that). What stays locked is what this check is about: the layers inside a scene are not clips, so a
-// block is not trimmed, split or duplicated, and the picture of a scene is not moved or edited on the canvas.
-await check("lock", "the inside of a scene is locked: no trim, Split or Duplicate, and the canvas changes nothing (mixed project)", async () => {
+// block is not trimmed or split, and the picture of a scene is not moved or edited on the canvas.
+// Phase 3B.1C: Duplicate and Ctrl+D now copy a scene as a whole (scripts/verify-scene-library-browser.mjs checks
+// the copy). What this check holds on to: the copy is one more reference to the scene, and no layer of the scene
+// becomes a clip of the project.
+await check("lock", "the inside of a scene is locked: no trim or Split, Duplicate copies the scene as a whole, and the canvas changes nothing (mixed project)", async () => {
   const s = await session();
   await importFile(s, proofPath("mixed"));
   const source = proofJson("mixed");
   const history = await pastLength(s);
   const undo = await undoEnabled(s);
   const block = s.page.locator("[data-scene-instance='puck']");
-  const box = await block.boundingBox();
   await block.click();
   expect((await s.page.locator("[data-scene-inspector]").count()) === 1, "a click on the block did not show the scene in the inspector");
   expect(await s.page.$eval(".tl-toolbar .btn:has-text('Split')", (b) => b.disabled), "Split is enabled with a scene selected");
-  expect(await s.page.$eval(".tl-toolbar .btn:has-text('Duplicate')", (b) => b.disabled), "Duplicate is enabled with a scene selected");
-  for (const key of ["s", "Control+d"]) await s.page.keyboard.press(key);
+  expect(await s.page.$eval(".tl-toolbar .btn:has-text('Duplicate')", (b) => !b.disabled), "Duplicate is not offered with a scene selected");
+  /** After a Duplicate: one more reference to the same scene with its own id, the project's own clips as they were; Undo takes it away. */
+  const copiedAsAWhole = async (how) => {
+    await s.page.waitForTimeout(300);
+    const now = JSON.parse(await saved(s));
+    const ids = (now.scenes ?? []).map((i) => i.id);
+    expect(ids.length === source.scenes.length + 1 && new Set(ids).size === ids.length && now.scenes.every((i) => i.scene === source.scenes[0].scene), `${how}: not one more reference to the scene with its own id: ${JSON.stringify(now.scenes)}`);
+    expect(same(now.tracks, source.tracks), `${how}: the project's own tracks changed, so a layer of the scene became a clip`);
+    await s.page.keyboard.press("Control+z");
+    await s.page.waitForTimeout(300);
+    expect(same(JSON.parse(await saved(s)), source), `${how}: Undo did not take the copy away`);
+  };
+  await s.page.keyboard.press("s");
+  await s.page.waitForTimeout(200);
+  expect(same(JSON.parse(await saved(s)), source), "S split a scene");
+  await s.page.keyboard.press("Control+d");
+  await copiedAsAWhole("Ctrl+D with the block selected");
+  await block.scrollIntoViewIfNeeded();
+  const box = await block.boundingBox();
   // its right edge, where a clip has a trim handle: the block keeps its length (the drag moves it, and Undo puts it back)
   await s.page.mouse.move(box.x + box.width - 3, box.y + box.height / 2);
   await s.page.mouse.down();
@@ -589,8 +612,11 @@ await check("lock", "the inside of a scene is locked: no trim, Split or Duplicat
   await s.page.mouse.move(cx + 80, cy + 120, { steps: 6 });
   await s.page.mouse.up();
   await s.page.mouse.dblclick(cx, cy);
-  for (const key of ["s", "Control+d"]) await s.page.keyboard.press(key);
+  await s.page.keyboard.press("s");
   await s.page.waitForTimeout(200);
+  expect(same(JSON.parse(await saved(s)), source), "after a double click on the scene's picture, S changed the project");
+  await s.page.keyboard.press("Control+d");
+  await copiedAsAWhole("Ctrl+D after a double click on the scene's picture");
   expect(same(await blockFrames(s), PROOFS.mixed.blocks), `the block moved or changed: ${JSON.stringify(await blockFrames(s))}`);
   expect(same(JSON.parse(await saved(s)), source), "the saved project changed");
   expect((await undoEnabled(s)) === undo, "an undo step appeared for an action that did nothing");

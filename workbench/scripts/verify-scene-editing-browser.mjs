@@ -150,13 +150,16 @@ const instanceOf = (project, id) => (project.scenes ?? []).find((i) => i.id === 
 const ppf = (s) => s.page.$eval('.tl-toolbar input[type="range"]', (e) => Number(e.value));
 /** Blocks as [id, start frame, frames, row], read from the timeline. */
 const blocks = (s) => s.page.$$eval("[data-scene-instance]", (els) => els.map((e) => [e.dataset.sceneInstance, Number(e.dataset.sceneStart), e.dataset.sceneState, Number(e.dataset.sceneLane)]));
+// Phase 3B.1C: the time after the slash is now the commercial's own length (`film`). How long the player runs,
+// which is the content and one second after it (`total`), is on the same element.
 const timecode = async (s) => {
   const text = await s.page.$eval(".timecode", (e) => e.textContent);
-  const [now, total] = text.split("/").map((part) => {
+  const [now, film] = text.split("/").map((part) => {
     const m = /(\d+):(\d+)\.(\d+)/.exec(part);
     return (Number(m[1]) * 60 + Number(m[2])) * 30 + Number(m[3]);
   });
-  return { now, total };
+  const total = await s.page.$eval(".timecode [data-player-length]", (e) => Number(e.dataset.playerLength)).catch(() => null);
+  return { now, total, film };
 };
 /** Click the ruler at a frame, as a person does to move the playhead. */
 const seek = async (s, frame) => {
@@ -1188,7 +1191,16 @@ await check(10, "an ordinary clip is deleted, split and duplicated as before, ne
   expect(kept.tracks[0].clips.length === 3, "Duplicate did not copy the clip");
   // a layer of the scene picked on the canvas selects the scene; Delete then needs the timeline or the button, and removes the instance, not a layer
   await selectScene(s, "puck");
-  expect((await s.page.locator('.tl-toolbar button:has-text("Split")').isDisabled()) && (await s.page.locator('.tl-toolbar button:has-text("Duplicate")').isDisabled()), "Split or Duplicate is offered for a scene");
+  expect(await s.page.locator('.tl-toolbar button:has-text("Split")').isDisabled(), "Split is offered for a scene");
+  // Phase 3B.1C: Duplicate is offered for a scene and copies it as a whole (scripts/verify-scene-library-browser.mjs
+  // checks the copy). Held on to here: it is one more reference to the scene, and no layer of it becomes a clip.
+  expect(await s.page.locator('.tl-toolbar button:has-text("Duplicate")').isEnabled(), "Duplicate is not offered for a scene");
+  await s.page.locator('.tl-toolbar button:has-text("Duplicate")').click();
+  await s.page.waitForTimeout(300);
+  const copied = await saved(s);
+  const refs = (copied.scenes ?? []).map((i) => [i.id, i.scene]);
+  expect(refs.length === 2 && refs[0][0] !== refs[1][0] && refs.every(([, scene]) => scene === "alds-hook-reveal"), `Duplicate did not add one more reference to the scene: ${JSON.stringify(refs)}`);
+  expect(same(copied.tracks, kept.tracks), "duplicating the scene changed the project's own clips");
   await s.context.close();
 });
 
