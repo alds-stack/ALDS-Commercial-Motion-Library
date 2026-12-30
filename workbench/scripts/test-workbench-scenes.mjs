@@ -774,8 +774,8 @@ test("a project that waits for new sound opens: it is a valid project, shown as 
 test("the timeline gets one block per instance: scene name, instance, start, length and warning state", () => {
   const blocks = (name) => scenes.sceneBlocks(scenes.sceneView(proof(name)));
   assert.deepEqual(blocks("proof-c-two-scenes"), [
-    { id: "zero", scene: "alds-can-spin", name: "Can spin with impact", version: 1, start: 0, duration: 120, lane: 0, state: "ok" },
-    { id: "yuzu", scene: "alds-can-spin", name: "Can spin with impact", version: 1, start: 120, duration: 120, lane: 0, state: "ok" },
+    { id: "zero", scene: "alds-can-spin", name: "Can spin with impact", label: "Can spin with impact", version: 1, start: 0, duration: 120, lane: 0, state: "ok" },
+    { id: "yuzu", scene: "alds-can-spin", name: "Can spin with impact", label: "Can spin with impact", version: 1, start: 120, duration: 120, lane: 0, state: "ok" },
   ]);
   assert.deepEqual(blocks("proof-d-retimed").map((b) => [b.id, b.duration, b.state]), [["zero", 120, "approximate"]]);
   assert.deepEqual(blocks("proof-d-retimed-new-sound").map((b) => [b.id, b.duration, b.state]), [["zero", 120, "regenerate"]]);
@@ -793,8 +793,8 @@ test("a project whose scenes cannot be resolved still shows which instances it h
   const view = scenes.sceneView(host([{ id: "hero", scene: "retired-scene", start: 30 }, zero({ start: 90 })]));
   assert.equal(view.ok, false);
   assert.deepEqual(scenes.sceneBlocks(view), [
-    { id: "hero", scene: "retired-scene", name: "retired-scene", version: null, start: 30, duration: 0, lane: 0, state: "error" },
-    { id: "zero", scene: "alds-can-spin", name: "Can spin with impact", version: 1, start: 90, duration: 0, lane: 1, state: "error" },
+    { id: "hero", scene: "retired-scene", name: "retired-scene", label: "retired-scene", version: null, start: 30, duration: 0, lane: 0, state: "error" },
+    { id: "zero", scene: "alds-can-spin", name: "Can spin with impact", label: "Can spin with impact", version: 1, start: 90, duration: 0, lane: 1, state: "error" },
   ]);
 });
 
@@ -996,7 +996,7 @@ test("an instance that carries scenes of its own, or a setting this version does
   assert.match(nested.detail, /"zero"[^\n]*Scenes inside scenes are not supported/);
   const unknown = read(host([zero({ loop: true, colour: "#fff" })]));
   assert.equal(unknown.ok, false);
-  assert.match(unknown.detail, /"zero"[^\n]*"loop", "colour"[^\n]*id, scene, sceneVersion, start, parameters, sound, cues/);
+  assert.match(unknown.detail, /"zero"[^\n]*"loop", "colour"[^\n]*id, scene, sceneVersion, name, start, parameters, sound, cues/);
   const server = prepare(host([zero({ scenes: [{ id: "inner", scene: "alds-hook-reveal" }] })]));
   assert.equal(server.ok, false);
   assert.match(server.error, /Scenes inside scenes are not supported/);

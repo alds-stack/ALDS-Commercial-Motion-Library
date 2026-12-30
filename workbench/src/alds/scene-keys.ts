@@ -36,3 +36,18 @@ export const sceneKeyAction = (e: { key: string; target: unknown }, state: { sel
   if (state.selectedSceneId === null || isControl(e.target)) return null;
   return "remove-scene";
 };
+
+/**
+ * Phase 3B.1C: what Ctrl+D / Command+D means. The selected scene is duplicated; a selected clip is duplicated
+ * as it always was; with neither, nothing happens ("nothing": the key is still kept from the browser, whose
+ * own Ctrl+D adds a bookmark). null: not this key, or the keyboard is in a field where text is typed.
+ */
+export const duplicateKeyAction = (
+  e: { key: string; metaKey?: boolean; ctrlKey?: boolean; target: unknown },
+  state: { selectedSceneId: string | null; selectedClipId: string | null },
+): "duplicate-scene" | "duplicate-clip" | "nothing" | null => {
+  if (String(e.key).toLowerCase() !== "d" || !(e.metaKey || e.ctrlKey)) return null;
+  if (holdsText(e.target)) return null;
+  if (state.selectedSceneId !== null) return "duplicate-scene";
+  return state.selectedClipId !== null ? "duplicate-clip" : "nothing";
+};

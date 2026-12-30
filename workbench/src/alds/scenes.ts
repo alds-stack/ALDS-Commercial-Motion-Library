@@ -11,7 +11,7 @@
 // Workbench carries (alds/src/scenes.ts) and keeps the answer per source project.
 import { hasSceneInstances, resolveProjectScenes, sceneErrorLine } from "@alds/scenes/lib/scene-engine.mjs";
 import type { ResolvedInstance, SceneError, SceneInstance } from "@alds/scenes/lib/scene-engine.mjs";
-import { assignLanes, judgeProjectInstance, parameterCompatibility, sceneInstance, withParameters } from "@alds/scenes/lib/scene-edit.mjs";
+import { assignLanes, instanceLabel, judgeProjectInstance, parameterCompatibility, sceneInstance, withParameters } from "@alds/scenes/lib/scene-edit.mjs";
 import type { EditJudgement, ParameterCompatibility, SceneParameter } from "@alds/scenes/lib/scene-edit.mjs";
 import { describeProjectSound, unknownCardErrors, unknownSceneCards } from "@alds/scenes/lib/scene-report.mjs";
 import type { SceneAssetProblem, SoundStatus } from "@alds/scenes/lib/scene-report.mjs";
@@ -90,6 +90,8 @@ export interface SceneBlock {
   scene: string;
   /** the scene's name in the library; the scene id when the library has no such scene */
   name: string;
+  /** Phase 3B.1C: what the block is called: the name a person gave this instance, else the scene's name */
+  label: string;
   version: number | null;
   /** timeline frames */
   start: number;
@@ -111,6 +113,7 @@ export const sceneBlocks = (view: SceneView): SceneBlock[] => {
       id: String(i?.id ?? ""),
       scene: String(i?.scene ?? ""),
       name: nameOf(String(i?.scene ?? "")),
+      label: instanceLabel(i, sceneDefinition(String(i?.scene ?? ""))),
       version: typeof i?.sceneVersion === "number" ? i.sceneVersion : ((sceneDefinition(String(i?.scene ?? "")) as { version?: number } | undefined)?.version ?? null),
       start: typeof i?.start === "number" ? i.start : 0,
       duration: 0,
@@ -123,7 +126,7 @@ export const sceneBlocks = (view: SceneView): SceneBlock[] => {
   const lanes = assignLanes(view.instances);
   return view.instances.map((i, n) => {
     const headline = view.sound[n]?.headline ?? "none";
-    return { id: i.id, scene: i.scene, name: nameOf(i.scene), version: i.sceneVersion, start: i.start, duration: i.durationInFrames, lane: lanes[n], state: headline === "none" ? "ok" : headline };
+    return { id: i.id, scene: i.scene, name: nameOf(i.scene), label: instanceLabel(i, sceneDefinition(i.scene)), version: i.sceneVersion, start: i.start, duration: i.durationInFrames, lane: lanes[n], state: headline === "none" ? "ok" : headline };
   });
 };
 

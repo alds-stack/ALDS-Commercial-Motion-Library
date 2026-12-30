@@ -1,8 +1,8 @@
-// ALDS Phase 3B.1B: changing a scene instance.
+// ALDS Phase 3B.1B: changing a scene instance. Phase 3B.1C: adding one, duplicating one, naming one.
 //
-// An editor does three things with a scene instance: it changes a setting, it moves the instance on the
-// timeline, it removes it. This module makes those changes to a source project (the references, never the
-// resolved clips) and says what a change would do before it is made.
+// An editor changes a setting of a scene instance, moves the instance on the timeline, removes it, and (3B.1C)
+// adds a new one from the library, duplicates one and gives one a name. This module makes those changes to a
+// source project (the references, never the resolved clips) and says what a change would do before it is made.
 //
 // Two rules hold it together:
 //   1. Nothing here decides what a scene can do. A candidate is built and the scene engine is asked
@@ -14,7 +14,7 @@
 //      can be seen without comparing.
 //
 // Pure, like scene-engine.mjs: no file access, nothing executed, the same answer in Node and in a browser.
-import { tryScene, validateSceneDefinition } from "./scene-engine.mjs";
+import { INSTANCE_NAME_MAX, tryScene, validateSceneDefinition } from "./scene-engine.mjs";
 
 const isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -126,6 +126,159 @@ export const withoutInstance = (project, id) => {
   if (!instance) return project;
   const scenes = project.scenes.filter((i) => i !== instance);
   return scenes.length ? { ...project, scenes } : without(project, "scenes");
+};
+
+// ———————————————————————————————————————— adding, duplicating, naming (Phase 3B.1C) ————————————————————————————————————————
+
+/** The longest name an instance can carry (the engine's limit). */
+export const NAME_MAX = INSTANCE_NAME_MAX;
+
+const ownIds = (project) => (Array.isArray(project?.tracks) ? project.tracks : []).flatMap((t) => [t?.id, ...(Array.isArray(t?.clips) ? t.clips : []).map((c) => c?.id)]).filter((id) => typeof id === "string");
+/** `base`, then `base-2`, `base-3`…: the first that no instance has and that no clip or track of the project's own begins with. */
+const freeId = (project, base) => {
+  const taken = new Set((Array.isArray(project?.scenes) ? project.scenes : []).map((i) => i?.id));
+  const own = ownIds(project);
+  for (let n = 1; ; n++) {
+    const id = n === 1 ? base : `${base}-${n}`;
+    if (!taken.has(id) && !own.some((x) => x === id || x.startsWith(`${id}.`))) return id;
+  }
+};
+/**
+ * An id for a new instance of a scene: the scene's id without its library prefix ("alds-can-spin" → "can-spin"),
+ * numbered when that is taken. An id is given once and never changes: the name a person sees is `name`.
+ */
+export const newInstanceId = (project, sceneId) => {
+  const base = String(sceneId ?? "")
+    .replace(/^alds-/, "")
+    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^[^A-Za-z0-9]+|[-_]+$/g, "");
+  return freeId(project, base || "scene");
+};
+
+/**
+ * The frame after the last frame of content: the latest end of the project's own clips and of its scene
+ * instances. The second of room an editor adds after it for the preview is not content, and nothing is placed by it.
+ * @param {object} project the source project
+ * @param {{ end: number }[]} instances its instances as resolved (resolveProjectScenes(...).instances)
+ */
+export const contentEnd = (project, instances) => {
+  let end = 0;
+  for (const t of Array.isArray(project?.tracks) ? project.tracks : []) for (const c of Array.isArray(t?.clips) ? t.clips : []) if (isNum(c?.start) && isNum(c?.duration)) end = Math.max(end, c.start + c.duration);
+  for (const i of instances) end = Math.max(end, i.end);
+  return end;
+};
+
+const portrait = (w, h) => (w === 1080 && h === 1920 ? " (portrait 9:16)" : w === 1920 && h === 1080 ? " (landscape 16:9)" : w === h ? " (square)" : "");
+/**
+ * Whether a scene can be used in a project's frame, in words. A scene is used at the frame it was made for: it
+ * is not stretched, cropped or re-timed. The engine refuses the same thing ("frame-mismatch"); this says it
+ * before anything is tried.
+ * @returns {{ ok: boolean, reasons: string[] }}
+ */
+export const sceneFit = (project, def) => {
+  if (!isObj(def)) return { ok: false, reasons: ["This scene is not in this Workbench's scene library."] };
+  const reasons = [];
+  if (def.width !== project?.width || def.height !== project?.height)
+    reasons.push(`This scene is made for ${def.width}×${def.height}${portrait(def.width, def.height)}. This project is ${project?.width}×${project?.height}${portrait(project?.width, project?.height)}. A scene is not stretched or cropped to another size.`);
+  if (def.fps !== project?.fps) reasons.push(`This scene is made for ${def.fps} frames per second. This project runs at ${project?.fps} frames per second. A scene is not re-timed.`);
+  return { ok: reasons.length === 0, reasons };
+};
+
+/**
+ * The project with one more instance of a scene, at the scene's own settings: a reference (id, scene, the
+ * version it is made with, start) and no copy of any setting. It is written last, so it is drawn under the
+ * scenes already there where they share frames.
+ * @returns {{ project: object, id: string }}
+ */
+export const withNewInstance = (project, def, start) => {
+  const id = newInstanceId(project, def.id);
+  const instance = { id, scene: def.id, sceneVersion: def.version, start: Math.max(0, Math.round(isNum(start) ? start : 0)) };
+  return { project: { ...project, scenes: [...(Array.isArray(project.scenes) ? project.scenes : []), instance] }, id };
+};
+
+/** What an instance is called on screen: its own name, else its scene's name, else the id of a scene the library lacks. */
+export const instanceLabel = (instance, def) => (typeof instance?.name === "string" && instance.name.trim() ? instance.name : isObj(def) && typeof def.name === "string" ? def.name : String(instance?.scene ?? ""));
+
+/** A name as it is stored: one line, single spaces, no more than NAME_MAX characters. "" when nothing is left. */
+const tidyName = (text) => text.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim();
+
+/**
+ * The project with one instance called `name`. An empty name removes it, and the scene's own name shows again.
+ * Only the name changes: the id, the scene, its settings and its files are what they were.
+ */
+export const withName = (project, id, name) =>
+  withInstance(project, id, (instance) => {
+    if (typeof name !== "string") return instance;
+    const next = tidyName(name);
+    if (!next) return instance.name === undefined ? instance : without(instance, "name");
+    if (next === instance.name) return instance;
+    // written right after the scene and its version, where a person reading the file looks for it
+    const { id: own, scene, sceneVersion, name: _old, ...rest } = instance;
+    return { id: own, scene, ...(sceneVersion !== undefined ? { sceneVersion } : {}), name: next, ...rest };
+  });
+
+/** "X copy", then "X copy 2", "X copy 3"…: the first that no instance of the project is called. A copy of a copy is not "copy copy". */
+const copyName = (project, label) => {
+  const used = new Set((Array.isArray(project?.scenes) ? project.scenes : []).map((i) => i?.name));
+  const base = label.replace(/ copy( \d+)?$/, "");
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? " copy" : ` copy ${n}`;
+    const name = `${base.slice(0, NAME_MAX - suffix.length).trim()}${suffix}`;
+    if (!used.has(name)) return name;
+  }
+};
+
+/**
+ * The project with a second instance that holds everything the instance `id` holds (scene, version, settings,
+ * artwork, sound choice, cue settings) under an id and a name of its own. Nothing is shared: its settings are
+ * its own objects. It starts right after its original when no other scene uses those frames, else at the end of
+ * the commercial's content, so it never lies on another scene. It is listed right after its original.
+ * @param {object[]} instances the project's instances as resolved (for their lengths)
+ * @param {(id: string) => object | undefined} getScene the scene library (for the name an unnamed original shows)
+ * @returns {{ project: object, id: string, name: string, start: number, placed: "after" | "end" } | null} null: no such instance
+ */
+export const withDuplicate = (project, id, instances, getScene) => {
+  const original = sceneInstance(project, id);
+  const span = instances.find((i) => i.id === id);
+  if (!original || !span) return null;
+  const length = span.end - span.start;
+  const free = (from) => !instances.some((i) => i.start < from + length && i.end > from);
+  const after = span.end;
+  const placed = free(after) ? "after" : "end";
+  const start = placed === "after" ? after : contentEnd(project, instances);
+  let def;
+  try {
+    def = getScene?.(original.scene);
+  } catch {
+    def = undefined;
+  }
+  const name = copyName(project, instanceLabel(original, def));
+  // every setting the original holds, as objects of its own; written in the order a new instance is written in
+  const { id: _id, scene, sceneVersion, name: _name, start: _start, ...rest } = JSON.parse(JSON.stringify(original));
+  const copy = { id: freeId(project, String(original.id).replace(/-\d+$/, "") || "scene"), scene, ...(sceneVersion !== undefined ? { sceneVersion } : {}), name, start, ...rest };
+  const at = project.scenes.indexOf(original) + 1;
+  return { project: { ...project, scenes: [...project.scenes.slice(0, at), copy, ...project.scenes.slice(at)] }, id: copy.id, name, start, placed };
+};
+
+/**
+ * The other instances that share frames with the instance `id`, and which of the two is drawn on top there:
+ * the one listed first in the project (the engine writes its tracks first, and tracks listed first are on top).
+ * Both keep their sound. Instances that meet end to start share no frame.
+ * @param {{ id: string, start: number, end: number }[]} instances in the project's order
+ * @returns {{ id: string, from: number, to: number, frames: number, onTop: string }[]}
+ */
+export const overlapsOf = (instances, id) => {
+  const at = instances.findIndex((i) => i.id === id);
+  if (at < 0) return [];
+  const mine = instances[at];
+  const out = [];
+  instances.forEach((other, n) => {
+    if (n === at) return;
+    const from = Math.max(mine.start, other.start);
+    const to = Math.min(mine.end, other.end);
+    if (to > from) out.push({ id: other.id, from, to, frames: to - from, onTop: n < at ? other.id : mine.id });
+  });
+  return out;
 };
 
 // ———————————————————————————————————————— what a change would do ————————————————————————————————————————

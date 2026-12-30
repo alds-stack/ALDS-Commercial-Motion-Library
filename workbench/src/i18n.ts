@@ -431,6 +431,11 @@ const EN = {
   "alds.start.unopened.dismiss": "Close",
   "alds.start.unopened.discard": "Discard it and save from now on",
   "alds.start.unopened.discardConfirm": "Discard the saved project that could not be opened? Its text has not been downloaded and will be overwritten by the next save.",
+  "alds.new.defaultName": "Untitled commercial",
+  "alds.library.refused.scenes": "The scene was not added, because the project could not be drawn with it:",
+  "alds.library.refused.files": "The scene was not added, because files it needs are not on this Workbench:",
+  "alds.library.refused.changed": "The project changed while the scene's files were being checked, so nothing was added. Add the scene again.",
+  "alds.library.refused.noInstance": "That scene is no longer in the project.",
 } as const;
 
 export type StringKey = keyof typeof EN;
@@ -823,6 +828,11 @@ const ZH: Record<StringKey, string> = {
   "alds.start.unopened.dismiss": "关闭",
   "alds.start.unopened.discard": "放弃它并恢复保存",
   "alds.start.unopened.discardConfirm": "放弃这个无法打开的已保存工程？它的文本尚未下载，下次保存时将被覆盖。",
+  "alds.new.defaultName": "未命名广告",
+  "alds.library.refused.scenes": "场景未添加，因为加入后项目无法绘制：",
+  "alds.library.refused.files": "场景未添加，因为它需要的文件不在此 Workbench 中：",
+  "alds.library.refused.changed": "检查场景文件期间项目发生了变化，因此没有添加任何内容。请重新添加场景。",
+  "alds.library.refused.noInstance": "该场景已不在项目中。",
 };
 
 const RU: Record<StringKey, string> = {
@@ -1215,6 +1225,11 @@ const RU: Record<StringKey, string> = {
   "alds.start.unopened.dismiss": "Закрыть",
   "alds.start.unopened.discard": "Отказаться от него и сохранять дальше",
   "alds.start.unopened.discardConfirm": "Отказаться от сохранённого проекта, который не удалось открыть? Его текст не скачан и будет затёрт следующим сохранением.",
+  "alds.new.defaultName": "Новый ролик",
+  "alds.library.refused.scenes": "Сцена не добавлена: с ней проект нельзя отрисовать:",
+  "alds.library.refused.files": "Сцена не добавлена: нужных ей файлов нет в этом Workbench:",
+  "alds.library.refused.changed": "Пока проверялись файлы сцены, проект изменился, поэтому ничего не добавлено. Добавьте сцену ещё раз.",
+  "alds.library.refused.noInstance": "Этой сцены больше нет в проекте.",
 };
 
 export const STRINGS: Record<Locale, Record<StringKey, string>> = { en: EN, zh: ZH, ru: RU };

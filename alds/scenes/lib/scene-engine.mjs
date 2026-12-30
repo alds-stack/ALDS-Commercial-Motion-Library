@@ -357,6 +357,10 @@ const structuralProblems = (def) => {
   if (def.fps !== SCENE_FPS) say(`"fps" must be ${SCENE_FPS}: the presets a scene is made of count time at ${SCENE_FPS} frames per second`);
   if (!isInt(def.durationInFrames) || def.durationInFrames <= 0) say(`"durationInFrames" must be a whole number of frames`);
   if (!Array.isArray(def.tracks) || !def.tracks.length) say(`"tracks" must hold at least one track`);
+  // Phase 3B.1C, both optional and for people, not for the picture: the frame a library shows as the scene's
+  // still, and whether the scene paints the whole frame (it then hides whatever scene lies under it).
+  if (def.posterFrame !== undefined && (!isInt(def.posterFrame) || def.posterFrame < 0 || (isInt(def.durationInFrames) && def.posterFrame >= def.durationInFrames))) say(`"posterFrame" must be a frame of the scene (0 to its last frame)`);
+  if (def.fillsFrame !== undefined && typeof def.fillsFrame !== "boolean") say(`"fillsFrame" must be true or false`);
   if (out.length) return out;
 
   const trackIds = new Set();
@@ -594,7 +598,14 @@ export const sceneEvents = (def, parameters = {}) => {
 export const hasSceneInstances = (project) => Array.isArray(project?.scenes) && project.scenes.length > 0;
 
 /** Everything a scene instance in a project can hold. */
-const INSTANCE_KEYS = ["id", "scene", "sceneVersion", "start", "parameters", "sound", "cues"];
+const INSTANCE_KEYS = ["id", "scene", "sceneVersion", "name", "start", "parameters", "sound", "cues"];
+/**
+ * Phase 3B.1C: the longest name an instance can carry. A name is what a person calls this use of the scene
+ * ("Opening Product Reveal"). It is shown in an editor and in reports and nowhere else: nothing that is drawn,
+ * heard or timed reads it, and no id is made from it.
+ */
+export const INSTANCE_NAME_MAX = 60;
+const isInstanceName = (v) => isStr(v) && v.trim().length > 0 && v.length <= INSTANCE_NAME_MAX && !/[\u0000-\u001f\u007f]/.test(v);
 
 /** What a caller that only understands plain projects says when it is handed an unresolved one. */
 export const UNRESOLVED_SCENES = "This project holds scene instances that have not been resolved into tracks and clips. Resolve it first (alds/scenes/lib/scene-files.mjs, resolveSceneProject).";
@@ -706,6 +717,7 @@ export function resolveProjectScenes(project, getScene, options = {}) {
     if (instance.sound !== undefined && instance.sound !== "cues" && instance.sound !== "regenerate") shape.push(`"sound" is "cues" or "regenerate"`);
     if (instance.cues !== undefined && !isObj(instance.cues)) shape.push(`"cues" must be an object`);
     if (instance.sceneVersion !== undefined && !isInt(instance.sceneVersion)) shape.push(`"sceneVersion" must be a whole number`);
+    if (instance.name !== undefined && !isInstanceName(instance.name)) shape.push(`"name" must be one line of text, 1 to ${INSTANCE_NAME_MAX} characters`);
     // A setting that is not one of an instance's own would be ignored without a word: the file would open and
     // render as if it were not there. The commonest case has its own sentence: scenes written into an instance.
     if (instance.scenes !== undefined) shape.push("it holds scenes of its own. Scenes inside scenes are not supported in this version");
@@ -818,6 +830,7 @@ export function resolveProjectScenes(project, getScene, options = {}) {
     for (const a of list(def.assets)) assets.push({ file: a.file, kind: a.kind ?? "file", instance: instance.id });
     instances.push({
       id: instance.id,
+      ...(instance.name !== undefined ? { name: instance.name } : {}),
       scene: def.id,
       sceneVersion: def.version,
       start,
