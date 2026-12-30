@@ -1166,7 +1166,9 @@ await check(10, "removing the last scene leaves a working, empty project; text i
   await s.page.waitForTimeout(300);
   const kept = await saved(s);
   expect(!("scenes" in kept) && same(kept.tracks, []), `after the last removal: ${JSON.stringify(kept).slice(0, 200)}`);
-  expect((await s.page.locator(".scene-row").count()) === 0 && (await s.page.locator(".alds-scene-stop").count()) === 0, "the editor shows a scene row or an error");
+  expect((await s.page.locator("[data-scene-instance]").count()) === 0 && (await s.page.locator(".alds-scene-stop").count()) === 0, "the editor shows a scene block or an error");
+  // Phase 3B.1C: a commercial with nothing in it keeps one empty Scenes row that says where scenes go
+  expect((await s.page.locator(".scene-row:not([data-scene-row-empty])").count()) === 0, "a scene row with content is still shown");
   expect(same(kept.brand, proofJson("proof-e-hook-reveal").brand), "the project's brand changed");
   await undoButton(s).click();
   expect((await blocks(s)).length === 1, "Undo did not bring the scene back");

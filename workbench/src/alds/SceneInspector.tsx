@@ -326,7 +326,7 @@ const NameControl: React.FC<{ id: string; name: string | undefined; sceneName: s
     renameScene(id, text);
   };
   return (
-    <div className="scene-setting" data-scene-setting="@name">
+    <div className="scene-setting">
       <div className="scene-setting-head">
         <label className="scene-setting-label" htmlFor="scene-name-field">
           {t("alds.scene.name")}
