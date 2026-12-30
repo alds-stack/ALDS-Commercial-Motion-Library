@@ -14,6 +14,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { syncBuiltinESMExports } from "node:module";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -72,7 +73,7 @@ if (act.holdAfter !== undefined) {
   }
   if (sequence) for (let i = stopAt; i < frames; i++) frame(i);
 }
-if (!sequence) fs.writeFileSync(output, act.bytes ? Buffer.from(act.bytes, "base64") : project.name + " finished");
+if (!sequence && !act.writeNothing) fs.writeFileSync(output, act.bytes ? Buffer.from(act.bytes, "base64") : project.name + " finished");
 note("done");
 `;
 // The card index step: fails when <root>/gen-index.fail exists, printing that file.
@@ -334,6 +335,18 @@ test("a failed render leaves the previous MP4, its sheet and the previous PNG se
     assert.deepEqual(snapshot(fx.out), PREVIOUS, `${args[1] ?? "mp4"}: the partly written render was thrown away, the previous outputs are intact`);
   }
   assert.equal(renders(fx, "start").length, 2, "both renders really started and wrote part of their output");
+  assert.deepEqual(leftBehind(fx), NOTHING);
+});
+
+test("a render that ends without an output is reported as a failure, and the previous output stays", async (t) => {
+  const fx = renderFixture(t);
+  const file = projectFile(fx, "projects", "promo", "Silent", { writeNothing: true });
+  seed(fx, { "promo.png": "previous still" });
+  const r = await run(fx, [file, "--format=still"]);
+  assert.equal(renders(fx, "done").length, 1, "the renderer itself reported success");
+  assert.equal(r.code, 1, `the script does not: ${r.out}${r.err}`);
+  assert.match(r.err, /promo\.png was not written: the render left no output/);
+  assert.deepEqual(snapshot(fx.out), { "promo.png": "previous still" });
   assert.deepEqual(leftBehind(fx), NOTHING);
 });
 
@@ -632,6 +645,84 @@ test("render-output: an output that cannot be replaced is kept, and the finished
   assert.equal(keptSeq.kept, path.join(dir, "seq.new"));
   seq.release();
   assert.deepEqual(snapshot(dir), { "promo.mp4": "previous", "promo.new.mp4": "new", "seq/element-00.png": "previous 0", "seq.new/element-00.png": "new 0" });
+});
+
+test("render-output: a new sequence that cannot be moved into place never costs the previous one", async (t) => {
+  const { claimOutput } = await loadOutput();
+  const dir = tmpDir(t);
+  const frames = path.join(dir, "seq");
+  const locked = () => {
+    throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" });
+  };
+  const previousSequence = () => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(frames, { recursive: true });
+    fs.writeFileSync(path.join(frames, "element-00.png"), "previous 0");
+  };
+  const render = (job) => {
+    fs.mkdirSync(job.staged);
+    fs.writeFileSync(path.join(job.staged, "element-00.png"), "new 0");
+  };
+
+  // The previous sequence has been moved aside; then the new one cannot be moved in (Windows: one of its
+  // files is still open). The previous one goes back to its place and the new one is kept beside it.
+  previousSequence();
+  const stuck = claimOutput(frames, { label: "second step fails", retryDelayMs: 1, rename: (from, to) => (to === frames && path.basename(from) === "out" ? locked() : fs.renameSync(from, to)) });
+  render(stuck);
+  const kept = stuck.publish();
+  assert.equal(kept.ok, false);
+  assert.equal(kept.kept, path.join(dir, "seq.new"));
+  assert.match(kept.message, /seq could not be replaced \(EPERM/);
+  stuck.release();
+  assert.deepEqual(snapshot(dir), { "seq/element-00.png": "previous 0", "seq.new/element-00.png": "new 0" });
+
+  // Nothing can be moved to the output's place at all, so the previous sequence cannot go back either. Its only
+  // copy is in the working folder: the message says so, and the folder is not removed when the job ends.
+  previousSequence();
+  const worse = claimOutput(frames, { label: "no step works", retryDelayMs: 1, rename: (from, to) => (to === frames ? locked() : fs.renameSync(from, to)) });
+  render(worse);
+  const stranded = worse.publish();
+  assert.equal(stranded.ok, false);
+  assert.ok(stranded.message.includes(path.join(worse.folder, "previous")), `the message names where the previous sequence is: ${stranded.message}`);
+  worse.release();
+  assert.equal(fs.readFileSync(path.join(worse.folder, "previous", "element-00.png"), "utf8"), "previous 0", "the only copy of the previous sequence outlives the job");
+  // the next render of that output puts it back before it starts
+  const next = claimOutput(frames, { label: "next render" });
+  assert.equal(next.ok, true, next.message);
+  next.release();
+  assert.deepEqual(snapshot(dir), { "seq/element-00.png": "previous 0" });
+});
+
+test("render-output: a dead job's folder that is still in use is reported as that, and removed once it can be", async (t) => {
+  const { claimOutput } = await loadOutput();
+  const dir = tmpDir(t);
+  const video = path.join(dir, "promo.mp4");
+  const dead = foreignJob(dir, "promo.mp4", { pid: deadPid() }, { "out.mp4": "partial" });
+  // Windows: the job was ended but the renderer it had started still writes there, so the folder cannot be moved
+  const realRename = fs.renameSync;
+  fs.renameSync = (from, to) => {
+    if (from === dead) throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" });
+    return realRename(from, to);
+  };
+  syncBuiltinESMExports();
+  let refused;
+  try {
+    refused = claimOutput(video, { label: "mine" });
+  } finally {
+    fs.renameSync = realRename;
+    syncBuiltinESMExports();
+  }
+  assert.equal(refused.ok, false);
+  assert.equal(refused.busy, false, "no live job holds it, so another output name is not the advice");
+  assert.match(refused.message, /promo\.mp4-rendering was left by a render that has ended/);
+  assert.match(refused.message, /still in use/);
+  assert.doesNotMatch(refused.message, /no record/, "it does hold a record: of a job that has ended");
+  assert.equal(fs.readFileSync(path.join(dead, "out.mp4"), "utf8"), "partial", "nothing in it was touched");
+  // once nothing holds it any more, the next claim removes it and goes ahead
+  const next = claimOutput(video, { label: "mine" });
+  assert.equal(next.ok, true, next.message);
+  next.release();
+  assert.deepEqual(snapshot(dir), {});
 });
 
 test("render-output: what a dead job left is removed by the next claim in that folder; what a live job holds, or what is not a job's, is not", async (t) => {

@@ -89,6 +89,9 @@ const clearAbandoned = (dir) => {
 
 const describeHolder = (final, folder) => {
   const state = stateOf(folder);
+  // its job has ended, yet clearAbandoned() could not move it away: on Windows that means a file in it is open
+  if (state.kind === "abandoned")
+    return `${folder} was left by a render that has ended, and it could not be removed yet: something in it is still in use (a renderer that is still running, or a program that has one of its files open). Wait until that has finished or close it, then start this render again.`;
   if (state.kind !== "live")
     return `${folder} is in the way: it holds no record of a running render, so it was not touched. Move or delete it, then start this render again.`;
   const o = state.owner;

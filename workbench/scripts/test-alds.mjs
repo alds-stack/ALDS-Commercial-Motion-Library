@@ -1606,6 +1606,12 @@ test("Audio start: the corrected copy is checked before it replaces the export, 
     // or stores a field somewhere else in the file, damaging what was there
     "a field landed in the wrong place": (real) => (fd, buf, offset, length, position) =>
       real(fd, buf, offset, length, ++writes === 4 ? 40 : position),
+    // or stores more than was written: the four numbers are right, but the copy is longer than the export
+    // (the extra bytes are an empty "free" box, so the copy still reads as a correct MP4)
+    "the copy is longer than the export": (real) => (fd, buf, offset, length, position) => {
+      if (++writes === 4) real(fd, Buffer.from([0, 0, 0, 8, 0x66, 0x72, 0x65, 0x65]), 0, 8, rendered.length);
+      return real(fd, buf, offset, length, position);
+    },
   };
   let writes = 0;
   for (const [why, writeSync] of Object.entries(lies)) {
@@ -1661,13 +1667,14 @@ test("Audio start: an export that cannot be replaced is left as rendered; a shor
   assertUntouched(t, other, rendered, failed, "replace-failed", "the folder is read-only");
 });
 
-test("Audio start: the transaction changes nothing about a successful correction, and the export policy reports a failed one", { skip: process.platform === "win32" && "file modes" }, (t) => {
+test("Audio start: the transaction changes nothing about a successful correction, and the export policy reports a failed one", (t) => {
   const rendered = renderedExport();
   const file = tmpMp4(t, rendered);
-  fs.chmodSync(file, 0o640);
+  const modes = process.platform !== "win32"; // Windows keeps no such permission bits
+  if (modes) fs.chmodSync(file, 0o640);
   assert.equal(audioSync.applyAacStartFix(file, 2048).status, "corrected");
   assert.deepEqual(fs.readFileSync(file), correctedBytes(t, rendered), "exactly the four planned numbers, as before");
-  assert.equal(fs.statSync(file).mode & 0o777, 0o640, "the corrected export keeps the file permissions of the rendered one");
+  if (modes) assert.equal(fs.statSync(file).mode & 0o777, 0o640, "the corrected export keeps the file permissions of the rendered one");
   assert.deepEqual(fs.readdirSync(path.dirname(file)), ["export.mp4"]);
 
   // through the export policy (what the Workbench and the render scripts call): the failure is reported, the file kept
