@@ -343,7 +343,8 @@ const NameControl: React.FC<{ id: string; name: string | undefined; sceneName: s
         onChange={(e) => setTyped(e.target.value)}
         onBlur={keep}
         onKeyDown={(e) => {
-          if (e.key === "Enter") keep();
+          // Enter keeps the name and leaves the field, so the next key (Ctrl+D, Delete, Space) acts on the scene again
+          if (e.key === "Enter") e.currentTarget.blur();
           else if (e.key === "Escape") setTyped(null);
         }}
       />

@@ -689,6 +689,18 @@ test("Ctrl+D and Command+D duplicate the selected scene, a selected clip as befo
   assert.equal(press({ ctrlKey: true, target: { tagName: "INPUT", type: "range" } }, { selectedSceneId: "a" }), "duplicate-scene", "a slider holds no text");
 });
 
+test("after a number was typed in a setting, Ctrl+D still duplicates the scene; where words are typed the key stays with the field", () => {
+  const e = openEditor();
+  const keys = e.load(path.join(wb, "src/alds/scene-keys.ts"));
+  const press = (target) => keys.duplicateKeyAction({ key: "d", ctrlKey: true, target }, { selectedSceneId: "a", selectedClipId: null });
+  assert.equal(press({ tagName: "INPUT", type: "number" }), "duplicate-scene", "a number field: Ctrl+D edits nothing in it");
+  assert.equal(press({ tagName: "SELECT" }), "duplicate-scene", "a list");
+  assert.equal(press({ tagName: "BUTTON" }), "duplicate-scene", "a button that still has the keyboard after a click");
+  for (const type of ["text", "search", "url", "email", "password", "tel", ""]) assert.equal(press({ tagName: "INPUT", type }), null, `an input of type "${type}"`);
+  assert.equal(press({ tagName: "TEXTAREA" }), null, "a text area");
+  assert.equal(press({ tagName: "DIV", isContentEditable: true }), null, "editable text on the canvas");
+});
+
 // ———————————————————————————————————————— what a scene file says for the library ————————————————————————————————————————
 
 test("a scene file can say which frame stands for it and that it fills the frame; a wrong value is refused, and neither is needed", () => {

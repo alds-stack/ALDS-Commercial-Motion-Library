@@ -259,7 +259,8 @@ export const App: React.FC = () => {
       const undoKey = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey);
       // ALDS Phase 3B.1C: so does Duplicate (Ctrl/Command+D): a slider that was just used must not swallow it
       const dupKey = e.key.toLowerCase() === "d" && (e.metaKey || e.ctrlKey);
-      if (isEditable(e.target) && !((undoKey || dupKey) && !holdsText(e.target))) return;
+      // Ctrl/Command+D always reaches duplicateKeyAction, which leaves the key to a field where words are typed
+      if (isEditable(e.target) && !dupKey && !(undoKey && !holdsText(e.target))) return;
       const s = useStore.getState();
       if (e.key === " ") {
         e.preventDefault();

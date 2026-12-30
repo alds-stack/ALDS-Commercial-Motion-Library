@@ -40,14 +40,16 @@ export const sceneKeyAction = (e: { key: string; target: unknown }, state: { sel
 /**
  * Phase 3B.1C: what Ctrl+D / Command+D means. The selected scene is duplicated; a selected clip is duplicated
  * as it always was; with neither, nothing happens ("nothing": the key is still kept from the browser, whose
- * own Ctrl+D adds a bookmark). null: not this key, or the keyboard is in a field where text is typed.
+ * own Ctrl+D adds a bookmark). null: not this key, or the keyboard is in a field where words are typed.
  */
 export const duplicateKeyAction = (
   e: { key: string; metaKey?: boolean; ctrlKey?: boolean; target: unknown },
   state: { selectedSceneId: string | null; selectedClipId: string | null },
 ): "duplicate-scene" | "duplicate-clip" | "nothing" | null => {
   if (String(e.key).toLowerCase() !== "d" || !(e.metaKey || e.ctrlKey)) return null;
-  if (holdsText(e.target)) return null;
+  // Where words are typed the key stays with the field. A number field is not such a place: the key edits
+  // nothing in it, and the keyboard is still there after a value was typed and kept with Enter.
+  if (holdsText(e.target) && String(asTarget(e.target)?.type ?? "").toLowerCase() !== "number") return null;
   if (state.selectedSceneId !== null) return "duplicate-scene";
   return state.selectedClipId !== null ? "duplicate-clip" : "nothing";
 };
