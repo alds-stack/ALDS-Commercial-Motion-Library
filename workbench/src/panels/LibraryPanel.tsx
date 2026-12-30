@@ -5,6 +5,7 @@ import { cardFps, cardSize } from "../cards/types";
 // ALDS: brand-aware card props + the ALDS commercial workspace tab
 import { cardProps } from "../alds/bridge";
 import { AldsPanel, type AldsSub } from "../alds/AldsPanel";
+import { useSceneUi } from "../alds/scene-ui";
 import { CARD_LIST } from "../cards/registry";
 import { DEMO_CATEGORIES } from "../cards/demoCards";
 import { MANIFEST } from "../cards/projectCards";
@@ -161,6 +162,13 @@ export const LibraryPanel: React.FC = () => {
   const setPreview = useStore((s) => s.setPreview);
   const [tab, setTab] = useState<TabId>(PROJ_LINKED ? "media" : "alds");
   const [aldsSub, setAldsSub] = useState<AldsSub>("presets"); // ALDS: sub-tab, shared with the footer hint
+  // ALDS Phase 3B.1C: "Browse scenes" (the empty commercial, the top bar) shows the Scenes library here
+  const libraryAsked = useSceneUi((s) => s.libraryAsked);
+  useEffect(() => {
+    if (!libraryAsked) return;
+    setTab("alds");
+    setAldsSub("scenes");
+  }, [libraryAsked]);
   // ALDS: search across the motion library (name / summary / category)
   const [motionQuery, setMotionQuery] = useState("");
   // 折叠分组默认收起，点击标题展开
@@ -401,7 +409,7 @@ export const LibraryPanel: React.FC = () => {
       </div>
 
       <div className="lib-foot dim">
-        {tab === "alds" ? t(aldsSub === "references" ? "alds.foot.references" : "alds.foot") : tab === 'themes' ? t("lib.foot.themes") : <>
+        {tab === "alds" ? t(aldsSub === "references" ? "alds.foot.references" : aldsSub === "scenes" ? "alds.foot.scenes" : "alds.foot") : tab === 'themes' ? t("lib.foot.themes") : <>
         {t("lib.foot.cards", { n: motionCards.length, m: motionCards.filter((c) => c.schema.length > 0).length })}
         {t("lib.foot.sfx", { n: projectAudio.length })}
         {PROJ_LINKED && PROJ_HAS_MANIFEST ? t("lib.foot.units", { n: projectCards.length }) : ""}

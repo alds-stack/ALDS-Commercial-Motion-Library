@@ -12,7 +12,7 @@
 // files a scene needs) before it becomes the project, and then it is one undo step. A change that fails a
 // check changes nothing: not the project, not the undo history, not what is saved.
 import { validateSceneDefinition, resolveProjectScenes } from "@alds/scenes/lib/scene-engine.mjs";
-import { contentEnd, overlapsOf, sceneFit, withDuplicate, withName, withNewInstance } from "@alds/scenes/lib/scene-edit.mjs";
+import { contentEnd, instanceLabel, overlapsOf, sceneFit, withDuplicate, withName, withNewInstance } from "@alds/scenes/lib/scene-edit.mjs";
 import type { SceneOverlap } from "@alds/scenes/lib/scene-edit.mjs";
 import { sceneAssetLines } from "@alds/scenes/lib/scene-report.mjs";
 import { ALDS_SCENES } from "@alds/src/scenes";
@@ -220,4 +220,44 @@ export const duplicateScene = async (id: string, options: SceneActionOptions = {
 export const renameScene = (id: string, name: string): boolean => {
   const s = useStore.getState();
   return s.commitScene(withName(s.project, id, name));
+};
+
+// ———————————————————————————————————————— what to say about it ————————————————————————————————————————
+
+const secs = (frames: number, fps: number) => (frames / (fps > 0 ? fps : 30)).toFixed(2);
+const fillsFrame = (project: ProjectData, id: string): boolean => {
+  const instance = project.scenes?.find((i) => i.id === id);
+  return !!instance && (sceneDefinition(instance.scene) as { fillsFrame?: unknown } | undefined)?.fillsFrame === true;
+};
+
+/**
+ * What an instance is called in a sentence: the name a person gave it, in quotes; without one, its scene's name
+ * and its id, because two instances of one scene share the scene's name.
+ */
+export const calledName = (project: ProjectData, id: string): string => {
+  const instance = project.scenes?.find((i) => i.id === id);
+  if (!instance) return `"${id}"`;
+  return typeof instance.name === "string" && instance.name.trim() ? `"${instance.name}"` : `"${instanceLabel(instance, sceneDefinition(instance.scene))}" (${id})`;
+};
+
+/**
+ * In sentences: the scenes an instance shares frames with, which of the two is drawn on top, and whether the one
+ * on top hides the other (a scene that fills the frame does). Empty when it shares no frame.
+ */
+export const overlapLines = (project: ProjectData, id: string, overlaps: SceneOverlap[] = sceneOverlaps(sceneView(project), id)): string[] => {
+  if (!overlaps.length) return [];
+  const lines = overlaps.map((o) => {
+    const words = { other: calledName(project, o.id), from: o.from, to: o.to, seconds: secs(o.frames, project.fps) };
+    const mineOnTop = o.onTop === id;
+    return [t(mineOnTop ? "alds.library.overlap.over" : "alds.library.overlap.under", words), fillsFrame(project, o.onTop) ? t(mineOnTop ? "alds.library.overlap.hides" : "alds.library.overlap.hidden", words) : ""].filter(Boolean).join(" ");
+  });
+  return [...lines, t("alds.library.overlap.keep")];
+};
+
+/** What to tell the person after adding or duplicating: where the scene went, then anything it shares frames with; or why nothing happened. */
+export const outcomeLines = (kind: "added" | "duplicated", outcome: SceneOutcome, project: ProjectData): string[] => {
+  if (!outcome.ok) return outcome.reasons;
+  const words = { name: calledName(project, outcome.id), seconds: secs(outcome.start, project.fps), frame: outcome.start };
+  const head = kind === "added" ? t("alds.library.added", words) : t(outcome.placed === "end" ? "alds.library.duplicated.end" : "alds.library.duplicated.after", words);
+  return [head, ...overlapLines(project, outcome.id, outcome.overlaps)];
 };

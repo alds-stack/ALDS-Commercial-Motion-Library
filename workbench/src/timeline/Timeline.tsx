@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { projectDuration, shownProject, useStore } from "../store";
 import { Ruler } from "./Ruler";
 import { ClipView } from "./ClipView";
@@ -7,6 +7,10 @@ import { useT, useTx } from "../i18n";
 // ALDS Phase 3B.1A: the project in the store is the source; scenes are drawn from what they resolve to
 import { sceneBlocks, sceneView } from "../alds/scenes";
 import { SceneRows } from "../alds/SceneTimeline";
+// ALDS Phase 3B.1C: a scene dropped from the library, a scene duplicated, the real length of the commercial
+import { snapEdges, snapStart } from "@alds/scenes/lib/scene-edit.mjs";
+import { commercialLength, sceneOverlaps } from "../alds/scene-library";
+import { addSceneHere, duplicateSceneHere, SCENE_MIME, useSceneUi } from "../alds/scene-ui";
 
 const HEADER_W = 140;
 
@@ -48,6 +52,38 @@ export const Timeline: React.FC = () => {
   const contentW = Math.ceil(duration * ppf) + 240;
   const laneRefs = useRef(new Map<string, HTMLDivElement>());
   const scrollerRef = useRef<HTMLDivElement>(null);
+
+  // ALDS Phase 3B.1C: the commercial's own length (what is exported); `duration` above has room after it
+  const content = commercialLength(project);
+  const seconds = (frames: number) => (frames / project.fps).toFixed(2);
+  const blocks = sceneBlocks(view);
+  const overlapping = new Set(blocks.filter((b) => sceneOverlaps(view, b.id).length > 0).map((b) => b.id));
+  // a scene dragged from the Scenes library: where it would start if it were let go here
+  const draggedScene = useSceneUi((s) => s.dragging);
+  const [sceneDrop, setSceneDrop] = useState<{ frame: number; snapped: boolean } | null>(null);
+  useEffect(() => {
+    if (!draggedScene) setSceneDrop(null);
+  }, [draggedScene]);
+  const dropFrame = (e: React.DragEvent<HTMLDivElement>) => {
+    const s = useStore.getState();
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left - HEADER_W;
+    const edges = snapEdges(s.project, sceneView(s.project).instances, "", s.playhead);
+    const landed = snapStart(x / s.pxPerFrame, draggedScene?.duration ?? 1, e.altKey ? [] : edges, 6 / s.pxPerFrame);
+    return { frame: landed.start, snapped: landed.snappedTo !== null };
+  };
+  // the block that was just added or duplicated is brought into view
+  const reveal = useSceneUi((s) => s.reveal);
+  useEffect(() => {
+    const sc = scrollerRef.current;
+    if (!reveal || !sc) return;
+    const el = [...sc.querySelectorAll<HTMLElement>("[data-scene-instance]")].find((b) => b.dataset.sceneInstance === reveal.id);
+    if (!el) return;
+    const s = sc.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    if (b.left < s.left + HEADER_W + 8 || b.right > s.right - 8) sc.scrollLeft += b.left - (s.left + HEADER_W + 24);
+    if (b.bottom > s.bottom) sc.scrollTop += b.bottom - s.bottom + 6;
+    else if (b.top < s.top + 26) sc.scrollTop -= s.top + 26 - b.top;
+  }, [reveal]);
 
   const trackIdAt = (clientY: number): string | null => {
     for (const [id, el] of laneRefs.current) {
@@ -139,11 +175,13 @@ export const Timeline: React.FC = () => {
         >
           {t("tl.split")}
         </button>
+        {/* ALDS Phase 3B.1C: Duplicate also acts on the selected scene; a clip is duplicated as before */}
         <button
           className="btn"
-          disabled={!selectedClipId}
-          title={t("tl.dup.title")}
-          onClick={() => selectedClipId && duplicateClip(selectedClipId)}
+          disabled={!selectedClipId && !selectedSceneId}
+          title={selectedSceneId && !selectedClipId ? t("alds.tl.dup.scene.title") : t("tl.dup.title")}
+          data-tl-duplicate
+          onClick={() => (selectedClipId ? duplicateClip(selectedClipId) : selectedSceneId && void duplicateSceneHere(selectedSceneId))}
         >
           {t("tl.dup")}
         </button>
@@ -159,6 +197,11 @@ export const Timeline: React.FC = () => {
         <button className="btn" onClick={addTrack} title={t("tl.addTrack.title")}>
           {t("tl.addTrack")}
         </button>
+        {/* ALDS Phase 3B.1C: the length that is exported, apart from the length the editor shows */}
+        <span className="tl-length" data-commercial-length={content.frames} title={t("alds.tl.length.title", { frames: content.frames, seconds: seconds(content.frames), preview: seconds(duration) })}>
+          {content.frames > 0 ? t("alds.tl.length", { seconds: seconds(content.frames), frames: content.frames }) : t("alds.tl.length.empty")}
+          <span className="dim"> · {t("alds.tl.length.preview", { seconds: seconds(duration) })}</span>
+        </span>
         <span style={{ marginLeft: "auto" }} />
         <button className="btn" onClick={fit} title={t("tl.fit.title")}>
           {t("tl.fit")}
@@ -176,10 +219,50 @@ export const Timeline: React.FC = () => {
       </div>
 
       <div className="tl-scroller" ref={scrollerRef}>
-        <div className="tl-content" style={{ width: contentW + HEADER_W }}>
+        <div
+          className="tl-content"
+          style={{ width: contentW + HEADER_W }}
+          // ALDS Phase 3B.1C: a scene from the library can be dropped anywhere on the timeline; it starts where it is dropped
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes(SCENE_MIME)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            const sc = scrollerRef.current;
+            if (sc) {
+              const r = sc.getBoundingClientRect();
+              if (e.clientX > r.right - 44) sc.scrollLeft += 14;
+              else if (e.clientX < r.left + HEADER_W + 44) sc.scrollLeft -= 14;
+            }
+            const next = dropFrame(e);
+            setSceneDrop((was) => (was && was.frame === next.frame && was.snapped === next.snapped ? was : next));
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSceneDrop(null);
+          }}
+          onDrop={(e) => {
+            const raw = e.dataTransfer.getData(SCENE_MIME);
+            if (!raw) return;
+            e.preventDefault();
+            const at = dropFrame(e);
+            setSceneDrop(null);
+            useSceneUi.getState().setDragging(null);
+            try {
+              const { sceneId } = JSON.parse(raw) as { sceneId?: unknown };
+              if (typeof sceneId === "string") void addSceneHere(sceneId, { frame: at.frame });
+            } catch {
+              /* not a scene from this library: nothing is added */
+            }
+          }}
+        >
           <div className="tl-ruler-row">
             <div className="tl-corner" style={{ width: HEADER_W }} />
             <Ruler durationFrames={duration} contentW={contentW} />
+            {/* ALDS Phase 3B.1C: where the commercial ends, named in the ruler (it stays in view when the tracks scroll) */}
+            {content.frames > 0 && (
+              <span className="tl-end-label" style={{ left: HEADER_W + content.frames * ppf }} data-content-end-label>
+                {t("alds.tl.end", { seconds: seconds(content.frames) })}
+              </span>
+            )}
           </div>
 
           {project.tracks.map((track) => (
@@ -261,7 +344,17 @@ export const Timeline: React.FC = () => {
           ))}
 
           {/* ALDS: scene instances, one locked block each, below the tracks that draw on top of them */}
-          <SceneRows blocks={sceneBlocks(view)} contentW={contentW} headerW={HEADER_W} />
+          <SceneRows blocks={blocks} contentW={contentW} headerW={HEADER_W} showEmpty={content.frames === 0 || draggedScene !== null} overlapping={overlapping} scroller={scrollerRef} />
+
+          {/* ALDS Phase 3B.1C: where the commercial ends; what is to the right of it is room in the editor, not film */}
+          {content.frames > 0 && (
+            <div className="tl-end" style={{ left: HEADER_W + content.frames * ppf }} data-content-end={content.frames} />
+          )}
+          {sceneDrop && draggedScene && (
+            <div className={`scene-drop-ghost${sceneDrop.snapped ? " snapped" : ""}`} style={{ left: HEADER_W + sceneDrop.frame * ppf, width: Math.max(12, draggedScene.duration * ppf) }} data-scene-drop={sceneDrop.frame}>
+              <span>{t("alds.scene.drop", { seconds: seconds(sceneDrop.frame), frame: sceneDrop.frame })}</span>
+            </div>
+          )}
 
           {dropTop !== null && <div className="track-drop-line" style={{ top: dropTop - 1 }} />}
           <PlayheadLine />

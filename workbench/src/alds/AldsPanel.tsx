@@ -12,6 +12,8 @@ import { CATALOG, searchCatalog, type AldsStatus, type CatalogItem } from "./bri
 import { BrandPanel } from "./BrandPanel";
 // Phase 2A: link-only external references, a separate sub-tab so they are never mistaken for presets
 import { ReferencesPanel } from "./ReferencesPanel";
+// Phase 3B.1C: reusable scenes, a sub-tab of their own: a scene is a whole shot, not a preset and not a project
+import { ScenesPanel } from "./ScenesPanel";
 import { LazyCardLoop } from "../panels/LibraryPanel";
 import { ALDS_COMMERCIALS, ALDS_PROJECTS, commercialEnd } from "@alds/src/index";
 
@@ -183,7 +185,7 @@ const Commercials: React.FC = () => {
   );
 };
 
-export type AldsSub = "presets" | "brand" | "commercials" | "references";
+export type AldsSub = "presets" | "scenes" | "brand" | "commercials" | "references";
 
 /** The sub-tab is owned by LibraryPanel so its footer hint can follow it (references are not previewable). */
 export const AldsPanel: React.FC<{ sub: AldsSub; onSub: (s: AldsSub) => void }> = ({ sub, onSub: setSub }) => {
@@ -191,13 +193,14 @@ export const AldsPanel: React.FC<{ sub: AldsSub; onSub: (s: AldsSub) => void }> 
   return (
     <div className="alds-panel">
       <div className="alds-sub" role="tablist">
-        {(["presets", "brand", "commercials", "references"] as const).map((s) => (
-          <button key={s} role="tab" aria-selected={sub === s} className={`alds-subtab${sub === s ? " on" : ""}`} onClick={() => setSub(s)}>
+        {(["presets", "scenes", "brand", "commercials", "references"] as const).map((s) => (
+          <button key={s} role="tab" aria-selected={sub === s} className={`alds-subtab${sub === s ? " on" : ""}`} data-alds-sub={s} onClick={() => setSub(s)}>
             {t(`alds.sub.${s}` as "alds.sub.presets")}
           </button>
         ))}
       </div>
       {sub === "presets" && <Presets />}
+      {sub === "scenes" && <ScenesPanel />}
       {sub === "brand" && <BrandPanel />}
       {sub === "commercials" && <Commercials />}
       {sub === "references" && <ReferencesPanel />}

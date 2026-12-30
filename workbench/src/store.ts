@@ -150,6 +150,8 @@ export const findClip = (
 export type PreviewItem =
   | { kind: "card"; cardId: string }
   | { kind: "video" | "image" | "audio"; file: string; label: string }
+  // ALDS Phase 3B.1C: a scene of the library, watched on its own before it is added (alds/ScenePreview.tsx)
+  | { kind: "scene"; sceneId: string }
   | null;
 
 interface WorkbenchState {

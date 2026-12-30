@@ -12,7 +12,10 @@ import { openProjectText } from "./alds/open-project";
 import { listSceneErrors, sceneView } from "./alds/scenes";
 import { SceneExportNote, StartupNotice } from "./alds/SceneNotices";
 // ALDS Phase 3B.1B: which keys act on the selected scene, and where they must not
-import { holdsText, sceneKeyAction } from "./alds/scene-keys";
+import { duplicateKeyAction, holdsText, sceneKeyAction } from "./alds/scene-keys";
+// ALDS Phase 3B.1C: a new, empty commercial; a scene duplicated with Ctrl/Command+D
+import { downloadProjectJson, NewCommercialButton, NewCommercialDialog } from "./alds/NewCommercial";
+import { duplicateSceneHere } from "./alds/scene-ui";
 import { seekTo, togglePlay } from "./playerRef";
 import { projectEndFrame } from "./types";
 import { applyLocaleToDocument, LOCALES, useLocale, useT, type Locale } from "./i18n";
@@ -254,7 +257,9 @@ export const App: React.FC = () => {
       // ALDS Phase 3B.1B: Undo and Redo also work with a slider or a color field focused (they hold no text
       // of their own to undo); in a field where text is typed the keys stay with the field, as before.
       const undoKey = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey);
-      if (isEditable(e.target) && !(undoKey && !holdsText(e.target))) return;
+      // ALDS Phase 3B.1C: so does Duplicate (Ctrl/Command+D): a slider that was just used must not swallow it
+      const dupKey = e.key.toLowerCase() === "d" && (e.metaKey || e.ctrlKey);
+      if (isEditable(e.target) && !((undoKey || dupKey) && !holdsText(e.target))) return;
       const s = useStore.getState();
       if (e.key === " ") {
         e.preventDefault();
@@ -265,9 +270,13 @@ export const App: React.FC = () => {
         else if (s.selectedClipId) s.removeClip(s.selectedClipId);
       } else if (e.key.toLowerCase() === "s" && !e.metaKey && !e.ctrlKey) {
         if (s.selectedClipId) s.splitClip(s.selectedClipId, s.playhead);
-      } else if (e.key.toLowerCase() === "d" && (e.metaKey || e.ctrlKey)) {
+      } else if (dupKey) {
+        // ALDS Phase 3B.1C: the selected scene is duplicated; a selected clip is duplicated as it always was
+        const action = duplicateKeyAction(e, s);
+        if (action === null) return;
         e.preventDefault();
-        if (s.selectedClipId) s.duplicateClip(s.selectedClipId);
+        if (action === "duplicate-scene") void duplicateSceneHere(s.selectedSceneId!);
+        else if (action === "duplicate-clip") s.duplicateClip(s.selectedClipId!);
       } else if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         if (e.shiftKey) s.redo();
@@ -284,14 +293,8 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${project.name || "workbench-project"}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  // ALDS Phase 3B.1C: the same function the "new commercial" question offers before it replaces the project
+  const exportJson = () => void downloadProjectJson(project);
 
   // ALDS: every check is made before the current project is replaced (alds/open-project.ts): a file that fails
   // one changes nothing. Phase 3B.1A: projects with scenes open too, as their source.
@@ -306,6 +309,7 @@ export const App: React.FC = () => {
   return (
     <div className="app">
       {unopened && <StartupNotice failure={unopened} onClose={() => setUnopened(null)} />}
+      <NewCommercialDialog />
       <header className="topbar">
         <span className="logo">ShotCraft <b>Workbench</b></span>
         <span className="alds-tag" title={t("alds.tag.title")}>ALDS Commercial</span>
@@ -329,6 +333,7 @@ export const App: React.FC = () => {
         <span className="tl-sep" />
         <FormatSelect />
         <ExportButton />
+        <NewCommercialButton />
         <button className="btn" onClick={exportJson}>{t("exportJson")}</button>
         <button className="btn" onClick={() => fileRef.current?.click()}>{t("import")}</button>
         <button

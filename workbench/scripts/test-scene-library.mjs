@@ -720,3 +720,31 @@ test("each scene of the library has its still where the library looks for it, sm
     assert.ok(bytes.length < 80_000, `${id}: ${bytes.length} bytes`);
   }
 });
+
+// ———————————————————————————————————————— what the editor says after an action ————————————————————————————————————————
+
+test("after adding or duplicating, the editor says where the scene went and, if it shares frames, which scene hides which", async () => {
+  const e = blank(openEditor());
+  const first = await add(e, CAN, "end");
+  assert.deepEqual(e.lib.outcomeLines("added", first, e.state.project), ['Added "Can spin with impact" (can-spin) at 0.00 s (frame 0).']);
+  e.state.setPlayhead(100);
+  const second = await add(e, HOOK, "playhead");
+  const said = e.lib.outcomeLines("added", second, e.state.project);
+  assert.equal(said[0], 'Added "Headline hook into product reveal" (hook-reveal) at 3.33 s (frame 100).');
+  assert.match(said[1], /"Can spin with impact" \(can-spin\) is drawn on top of it from frame 100 to frame 120 \(0\.67 s\)\./);
+  assert.match(said[1], /fills the frame, so this scene cannot be seen there/);
+  assert.match(said[2], /sounds of both still play\. Nothing was moved/);
+  // the same lines, for the inspector, for as long as the two share frames; seen from the scene on top it reads the other way round
+  assert.deepEqual(e.lib.overlapLines(e.state.project, "hook-reveal"), said.slice(1));
+  assert.match(e.lib.overlapLines(e.state.project, "can-spin")[0], /^It is drawn on top of "Headline hook into product reveal" \(hook-reveal\) .* It fills the frame, so .* cannot be seen there\.$/);
+  e.state.commitScene(edit.withStart(e.state.project, "hook-reveal", 120));
+  assert.deepEqual(e.lib.overlapLines(e.state.project, "hook-reveal"), [], "moved apart: nothing to say");
+
+  e.lib.renameScene("hook-reveal", "Opening");
+  const copy = await duplicate(e, "can-spin");
+  assert.match(e.lib.outcomeLines("duplicated", copy, e.state.project)[0], /^The frames right after the original are taken by another scene, so the copy "Can spin with impact copy" was placed at the end of the commercial, at 12\.00 s \(frame 360\)\.$/);
+  const next = await duplicate(e, copy.id);
+  assert.equal(e.lib.outcomeLines("duplicated", next, e.state.project)[0], 'Duplicated as "Can spin with impact copy 2", right after the original, at 16.00 s (frame 480).');
+  assert.deepEqual(e.lib.outcomeLines("added", { ok: false, reasons: ["Because."], overlaps: [] }, e.state.project), ["Because."], "a refusal is said as it is");
+  assert.equal(e.lib.calledName(e.state.project, "hook-reveal"), '"Opening"', "a scene with a name of its own is called by it");
+});
