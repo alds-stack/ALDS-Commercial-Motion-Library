@@ -11,7 +11,8 @@
   compare  decoded picture frame by frame (MD5 of each frame; PSNR of the ones that differ) and decoded sound
            sample by sample
   stems    where each sound cue of a scene report is heard in the decoded sound of the video: the cue's file is
-           found by cross-correlation and its position compared with the frame the cue was placed on
+           found by cross-correlation, inside the span of its own scene instance, and its position compared
+           with the frame the cue was placed on
   flash    the mean brightness of each frame, and the frame on which it jumps most: where the hit flash starts
 
 Nobody listens to anything here. Needs ffmpeg, ffprobe and numpy.
@@ -122,6 +123,10 @@ def stems(video, report, public, only=None) -> list[dict]:
     for inst in data["instances"]:
         if only and inst["id"] != only:
             continue
+        # two instances of one scene play the same files: each one's sounds are looked for inside its own span
+        own = np.zeros_like(mix)
+        a, b = int(inst.get("start", 0) * SR // fps), int(inst.get("end", mix.shape[1] * fps // SR) * SR // fps)
+        own[:, a:b] = mix[:, a:b]
         for cue in inst["cues"]:
             path = Path(public) / cue["file"]
             if not path.exists():
@@ -131,7 +136,7 @@ def stems(video, report, public, only=None) -> list[dict]:
             skip = int(round(cue["inOffset"] * SR / fps))
             stem = stem[:, skip : skip + cue["duration"] * SR // fps] * cue["volume"]
             placed = int(round(round(cue["timelineStart"] * 1000 / fps) / 1000 * SR))  # Remotion starts a clip's sound on a whole millisecond
-            lag, clear = find(mix, stem)
+            lag, clear = find(own, stem)
             rows.append({"instance": inst["id"], "cue": cue["id"], "sync": cue["sync"], "placed_frame": cue["timelineStart"], "placed_sample": placed, "heard_sample": lag,
                          "offset_samples": lag - placed, "offset_ms": round((lag - placed) / SR * 1000, 3), "heard_frame": round(lag / SR * fps, 3), "clarity": round(clear, 3)})
     return rows
