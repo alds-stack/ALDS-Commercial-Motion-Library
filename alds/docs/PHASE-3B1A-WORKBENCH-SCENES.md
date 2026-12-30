@@ -40,14 +40,17 @@ was asked for, and nothing from the out-of-scope list was built.
 | Windows verification | **Blocked** here (Linux container) | required before anything is merged into `main` |
 | GitHub CI on the new pull request | **Blocked** by the workflow's own trigger | the workflow runs only for pull requests into `main`; its test, type-check and build steps were run locally (§11) |
 
-Numbers: 326 automated tests pass (256 before this phase), 0 fail. The browser check has 41
+Numbers: 326 automated tests pass (256 before this phase), 0 fail. The browser check has 42
 passing checks on the development server and 38 on the production build. Six films and one still exported through the Export button are byte-identical to the command-line renders of the same commit.
 
 Three things a reviewer should know before reading further:
 
-1. **A real defect was found by the browser run and fixed.** A scene instance that carried scenes of its own,
-   or any setting an instance does not have, was opened and the extra setting silently ignored. The engine now
-   refuses both and names the instance. This changes the command-line renderer too (same engine).
+1. **Two real defects were found by the browser work and fixed.** (a) A scene instance that carried scenes of
+   its own, or any setting an instance does not have, was opened and the extra setting silently ignored. The
+   engine now refuses both and names the instance. This changes the command-line renderer too (same engine).
+   (b) After an export, the line that says what the export's sound is ("Picture only: …", "6 of its 7 sound
+   effects use approximate timing …") was squeezed to a width of 0 between the top bar's buttons. It is now
+   shown under the top bar, and the browser check fails if it is not readable.
 2. **The sound was measured, never heard.** Placement, loudness and sample values were compared by program.
    Whether a retimed scene sounds right is a listening decision nobody has made.
 3. **Software WebGL is slow here.** A 4 s can scene takes about 180 to 195 s to export on this machine,
@@ -84,7 +87,7 @@ One engine, three callers. No scene logic was copied.
 | `workbench/src/alds/open-project.ts` | Import: parse, read, check the scenes, ask the server whether every needed file exists, and only then replace the project. | Verified |
 | `workbench/scripts/scene-export.mjs` | The export server's step for scene projects (§2.1). | Verified |
 | `workbench/src/alds/scenes-guard.ts` | The render entry refuses a project that still holds scene references, so no caller can render the own tracks and drop the scenes. | Implemented (unit test) |
-| `SceneTimeline.tsx`, `SceneInspector.tsx`, `SceneNotices.tsx` | Locked blocks, the read-only inspector, the preview label, warning lines, the start-up notice. | Verified |
+| `SceneTimeline.tsx`, `SceneInspector.tsx`, `SceneNotices.tsx` | Locked blocks, the read-only inspector, the preview label, warning lines, the start-up notice, the note after an export. | Verified |
 
 Node-only code (`fs`, `process`, child processes) stays in `alds/scenes/lib/scene-files.mjs`,
 `card-library.mjs` and the scripts. The browser bundle imports only the pure engine, the report helpers and
@@ -138,7 +141,7 @@ How the separation is enforced, with the test that fails if it breaks:
 | Timeline | One locked block per instance in a *Scenes* row under the own tracks (§6). | Verified |
 | Inspector | Read-only: scene, version, description, instance, start, length, events with frames, the settings this instance changes, sound status. | Verified |
 | Own clips in a mixed project | Edited, moved, split and undone as always; they snap to scene starts and ends. | Verified |
-| Export | MP4, ProRes, PNG sequence, still, through the existing button. | Verified for MP4 and still; ProRes and PNG sequence **Implemented** (same code path, unit-tested, not rendered for a scene project in this phase) |
+| Export | MP4, ProRes, PNG sequence, still, through the existing button. What the server says about the scenes' sound in the exported file is shown under the top bar until closed. | Verified for MP4 and still; ProRes and PNG sequence **Implemented** (same code path, unit-tested, not rendered for a scene project in this phase) |
 | Languages | English, Chinese and Russian strings for everything new. | Implemented. The Chinese and Russian texts were written by the author of this change and not reviewed by a native speaker |
 
 Not in the editor, on purpose (Deferred): choosing or inserting a scene, changing a scene's settings or
@@ -260,7 +263,7 @@ Playwright was already on this machine and is **not** added to the repository's 
 | 13 | Invalid scene references: 8 kinds of bad file at Import, plus a saved project whose scene is gone at start-up | 9 passed | 9 passed |
 | 14 | Missing artwork: a file that is not on the server; a path outside the public folder | 2 passed | 2 passed |
 | 15 | Sound regeneration the editor cannot do: labelled picture, command shown, MP4 export refused | 1 passed | 1 passed (label, warning and command; the server's refusal can only be checked on the development server) |
-| 16 | Export through the Workbench interface: A, B, C, D, E, mixed as MP4; D with new sound as a still | 7 passed in the comparison run; 3 repeated in the final run (A, E, still) | skipped: the export API is part of the development server; a production build has none |
+| 16 | Export through the Workbench interface: A, B, C, D, E, mixed as MP4; D with new sound as a still | 7 passed in the comparison run; 4 repeated in the final run (A, D, E, still) | skipped: the export API is part of the development server; a production build has none |
 | 17 | Open and edit ordinary projects: bundled can-spin project: select, split, undo, duplicate, delete; the start-up demo | 2 passed | 2 passed |
 | 18 | Browser console errors: collected over the whole run | 1 passed | 1 passed |
 | — | Locked scene block (brief §8): drag, trim, Delete, Backspace, S, Ctrl+D, canvas drag and double-click | 1 passed | 1 passed |
@@ -280,14 +283,18 @@ Limits of this verification, stated plainly:
   They exist without scenes too.
 - **Two faults were in my check script, not in the editor**, and both are fixed in the committed version: it
   read the saved project before the editor's delayed save had settled (10 false failures on the production
-  build in the first run), and it waited 30 s per poll during an export (inflated export times, §10). The
-  table shows the final run of the committed script.
-- The first run of this check is what found the nested-scenes defect described in §1.
+  build in the first run), and it waited 30 s per poll during an export (inflated export times, §10).
+- The first run of this check is what found the nested-scenes defect described in §1. Looking at its
+  screenshots is what found the unreadable export note; the check now measures that note (it failed with
+  "0 px wide, cut off" before the fix).
+- The table shows the final run, made on commit `22d1421` after both fixes.
 
 ## 9. Render comparison
 
 Each project was exported through the Workbench's Export button and rendered from the command line, both from
-commit `dbfa85f`, one after the other on an otherwise idle machine. 3D projects use one browser tab in
+commit `dbfa85f`, one after the other on an otherwise idle machine. The commits after it change the check
+script, this report and where the editor shows the export note; none touches rendering, and the exports
+repeated on the final commit are the same files (see "Repeatability" below). 3D projects use one browser tab in
 both paths.
 
 | Project | Frames | Container (s) | Picture: decoded frames identical | Sound stream | Decoded sound | Loudness (LUFS) | True peak (dBTP) | Whole file |
@@ -327,12 +334,11 @@ The MP4 export of D with new sound was refused (§8, point 15); its still frame 
 *Picture only: the sound of scene "zero" is not in this export.*
 
 Kept separate, as asked: Phase 3B.0 noted that the crane reveal preset rendered one frame of the proof E
-content in one of two variants from run to run. Proof E was rendered four times in this phase (three times
-through the Workbench, once from the command line) and all four files are byte-identical, so the variation did
+content in one of two variants from run to run. Proof E was rendered 5 times in this phase (4 times through the
+Workbench, once from the command line) and all 5 files are byte-identical, so the variation did
 not occur here. It was not investigated further and is not an editor matter.
 
-Repeatability: proof A was exported through the Workbench a second time 80 minutes later, and the still a
-second time; both repeats are byte-identical to the first export and to the command-line render.
+Repeatability: proof A was exported through the Workbench 3 times; proof D was exported through the Workbench 3 times; proof E was exported through the Workbench 4 times; the still of D with new sound was exported through the Workbench 5 times. All 15 of these files are byte-identical to the command-line render of their project; 4 of them were made on the final commit `22d1421`.
 
 The Phase 3B.0 baseline files and evidence were not touched; these renders have their own names
 (`p3b1a-cli-*`) in the ignored output folder.
@@ -353,7 +359,7 @@ How these were measured: summed resident memory of the process tree, sampled two
 Workbench figure is the development server plus everything it started and includes the idle server itself
 (about 210 to 225 MB); the command-line figure is the script plus everything it started. "Finished" for the
 Workbench is the moment the server's render processes are gone. Three exports were also timed in the browser,
-from the click on Export to the download link: 179 s for proof A, 36 s for proof E and 14 s for the still. The editor asks the server once a second.
+from the click on Export to the download link: 188 s for proof A, 180 s for proof D, 31 s for proof E and 12 s for the still. The editor asks the server once a second.
 
 A mistake of mine, for the record: in the first export run my check script waited 30 s on every poll for an
 error button that was not there, so its own click-to-file times were inflated (192 s for A, 66 s for E). The
@@ -367,7 +373,7 @@ activity instead.
 | Import to blocks on the timeline, in the browser (includes asking for the files and hashing sound) | A 427 ms, C 413 ms, E 156 ms, mixed 122 ms |
 | Editor JavaScript heap, demo project | 27 MB |
 | Editor JavaScript heap with a scene project open | A 40 MB, C 41 MB, E 36 MB, mixed 36 MB (the 3D can loads its 3D library) |
-| Production bundle, main chunk | 2,339.64 kB (711.30 kB gzipped); it was 2,262.50 kB (687.34 kB) before this phase: +77 kB, +24 kB gzipped |
+| Production bundle, main chunk | 2,339.92 kB (711.35 kB gzipped); it was 2,262.50 kB (687.34 kB) before this phase: +77 kB, +24 kB gzipped |
 
 Reading: the Workbench and the command line take the same time and memory within the run-to-run spread seen
 here (A, B and D are the same workload and took 178 to 197 s). 3D scenes render in one tab at about 1.5 s per
@@ -465,9 +471,11 @@ Commits on `feature/phase-3b1a-workbench-scenes` (on top of `21939d4`):
 
 | Commit | What |
 |---|---|
-| `dbfa85f` | feat(workbench): open, preview, save and export projects that use scenes (Phase 3B.1A). The implementation, its tests, the README section. All renders of §9 came from this commit |
+| `dbfa85f` | feat(workbench): open, preview, save and export projects that use scenes (Phase 3B.1A). The implementation, its tests, the README section. The comparison renders of §9 came from this commit |
 | `2b1dd75` | test(workbench): browser check waits correctly and can run single points. Check script only |
-| the commit that adds this file | this report |
+| `af5e175` | docs: first version of this report |
+| `22d1421` | fix(workbench): the export note about scene sound is readable. Where the editor shows the note (`App.tsx`, `SceneNotices.tsx`, `styles.css`) and the browser assertion for it. The final browser run of §8 and the regression totals of §11 are from this commit |
+| the commit that updates this file | this report with the final numbers |
 
 | Area | Files |
 |---|---|
@@ -496,7 +504,7 @@ commits. It is not subscribed to. Nothing was merged, force-pushed, rebased or d
 |---|---|---|---|
 | [#5](https://github.com/alds-stack/ALDS-Commercial-Motion-Library/pull/5) | `claude/zealous-davinci-ajhnrm` into `main` | `43b3c25` | draft, unchanged |
 | [#6](https://github.com/alds-stack/ALDS-Commercial-Motion-Library/pull/6) | `feature/phase-3b-scene-proof` into the branch of #5 | `21939d4` | draft, unchanged |
-| [#7](https://github.com/alds-stack/ALDS-Commercial-Motion-Library/pull/7) | `feature/phase-3b1a-workbench-scenes` into the branch of #6 | `2b1dd75`, then the report commit | draft |
+| [#7](https://github.com/alds-stack/ALDS-Commercial-Motion-Library/pull/7) | `feature/phase-3b1a-workbench-scenes` into the branch of #6 | `22d1421`, then the report commit | draft |
 
 `main` is at `d1e42ea`, unchanged.
 
