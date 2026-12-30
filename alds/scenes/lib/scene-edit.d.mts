@@ -32,6 +32,37 @@ export function withStart<P extends WithScenes>(project: P, id: string, start: n
 export function withSound<P extends WithScenes>(project: P, id: string, mode: "cues" | "regenerate"): P;
 export function withoutInstance<P extends WithScenes>(project: P, id: string): P;
 
+// Phase 3B.1C: adding, duplicating, naming
+type Span = Pick<ResolvedInstance, "id" | "start" | "end">;
+type Frame = { width?: number; height?: number; fps?: number };
+type Clips = { tracks?: { id?: string; clips?: { id?: string; start: number; duration: number }[] }[] };
+export const NAME_MAX: number;
+export function newInstanceId(project: WithScenes & Clips, sceneId: string): string;
+export function contentEnd(project: Clips, instances: Pick<ResolvedInstance, "end">[]): number;
+export function sceneFit(project: Frame, def: unknown): { ok: boolean; reasons: string[] };
+export function withNewInstance<P extends WithScenes & Clips>(project: P, def: { id: string; version: number }, start: number): { project: P; id: string };
+export function instanceLabel(instance: Pick<SceneInstance, "name" | "scene"> | undefined, def: unknown): string;
+export function withName<P extends WithScenes>(project: P, id: string, name: string): P;
+export interface Duplicate<P> {
+  project: P;
+  id: string;
+  name: string;
+  start: number;
+  /** "after": right after its original · "end": that room was taken, so at the end of the commercial's content */
+  placed: "after" | "end";
+}
+export function withDuplicate<P extends WithScenes & Clips>(project: P, id: string, instances: Span[], getScene: GetScene): Duplicate<P> | null;
+export interface SceneOverlap {
+  /** the other instance */
+  id: string;
+  from: number;
+  to: number;
+  frames: number;
+  /** the instance that is drawn on top where the two share frames */
+  onTop: string;
+}
+export function overlapsOf(instances: Span[], id: string): SceneOverlap[];
+
 /** ok · approximate (sound follows, inside of some files no longer fits) · picture-only (sound to be made again) · needs-sound (shipped sound cannot follow) · invalid */
 export type EditKind = "ok" | "approximate" | "picture-only" | "needs-sound" | "invalid";
 export interface EditJudgement {

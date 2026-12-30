@@ -686,3 +686,122 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .scene-details { margin-top: 16px; }
 .scene-details > summary { cursor: pointer; list-style-position: inside; }
 
+
+/* —— ALDS Phase 3B.1C: the Scenes library, a new commercial, adding and duplicating scenes —— */
+/* the library: one row per scene: its still (a button that opens the preview) and what its file says of it */
+.scene-library { display: flex; flex-direction: column; gap: 10px; }
+.scene-library > .alds-note { margin-bottom: 0; }
+.scene-entry {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 0 12px;
+  border-top: 1px solid var(--line); white-space: normal; cursor: grab;
+}
+.scene-entry-top { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
+.scene-entry.unusable { cursor: default; }
+.scene-entry.watching .scene-still-button { outline: 2px solid #2BAEB0; outline-offset: 1px; }
+.scene-still-button {
+  display: block; width: 84px; aspect-ratio: 9 / 16; padding: 0; border: 0; border-radius: 7px; overflow: hidden;
+  background: var(--inset); cursor: pointer; align-self: start; box-shadow: 0 0 0 1px var(--line-strong);
+}
+.scene-still-button:hover:not(:disabled) { box-shadow: 0 0 0 2px #2BAEB0; }
+.scene-still-button:disabled { cursor: default; opacity: 0.5; }
+.scene-still { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scene-still.none { display: flex; align-items: center; justify-content: center; padding: 6px; text-align: center; font-size: 10.5px; line-height: 1.35; color: var(--text-dim); }
+.scene-entry-body { min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.45; }
+.scene-entry-name { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--text); }
+.scene-entry-length { margin: 0; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.scene-entry-summary { margin: 0; color: #c9c9cf; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
+.scene-entry-facts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; line-height: 1.45; color: var(--text-dim); }
+.scene-entry-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.scene-entry-actions .btn { padding: 5px 10px; }
+.scene-entry .scene-note { margin-top: 2px; }
+/* ALDS accent on the primary action of scene controls: the editor's blue stays for the transport and upstream panels */
+.scene-entry-actions .btn.primary, .scene-preview-actions .btn.primary, .alds-empty .btn.primary, .alds-dialog .btn.primary {
+  background: linear-gradient(180deg, #33bcbe, #23999b); color: #031112;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 1px 4px rgba(43, 174, 176, 0.35);
+}
+.scene-library :focus-visible, .scene-inspector :focus-visible, .alds-dialog :focus-visible, .alds-empty :focus-visible, .scene-preview-bar :focus-visible, .alds-scene-action :focus-visible {
+  outline: 2px solid #6fe3e5; outline-offset: 2px;
+}
+
+/* the preview of one scene before it is added: its own bar in the place of the transport */
+.transport.scene-preview-bar { height: auto; min-height: 46px; padding: 7px 14px; flex-wrap: wrap; row-gap: 6px; }
+.scene-preview-bar .preview-tag { background: #2BAEB0; color: #031112; flex: none; }
+.scene-preview-note { flex: 1 1 160px; min-width: 0; font-size: 11.5px; line-height: 1.35; }
+.scene-preview-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+
+/* what the last add or duplicate did, under the preview */
+.alds-scene-action {
+  flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; user-select: text;
+  font-size: 12px; line-height: 1.4; background: var(--panel); border-top: 1px solid var(--line); color: #c8f1f1;
+}
+.alds-scene-action > div { flex: 1; min-width: 0; }
+.alds-scene-action p { margin: 0; }
+.alds-scene-action p + p { margin-top: 3px; }
+.alds-scene-action.warn { color: #ffd666; }
+.alds-scene-action.bad { color: #ffc4bf; }
+.alds-scene-action .mini { flex: none; color: var(--text); border: 1px solid var(--line-strong); }
+
+/* an empty commercial: what to do first, over the black frame */
+.alds-empty {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8;
+  width: min(380px, calc(100% - 32px)); padding: 20px 22px; text-align: left; user-select: text;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.alds-empty h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; letter-spacing: -0.1px; }
+.alds-empty p { margin: 0 0 14px; font-size: 12.5px; line-height: 1.55; color: #d4d4da; }
+.alds-empty p.dim { margin: 12px 0 0; font-size: 11.5px; color: var(--text-dim); }
+
+/* the question before a project with work in it is replaced */
+.alds-dialog {
+  width: min(460px, calc(100vw - 32px)); padding: 20px 22px 18px; color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6); user-select: text;
+}
+.alds-dialog::backdrop { background: rgba(5, 6, 8, 0.62); }
+.alds-dialog h2 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+.alds-dialog p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.alds-dialog p.dim { color: #b4b4bb; }
+.alds-dialog-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 12px; }
+.alds-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+/* timeline: the commercial's own length, where it ends, an empty scene row, a scene about to be dropped */
+.tl-length { margin-left: 8px; font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tl-end { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed rgba(111, 227, 229, 0.75); z-index: 2; pointer-events: none; }
+.tl-end-label {
+  position: absolute; top: 1px; margin-left: 3px; padding: 0 5px; pointer-events: none;
+  font-size: 10px; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; color: #031112; background: #6fe3e5; border-radius: 4px;
+}
+.scene-lane-hint { position: sticky; left: 152px; display: inline-block; padding: 0 12px; font-size: 11.5px; line-height: 44px; white-space: nowrap; }
+.scene-drop-ghost {
+  position: absolute; top: 0; bottom: 0; z-index: 5; pointer-events: none;
+  background: rgba(43, 174, 176, 0.16); border-left: 2px solid #2BAEB0; border-right: 1px solid rgba(43, 174, 176, 0.5);
+}
+.scene-drop-ghost span {
+  position: absolute; top: 24px; left: 6px; padding: 3px 8px; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: #0b1a1a; background: #d5f3f3; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.scene-drop-ghost.snapped span { background: #2BAEB0; color: #031112; }
+
+/* inspector: groups that fold, what the sound leaves of a slider, the one-sentence warning */
+button.scene-group-head {
+  display: flex; align-items: center; gap: 7px; width: 100%; margin: 0 0 10px; padding: 0 0 6px; text-align: left; cursor: pointer;
+  background: none; border: 0; border-bottom: 1px solid var(--line); font-family: inherit; text-transform: none;
+}
+button.scene-group-head:hover .scene-group-name { color: var(--text); }
+.scene-chevron { flex: none; transition: transform 0.14s ease-out; }
+.scene-group-head[aria-expanded="true"] .scene-chevron { transform: rotate(90deg); }
+.scene-group-name { flex: 1; min-width: 0; }
+.scene-group-count { flex: none; font-weight: 400; letter-spacing: 0; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+section[data-scene-group-open="no"] > .scene-group-head { margin-bottom: 0; }
+.scene-groups-all { display: flex; justify-content: flex-end; margin-top: 12px; }
+.scene-groups-all .mini { border: 1px solid var(--line-strong); }
+.scene-groups-all + section { margin-top: 6px; }
+.scene-fixed {
+  margin: 0 0 6px; padding: 5px 8px; font-size: 11.5px; line-height: 1.45; border-radius: var(--r-s);
+  color: #ddd2ff; background: rgba(167, 139, 250, 0.1); border: 1px solid rgba(167, 139, 250, 0.38);
+}
+.scene-fixed b { color: #f0eaff; font-weight: 600; }
+.scene-value-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.scene-value-chip { color: var(--text); border: 1px solid var(--line-strong); font-variant-numeric: tabular-nums; }
+.scene-value-chip.on { color: #031112; background: #2BAEB0; border-color: #2BAEB0; font-weight: 600; }
+details.scene-warning > summary { cursor: pointer; list-style-position: inside; }
+.scene-setting input[type="text"]#scene-name-field { width: 100%; }

@@ -43,6 +43,8 @@ try {
 ensureLink(join(publicDir, "bgmlib"), "../../assets/audio/bgm");
 // ALDS: preset fonts / placeholder product art / brand marks → public/alds
 ensureLink(join(publicDir, "alds"), "../../alds/public");
+// ALDS Phase 3B.1C: the Workbench's scene list is written from the files in alds/scenes/ (a new scene file is in the library at once)
+(await import("../../alds/scripts/gen-scene-index.mjs")).writeSceneIndex();
 // 独立命名空间，绝不往用户链接的 public/textures 写入旧截图。
 ensureLink(join(publicDir, "legacy-textures"), "../../demos/_legacy/_textures");
 // demo 纹理兜底：成片工程自己带 public/textures 时以工程为准（不往工程目录里塞东西）

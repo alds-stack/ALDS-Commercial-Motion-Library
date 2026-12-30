@@ -9,6 +9,8 @@
   "height": 1920,
   "fps": 30,
   "durationInFrames": 240,
+  "posterFrame": 64,
+  "fillsFrame": true,
   "groups": [
     "Product artwork",
     "Headline and supporting text",

@@ -9,6 +9,7 @@ import React from "react";
 import { useT } from "../i18n";
 import { resumeSaving, useStore, type StartupFailure } from "../store";
 import { listSceneErrors, type SceneView } from "./scenes";
+import { useSceneUi } from "./scene-ui";
 
 export const SceneStageNotice: React.FC<{ view: SceneView }> = ({ view }) => {
   const t = useT();
@@ -35,11 +36,13 @@ export const SceneWarnings: React.FC<{ view: SceneView }> = ({ view }) => {
   const selectScene = useStore((s) => s.selectScene);
   const lines = view.sound.filter((s) => s.headline !== "none");
   if (!lines.length) return null;
+  // Phase 3B.1C: a scene a person named is called by that name; one without a name keeps its id, which is unique
+  const nameOf = (id: string) => view.instances.find((i) => i.id === id)?.name ?? id;
   return (
     <div className="alds-scene-warnings" role="status">
       {lines.map((s) => (
         <div key={s.instance} className="alds-scene-warning" data-scene-warning={s.headline}>
-          <span>⚠ {t(`alds.scene.warn.${s.headline}` as "alds.scene.warn.mix", { id: `"${s.instance}"`, n: s.timing.approximate.length })}</span>
+          <span>⚠ {t(`alds.scene.warn.${s.headline}` as "alds.scene.warn.mix", { id: `"${nameOf(s.instance)}"`, n: s.timing.approximate.length })}</span>
           <button className="mini" onClick={() => selectScene(s.instance)}>
             {t("alds.scene.warn.details")}
           </button>
@@ -120,3 +123,28 @@ export function SceneExportNote({ text }: { text: string }) {
     </div>
   );
 }
+
+/**
+ * Phase 3B.1C: under the preview, what the last "add" or "duplicate" did: where the scene went, which scene it
+ * shares frames with and which of the two is hidden there, or why nothing was added. It goes away when it is
+ * dismissed and when the project is no longer the one it was said about (an edit, Undo).
+ */
+export const SceneActionNotice: React.FC = () => {
+  const t = useT();
+  const notice = useSceneUi((s) => s.notice);
+  const say = useSceneUi((s) => s.say);
+  const project = useStore((s) => s.project);
+  if (!notice || !notice.lines.length || (notice.tone !== "bad" && notice.project !== project)) return null;
+  return (
+    <div className={`alds-scene-action ${notice.tone}`} role={notice.tone === "bad" ? "alert" : "status"} data-scene-action={notice.tone}>
+      <div>
+        {notice.lines.map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
+      </div>
+      <button className="mini" onClick={() => say(null)}>
+        {t("alds.library.notice.close")}
+      </button>
+    </div>
+  );
+};

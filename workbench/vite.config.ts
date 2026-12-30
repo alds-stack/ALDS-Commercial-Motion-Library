@@ -44,7 +44,17 @@ type ExportJob = {
   audio?: string;
   /** ALDS Phase 3B.1A: what there is to say about the sound of the project's scenes (absent when nothing) */
   scenes?: string;
+  /**
+   * ALDS Phase 3B.1C: the most recent error message of the whole log, and its lines that tell of a WebGL
+   * failure. logTail holds 40 lines; the stack React prints after a message is longer than that.
+   */
+  errorLine?: string;
+  glLines?: string[];
 };
+
+// ALDS Phase 3B.1C: a line of the render log that is an error message. Not a line of Remotion's code frame
+// ("103 │ … new Error(…)"), and not a stack frame, whatever its function is called ("at defaultOnUncaughtError").
+const isErrorMessage = (line: string) => line.includes("Error") && !/^>?\s*\d+\s*[│|]/.test(line) && !/^at\s/.test(line);
 
 /** ALDS: inspect the alpha channel of a finished transparent export with ffmpeg (if installed). */
 const inspectAlpha = (abs: string, isDir: boolean): string => {
@@ -211,6 +221,9 @@ const renderExportPlugin = (): Plugin => {
                 for (const line of lines) {
                   job.lastLine = line.trim();
                   job.logTail = [...job.logTail, line.trim()].slice(-40);
+                  // ALDS Phase 3B.1C: kept for a failed render, whose message is followed by more stack lines than the tail holds
+                  if (isErrorMessage(line.trim())) job.errorLine = line.trim();
+                  if ((job.glLines?.length ?? 0) < 4 && explainWebglFailure([line])) job.glLines = [...(job.glLines ?? []), line.trim()];
                   // Remotion CLI 进度形如 "Rendered 123/5544"，取最后一处 a/b
                   const m = [...line.matchAll(/(\d+)\/(\d+)/g)].pop();
                   if (m && Number(m[2]) > 0) job.progress = Number(m[1]) / Number(m[2]);
@@ -301,11 +314,12 @@ const renderExportPlugin = (): Plugin => {
                     job.status = "error";
                     // 把最有信息量的错误行顶到 UI（否则 lastLine 常是堆栈尾行）
                     // ALDS: skip Remotion's code-frame lines ("103 │ … new Error(…)"), which precede the message
-                    const err = job.logTail.find((l) => l.includes("Error") && !/^>?\s*\d+\s*[│|]/.test(l));
+                    // ALDS Phase 3B.1C: or, when a long stack has pushed the message out of the tail, the message as it was kept
+                    const err = job.logTail.find(isErrorMessage) ?? job.errorLine;
                     if (err) job.lastLine = err;
                     // ALDS: a WebGL project that failed in the graphics environment says so in plain words
                     // (an ALDS stop message, e.g. a missing image, keeps priority)
-                    const glError = webgl && !job.lastLine.includes("ALDS: ") ? explainWebglFailure(job.logTail) : null;
+                    const glError = webgl && !job.lastLine.includes("ALDS: ") ? explainWebglFailure([...(job.glLines ?? []), ...job.logTail]) : null;
                     if (glError) job.lastLine = glError;
                   }
                   dropJob(); // the settings file, and whatever was not published (Remotion CLI 启动时已读完 props，成功失败都不再需要)

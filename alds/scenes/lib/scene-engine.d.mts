@@ -6,6 +6,8 @@ export interface SceneInstance {
   id: string;
   scene: string;
   sceneVersion?: number;
+  /** Phase 3B.1C: what a person calls this use of the scene; one line, 1 to INSTANCE_NAME_MAX characters. Nothing drawn, heard or timed reads it. */
+  name?: string;
   /** timeline frame the scene starts on (default 0) */
   start?: number;
   parameters?: Record<string, unknown>;
@@ -13,6 +15,9 @@ export interface SceneInstance {
   sound?: "cues" | "regenerate";
   cues?: Record<string, { volume?: number; offsetFrames?: number; omit?: boolean }>;
 }
+
+/** The longest name an instance can carry. */
+export const INSTANCE_NAME_MAX: number;
 
 export interface SceneError {
   code: string;
@@ -74,6 +79,8 @@ export interface SceneAsset {
 
 export interface ResolvedInstance {
   id: string;
+  /** the instance's own name, when it has one */
+  name?: string;
   scene: string;
   sceneVersion: number;
   start: number;

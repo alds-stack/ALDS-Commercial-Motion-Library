@@ -995,6 +995,39 @@ test("WebGL policy: the export slot is released on spawn errors and failures; We
   assert.equal(glFail(["Error: Page crashed!", "    at Page._onTargetCrashed"], DOM_PROJECT).lastLine, "Error: Page crashed!");
 });
 
+// —— ALDS Phase 3B.1C: a failed export still says why when a long stack follows the message ——
+// React prints well over 40 stack lines after an error in a component, and the export keeps the last 40 lines of
+// the log. A 3D scene that could not start its WebGL context was reported with the last stack line.
+test("Export failure: the message is reported when more stack lines follow it than the log tail holds", async t => {
+  const h = await exportHarness(t);
+  const stack = Array.from({ length: 170 }, (_, i) => `at commitLayoutEffectOnFiber (node_modules/react-dom/cjs/react-dom-client.production.js:${9000 + i})`);
+  const last = "at performWorkUntilDeadline (node_modules/scheduler/cjs/scheduler.production.js:150)";
+  const fail = (log, project) => {
+    const id = h.post({ project });
+    const child = h.children.at(-1);
+    // as a renderer writes it: a few lines at a time
+    for (let i = 0; i < log.length; i += 7) child.stderr.emit("data", Buffer.from(log.slice(i, i + 7).join("\n") + "\n"));
+    child.emit("close", 1);
+    return h.status(id);
+  };
+  // the 3D card's own stop message, as Remotion prints it, with the code frame and the stack after it
+  const stop = " Error  ALDS: WebGL is not available in this render browser, so Label-Wrap Pack Shot cannot draw its 3D package (THREE.WebGLRenderer: Error creating WebGL context.). Update the graphics driver, then export again.";
+  const frame = ["at alds-lib/src/presets/label-wrap-scene.tsx:637", "635 │ const [glError, setGlError] = useState<string | null>(null);", "638 │   if (rendering) cancelRender(new Error(msg));"];
+  const own = fail(["Rendered 240/480", "An error occurred:", stop, ...frame, ...stack, last], GL_PROJECT);
+  assert.equal(own.status, "error");
+  assert.equal(own.lastLine, stop.trim(), "the scene's own message, not a line of the stack");
+  // a WebGL failure the card did not word itself is still explained in plain words
+  const raw = fail(["Rendered 240/480", "Error: THREE.WebGLRenderer: Error creating WebGL context.", ...stack, last], GL_PROJECT);
+  assert.match(raw.lastLine, /^ALDS: WebGL is not available to the render browser on this machine.*\(log: Error: THREE\.WebGLRenderer: Error creating WebGL context\.\)/);
+  // a project without 3D: the error line itself
+  assert.equal(fail(["Rendered 12/90", "Error: Missing image: product", ...stack, last], DOM_PROJECT).lastLine, "Error: Missing image: product");
+  // a stack frame is never taken for the message, whatever its function is called
+  const named = fail(["Error: Missing image: product", ...stack, "at defaultOnUncaughtError (node_modules/react-dom/cjs/react-dom-client.production.js:1)", last], DOM_PROJECT);
+  assert.equal(named.lastLine, "Error: Missing image: product");
+  // with several messages, the one the render ended on
+  assert.equal(fail(["Error: a warning a card printed early", ...stack, "Error: Missing image: product", ...stack, last], DOM_PROJECT).lastLine, "Error: Missing image: product");
+});
+
 test("WebGL policy: render-commercials reads its list from the registry, renders WebGL commercials in one tab with a slot each", async t => {
   const index = [
     'import client from "../../config/clients/kilo-labs.json";',

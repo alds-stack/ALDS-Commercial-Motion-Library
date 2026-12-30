@@ -15,12 +15,24 @@
 // The sound is told as five statements that are not the same thing (alds/scenes/lib/scene-report.mjs):
 // where the files come from, where the clips sit, whether the inside of each file still fits the picture,
 // how the files were mixed, and whether anyone listened. None of them is inferred from another.
+//
+// Phase 3B.1C:
+//   · the instance has a name of its own (shown on the timeline; nothing drawn or heard reads it) and can be
+//     duplicated from here;
+//   · the groups fold. Which ones are folded is remembered in this browser, per scene;
+//   · a slider says before it is touched when the current sound leaves it one usable value ("Fixed at 2.6 s
+//     with the current sound"), or only a few, which are then offered as buttons. The counts are the scene
+//     engine's (the same answer the strips under the sliders draw); no value is written here;
+//   · the warning at the top is one sentence; what it means is one click away. Nothing about what may be
+//     exported changed: that is decided where it always was.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { judgeInstance, sceneInstance, shippedSoundFits, snapToStep, withoutParameters, withParameters, withSound, withStart } from "@alds/scenes/lib/scene-edit.mjs";
+import { judgeInstance, NAME_MAX, sceneInstance, shippedSoundFits, snapToStep, withoutParameters, withParameters, withSound, withStart } from "@alds/scenes/lib/scene-edit.mjs";
 import type { EditJudgement, EditKind, ParameterCompatibility, SceneParameter } from "@alds/scenes/lib/scene-edit.mjs";
 import { RENDER_WITH_NEW_SOUND } from "@alds/scenes/lib/scene-report.mjs";
 import { ImagePicker, uploadImage } from "./controls";
 import { checkPicture, replaceArtwork } from "./scene-artwork";
+import { overlapLines, renameScene } from "./scene-library";
+import { duplicateSceneHere, useSceneUi } from "./scene-ui";
 import { compatibility, compatibilityKey, knownCompatibility, sceneBlocks, sceneControls, sceneDefinition, sceneView, tryParameters } from "./scenes";
 import { useT } from "../i18n";
 import { shownProject, useStore } from "../store";
@@ -303,6 +315,96 @@ const StartControl: React.FC<{ id: string; start: number; fps: number; edit: Edi
   );
 };
 
+/** Phase 3B.1C: the name a person gives this use of the scene. Kept when the field is left or Enter is pressed; empty goes back to the scene's own name. */
+const NameControl: React.FC<{ id: string; name: string | undefined; sceneName: string }> = ({ id, name, sceneName }) => {
+  const t = useT();
+  const [typed, setTyped] = useState<string | null>(null);
+  const keep = () => {
+    if (typed === null) return;
+    const text = typed;
+    setTyped(null);
+    renameScene(id, text);
+  };
+  return (
+    <div className="scene-setting">
+      <div className="scene-setting-head">
+        <label className="scene-setting-label" htmlFor="scene-name-field">
+          {t("alds.scene.name")}
+        </label>
+      </div>
+      <input
+        id="scene-name-field"
+        type="text"
+        maxLength={NAME_MAX}
+        value={typed ?? name ?? ""}
+        placeholder={sceneName}
+        spellCheck={false}
+        data-scene-name
+        onChange={(e) => setTyped(e.target.value)}
+        onBlur={keep}
+        onKeyDown={(e) => {
+          // Enter keeps the name and leaves the field, so the next key (Ctrl+D, Delete, Space) acts on the scene again
+          if (e.key === "Enter") e.currentTarget.blur();
+          else if (e.key === "Escape") setTyped(null);
+        }}
+      />
+      <p className="alds-note dim">{t("alds.scene.name.help")}</p>
+    </div>
+  );
+};
+
+/** Phase 3B.1C: which groups of the inspector are folded, remembered in this browser ("<scene id>/<group>"). */
+const FOLDED_KEY = "alds-scene-groups-folded";
+const readFolded = (): Set<string> => {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]");
+    return new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+};
+const Chevron: React.FC = () => (
+  <svg className="scene-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+    <path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/**
+ * Phase 3B.1C: what the current sound leaves of a slider, said before the slider is touched. Read from the
+ * engine's answer for every declared value (never for a sample of them): one usable value is "fixed", a few
+ * are offered as buttons. Every value usable, or the scene shown as a picture only: nothing to say.
+ */
+const UsableValues: React.FC<{ p: SceneParameter; value: number; compat: ParameterCompatibility | null; onPick: (value: number) => void }> = ({ p, value, compat, onPick }) => {
+  const t = useT();
+  if (!compat || compat.sampled || !compat.kinds.some((k) => k === "needs-sound")) return null;
+  const usable = compat.values.filter((_, i) => compat.kinds[i] === "ok" || compat.kinds[i] === "approximate");
+  if (usable.length === 0)
+    return (
+      <p className="scene-fixed" data-scene-fixed={p.id} data-scene-usable={0}>
+        {t("alds.scene.novalue")}
+      </p>
+    );
+  if (usable.length === 1)
+    return (
+      <p className="scene-fixed" data-scene-fixed={p.id} data-scene-usable={1}>
+        <b>{t("alds.scene.fixed", { value: withUnit(p, usable[0]) })}</b> {t("alds.scene.fixed.more")}
+      </p>
+    );
+  if (usable.length > 8) return null;
+  return (
+    <div className="scene-fixed" data-scene-values={p.id} data-scene-usable={usable.length}>
+      {t("alds.scene.values", { n: usable.length, declared: compat.declared })}
+      <span className="scene-value-chips">
+        {usable.map((v) => (
+          <button key={v} className={`mini scene-value-chip${v === value ? " on" : ""}`} aria-pressed={v === value} data-scene-value={v} onClick={() => onPick(v)}>
+            {withUnit(p, v)}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+};
+
 const NoteBox: React.FC<{ note: Note; onPictureOnly: (value: unknown) => void }> = ({ note, onPictureOnly }) => {
   const t = useT();
   return (
@@ -380,6 +482,7 @@ const Setting: React.FC<{ id: string; p: SceneParameter; value: unknown; changed
           </button>
         )}
       </div>
+      {p.type === "number" && <UsableValues p={p} value={Number(value)} compat={compat} onPick={(v) => edit.set(p, v)} />}
       {control}
       {p.help && <p className="alds-note dim">{p.help}</p>}
       {p.type === "image" && String(value).startsWith("uploads/") && <p className="alds-note dim">{t("alds.scene.edit.artwork.note")}</p>}
@@ -395,6 +498,19 @@ export const SceneInspector: React.FC<{ id: string }> = ({ id }) => {
   const removeScene = useStore((s) => s.removeScene);
   const [note, setNote] = useState<Note | null>(null);
   useEffect(() => setNote(null), [id]);
+  const busy = useSceneUi((s) => s.busy);
+  const [folded, setFolded] = useState(readFolded);
+  const fold = (keys: string[], shut: boolean) =>
+    setFolded((was) => {
+      const next = new Set(was);
+      for (const key of keys) (shut ? next.add(key) : next.delete(key));
+      try {
+        localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+      } catch {
+        /* storage full or private mode: the groups fold for this visit only */
+      }
+      return next;
+    });
   // a value still being typed when the panel goes away (another scene is picked, the scene is deselected) is kept
   useEffect(() => () => void useStore.getState().commitScene(), [id]);
 
@@ -449,6 +565,12 @@ export const SceneInspector: React.FC<{ id: string }> = ({ id }) => {
   const fitsShipped = toBeMade && shippedSoundFits(shown, id, sceneDefinition);
   const { sound: _asked, ...withShippedSound } = written;
   const whyNot = toBeMade && !fitsShipped ? judgeInstance(withShippedSound, sceneDefinition).reasons.filter((line) => line !== "This timing needs regenerated audio.") : [];
+  // Phase 3B.1C
+  const called = written.name ?? block.id; // in a sentence: the person's own name for it, else its id (which no other scene has)
+  const shared = overlapLines(shown, id);
+  const groupKey = (name: string) => `${block.scene}/${name}`;
+  const allKeys = [...groups.map((g) => groupKey(g.name)), groupKey("@sound")];
+  const anyOpen = allKeys.some((key) => !folded.has(key));
 
   const pictureOnly = (p: SceneParameter, value: unknown) => {
     const s = useStore.getState();
@@ -469,7 +591,7 @@ export const SceneInspector: React.FC<{ id: string }> = ({ id }) => {
   return (
     <div className="inspector scene-inspector" data-scene-inspector={id}>
       <div className="panel-title">
-        {block.name}
+        {block.label}
         <span className="dim" style={{ marginLeft: 8, fontWeight: 400 }}>
           {block.id}
         </span>
@@ -487,17 +609,30 @@ export const SceneInspector: React.FC<{ id: string }> = ({ id }) => {
           </div>
         )}
         {sound && sound.headline !== "none" && (
-          <div className="scene-problem warn" data-scene-warning={sound.headline}>
-            {t(`alds.scene.warn.${sound.headline}`, { id: `"${block.id}"`, n: sound.timing.approximate.length })}
+          <details className="scene-problem warn scene-warning" data-scene-warning={sound.headline}>
+            <summary>{t(`alds.scene.warn.short.${sound.headline}`, { n: sound.timing.approximate.length })}</summary>
+            <p>{t(`alds.scene.warn.${sound.headline}`, { id: `"${called}"`, n: sound.timing.approximate.length })}</p>
+          </details>
+        )}
+        {shared.length > 0 && (
+          <div className="scene-problem warn" role="status" data-scene-overlap>
+            <b>{t("alds.scene.overlap.title")}</b>
+            {shared.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
           </div>
         )}
 
         <section data-scene-placement>
           <div className="sec-title">{t("alds.scene.edit.placement")}</div>
+          <NameControl key={id} id={id} name={written.name} sceneName={block.name} />
           <StartControl id={id} start={block.start} fps={fps} edit={edit} />
           {block.duration > 0 && <Row label={t("alds.scene.insp.length")}>{t("alds.scene.insp.frames", { n: block.duration, s: (block.duration / fps).toFixed(2) })}</Row>}
           {note?.parameter === "@start" && <NoteBox note={note} onPictureOnly={() => undefined} />}
           <div className="scene-actions">
+            <button className="btn" disabled={busy || !view.ok} title={t("alds.scene.dup.title")} data-scene-duplicate onClick={() => void duplicateSceneHere(id)}>
+              {t("alds.scene.dup")}
+            </button>
             <button className="btn danger" title={t("alds.scene.edit.remove.title")} data-scene-remove onClick={() => removeScene(id)}>
               {t("alds.scene.edit.remove")}
             </button>
@@ -524,21 +659,40 @@ export const SceneInspector: React.FC<{ id: string }> = ({ id }) => {
           </p>
         )}
 
-        {groups.map((group) => (
-          <section key={group.name} data-scene-group={group.name}>
-            <div className="sec-title">{group.name}</div>
-            {group.parameters.map((p) => (
-              <Setting key={p.id} id={id} p={p} value={valueOf(p)} changed={(p.id in own)} project={project} edit={edit} note={note?.parameter === p.id ? note : null} onPictureOnly={pictureOnly} />
-            ))}
-          </section>
-        ))}
+        <div className="scene-groups-all">
+          <button className="mini" data-scene-groups-all={anyOpen ? "collapse" : "expand"} onClick={() => fold(allKeys, anyOpen)}>
+            {t(anyOpen ? "alds.scene.groups.collapse" : "alds.scene.groups.expand")}
+          </button>
+        </div>
+        {groups.map((group) => {
+          const open = !folded.has(groupKey(group.name));
+          const changed = group.parameters.filter((p) => p.id in own).length;
+          return (
+            <section key={group.name} data-scene-group={group.name} data-scene-group-open={open ? "yes" : "no"}>
+              <button type="button" className="sec-title scene-group-head" aria-expanded={open} data-scene-group-toggle={group.name} onClick={() => fold([groupKey(group.name)], open)}>
+                <Chevron />
+                <span className="scene-group-name">{group.name}</span>
+                <span className="scene-group-count">{changed ? t("alds.scene.group.changed", { n: changed }) : group.parameters.length === 1 ? t("alds.scene.group.count.one") : t("alds.scene.group.count", { n: group.parameters.length })}</span>
+              </button>
+              {open &&
+                group.parameters.map((p) => (
+                  <Setting key={p.id} id={id} p={p} value={valueOf(p)} changed={p.id in own} project={project} edit={edit} note={note?.parameter === p.id ? note : null} onPictureOnly={pictureOnly} />
+                ))}
+            </section>
+          );
+        })}
 
         {sound && (
-          <section data-scene-sound={sound.source} data-scene-group="Sound status">
-            <div className="sec-title">{t("alds.scene.edit.soundStatus")}</div>
+          <section data-scene-sound={sound.source} data-scene-group="Sound status" data-scene-group-open={folded.has(groupKey("@sound")) ? "no" : "yes"}>
+            <button type="button" className="sec-title scene-group-head" aria-expanded={!folded.has(groupKey("@sound"))} data-scene-group-toggle="Sound status" onClick={() => fold([groupKey("@sound")], !folded.has(groupKey("@sound")))}>
+              <Chevron />
+              <span className="scene-group-name">{t("alds.scene.edit.soundStatus")}</span>
+            </button>
+            {!folded.has(groupKey("@sound")) && (
+            <>
             {toBeMade && (
               <div className="scene-problem warn" data-scene-sound-choice={fitsShipped ? "fits" : "does-not-fit"}>
-                {t("alds.scene.warn.regenerate", { id: `"${block.id}"` })}
+                {t("alds.scene.warn.regenerate", { id: `"${called}"` })}
                 {fitsShipped ? (
                   <p>{t("alds.scene.edit.sound.fits")}</p>
                 ) : (
@@ -612,6 +766,8 @@ export const SceneInspector: React.FC<{ id: string }> = ({ id }) => {
               <p className="alds-note dim" data-scene-cue-settings>
                 {cueSettings.map(([cue, value]) => `${cue}: ${JSON.stringify(value)}`).join(" · ")}
               </p>
+            )}
+            </>
             )}
           </section>
         )}
