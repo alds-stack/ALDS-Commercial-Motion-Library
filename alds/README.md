@@ -599,6 +599,67 @@ point it at a local `chrome-headless-shell` (used by the CLI, Studio and the edi
 export REMOTION_BROWSER_EXECUTABLE=/path/to/chrome-headless-shell
 ```
 
+## Reusable scenes (Phase 3B.0, technical proof)
+
+A **scene** is a short commercial sequence kept once in `alds/scenes/<id>.scene.json` and used by reference from
+any project: ordinary tracks and clips, plus named parameters, named events and sound cues. Status: **proof,
+verified on Linux only**. The editor has no scene controls yet; scenes are rendered from the command line.
+Measurements and limits are in [docs/PHASE-3B-SCENE-PROOF.md](docs/PHASE-3B-SCENE-PROOF.md).
+
+| Scene | What it is | Parameters |
+|---|---|---|
+| `alds-can-spin` | The ALDS zero can spin (4 s): spin, push-in, impact, splash, glints, 7 sounds | label artwork, 6 colours, spin amount and duration, zoom amount, turning point and hold, impact offset, splash intensity, glint timing |
+| `alds-hook-reveal` | Headline hook cut into a product reveal (8 s), 2 kit sounds | texts, product image, close-up point, counted figure |
+
+A project uses a scene through an instance. The project file keeps the reference and the values that differ from
+the scene's defaults, never a copy of the clips:
+
+```json
+{
+  "name": "Two cans",
+  "fps": 30, "width": 1080, "height": 1920, "background": "#0C0D0B",
+  "tracks": [],
+  "scenes": [
+    { "id": "zero", "scene": "alds-can-spin", "sceneVersion": 1 },
+    { "id": "yuzu", "scene": "alds-can-spin", "sceneVersion": 1, "start": 120,
+      "parameters": { "labelArt": "alds/demo/label-wrap/sparkling-yuzu-can.svg", "bodyColor": "#F5F1E4", "spinTurns": -1 } }
+  ]
+}
+```
+
+```bash
+node alds/scripts/resolve-scenes.mjs --list
+```
+
+```bash
+node alds/scripts/resolve-scenes.mjs alds/projects/scenes/proof-c-two-scenes.json
+```
+
+```bash
+node alds/scripts/render-project.mjs alds/projects/scenes/proof-c-two-scenes.json
+```
+
+The first lists the scenes with their parameters and ranges. The second prints, without rendering, the frame of
+every named event and where every sound lands. The third renders; it writes `<name>-scenes.json` next to the MP4
+with the same facts.
+
+- **Timing.** Events (`impact`, `pull-back`, `glint-1` …) are worked out from the parameters. The picture's hit
+  and the sound clips are placed on the same events, so moving the zoom's turning point moves the hit and the
+  start of every sound placed on a moved event (five of the seven; the water bed and the spin whoosh start with
+  the scene and stay). Where a clip starts and whether the sound still fits inside are separate questions; the
+  next point is about the second.
+- **Sound.** Each cue names a sound file, the event it belongs to and the point inside the file that belongs on
+  that event. When a changed timing no longer fits a file (the ALDS zero stems were made for one timing), the
+  render says so per sound: *approximate* (it starts on its event; its inner shape is from the old timing) or a
+  refusal when moving the file cannot fix it. `"sound": "regenerate"` on the instance has the seven stems made
+  again for the new timing (needs Python 3 with NumPy); they go into the render's own copy of `public/`, never
+  over the committed files.
+- **Checks.** An unknown scene, an unsupported version, a missing or out-of-range value, a missing or changed
+  file, a duplicate id, or a scene inside a scene stops the render before it starts, with the reason.
+- **Not yet.** The Workbench refuses to open or export a project that holds scene instances, and says so.
+  `resolve-scenes.mjs <project> --out=<file>` writes an ordinary project the editor can open; that is one-way
+  (the result no longer follows the scene).
+
 ## Windows
 
 **Partly verified on Windows.** The records in `alds/catalog/verification.json` show the first 14 presets rendered

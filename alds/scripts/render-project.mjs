@@ -8,6 +8,14 @@
 //   node alds/scripts/render-project.mjs my-project.json --format=png-seq                       # PNG sequence with alpha
 //   node alds/scripts/render-project.mjs my-project.json --format=still --frame=45              # one PNG frame
 //   node alds/scripts/render-project.mjs other/promo.json --name=client-b-promo                 # output name of your choice
+//   node alds/scripts/render-project.mjs alds/projects/scenes/proof-c-two-scenes.json           # a project made of scenes
+//
+// Scenes (alds/scenes/, Phase 3B.0): a project can hold scene instances in place of clips. They are turned into
+// ordinary tracks and clips here, before any check reads the project, so the checks below (missing files, WebGL
+// policy, output protection) and the composition see the scenes' contents. The files and cards a scene needs
+// are checked first. The events and sound cues of each instance are printed and written to <name>-scenes.json.
+// An instance with "sound": "regenerate" has its sounds made again for its timing (python3 + numpy) into this
+// render's own copy of public/; the committed sound files are never written.
 //
 // Output: alds/out/projects/<file name>.mp4 (or -alpha.mov, -alpha-png/, .png). For a video it also writes
 // <file name>-sheet.jpg (8 frames; -sheet-alpha.jpg for ProRes) and prints what ffprobe found (if ffmpeg is
@@ -35,6 +43,10 @@ import { describeMissingMedia, missingMediaFiles } from "../../workbench/scripts
 import { claimOutput } from "../../workbench/scripts/render-output.mjs";
 import { prepareRenderPublic } from "../../workbench/scripts/render-public.mjs";
 import { WEBGL_CONCURRENCY_ENV, projectUsesWebgl, waitForRenderSlot, webglConcurrency } from "../../workbench/scripts/render-slots.mjs";
+// ALDS Phase 3B.0: reusable scenes
+import { describeUnknownCards, readCardIds, unknownSceneCards } from "../scenes/lib/card-library.mjs";
+import { describeSceneSound, hasSceneInstances } from "../scenes/lib/scene-engine.mjs";
+import { makeSceneSound, resolveSceneProject } from "../scenes/lib/scene-files.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const wb = join(repo, "workbench");
@@ -65,6 +77,14 @@ try {
 }
 if (!project || typeof project !== "object" || !Array.isArray(project.tracks)) fail(`${files[0]} is not a Workbench project file (it has no tracks)`);
 for (const k of ["fps", "width", "height"]) if (!(Number.isFinite(project[k]) && project[k] > 0)) fail(`${files[0]}: "${k}" must be a positive number`);
+// Scenes: from here on `project` is an ordinary project; `sourceProject` keeps the references as the file has them.
+const sourceProject = project;
+let scenes = null;
+if (hasSceneInstances(project)) {
+  scenes = resolveSceneProject(project, { publicDir: join(wb, "public") });
+  if (!scenes.ok) fail(scenes.message);
+  project = scenes.project;
+}
 const missing = missingMediaFiles(project, join(wb, "public"));
 if (missing.length) fail(describeMissingMedia(missing));
 
@@ -84,6 +104,17 @@ const index = run(process.execPath, [join(wb, "scripts", "gen-index.mjs")], { cw
 if (index.status !== 0) {
   const said = String(index.error?.message ?? (index.stderr || index.stdout) ?? "").trim().split("\n").slice(-8).join("\n");
   fail(`the card index could not be built (workbench/scripts/gen-index.mjs), so nothing was rendered.\n${said}`);
+}
+// Scenes: a clip of a card the library lacks draws nothing and reports nothing. Checked against the real registry.
+if (scenes) {
+  let known = null;
+  try {
+    known = readCardIds(wb); // in a process of its own: the compiler it needs must not stay in this one for the whole render
+  } catch (e) {
+    console.warn(`render-project: the cards of the scenes could not be checked against the library (${e?.message ?? e}). A clip of a card the library lacks draws nothing.`);
+  }
+  const unknown = known ? unknownSceneCards(scenes.instances, known) : [];
+  if (unknown.length) fail(describeUnknownCards(unknown));
 }
 // This job's own folder beside the output (workbench/scripts/render-output.mjs). It is also the claim on the
 // output: while this process runs, no other render can write there.
@@ -113,6 +144,28 @@ if (format === "png-seq" && staged.includes("."))
         ? `Give the output a name without dots, e.g. --name=${id.replace(/\./g, "-")}`
         : "The dot is in the path of this checkout. Move the repository to a path without dots, export the PNG sequence from the Workbench (its export is not affected), or use --format=prores."),
   );
+// Scenes: sound an instance asked to have made again is made now, into this render's own copy of public/.
+if (scenes?.pendingSound.length) {
+  console.log(`render-project: making the sound of ${scenes.pendingSound.map((p) => `"${p.instance}"`).join(", ")} again for its timing (alds/scripts/build-sfx.py) …`);
+  const made = makeSceneSound(sourceProject, scenes, { renderPublic, workDir: job.file("scene-sound") });
+  if (!made.ok) fail(made.message);
+  scenes = made;
+  project = made.project;
+  const lost = missingMediaFiles(project, renderPublic);
+  if (lost.length) fail(describeMissingMedia(lost));
+}
+let scenesReport = null;
+if (scenes) {
+  console.log(describeSceneSound(scenes.instances));
+  for (const w of scenes.warnings) console.warn(`render-project: ${w}`);
+  scenesReport = job.file("scenes.json");
+  const report = { project: basename(file), output: basename(plan.output), instances: scenes.instances, warnings: scenes.warnings, generatedSound: scenes.generated ?? [] };
+  try {
+    writeFileSync(scenesReport, `${JSON.stringify(report, null, 2)}\n`);
+  } catch (e) {
+    fail(`the scene report could not be written to ${scenesReport}: ${e?.message ?? e}`);
+  }
+}
 const propsFile = job.file("props.json");
 try {
   writeFileSync(propsFile, JSON.stringify({ project, renderExact: true, transparent: plan.transparent }));
@@ -143,8 +196,10 @@ const publish = (from, to) => {
   const done = job.publish(from, to);
   if (!done.ok) fail(done.message);
 };
+const publishScenesReport = () => scenesReport && publish(scenesReport, join(out, `${id}-scenes.json`));
 if (format === "still" || format === "png-seq") {
   publish(staged);
+  publishScenesReport();
   process.exit(0);
 }
 const probe = run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,profile,width,height,r_frame_rate,nb_frames,pix_fmt,sample_rate,channels:format=duration,size", "-of", "default=nw=1", staged]);
@@ -157,6 +212,7 @@ if (probe.status === 0) {
   sheetMade = made.status === 0 && existsSync(job.file("sheet.jpg"));
 }
 publish(staged);
+publishScenesReport();
 if (probe.status === 0) console.log(probe.stdout.trim().split("\n").map((l) => `    ${l}`).join("\n"));
 if (sheetMade) publish(job.file("sheet.jpg"), sheet);
 else {

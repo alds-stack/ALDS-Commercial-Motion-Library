@@ -1,0 +1,17 @@
+{
+  "name": "Proof A · ALDS zero from its scene",
+  "note": "The can scene at its default settings. Resolves to the tracks of alds/projects/alds-zero-can-spin.json.",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0B0B0C",
+  "tracks": [],
+  "scenes": [
+    {
+      "id": "zero",
+      "scene": "alds-can-spin",
+      "sceneVersion": 1,
+      "start": 0
+    }
+  ]
+}

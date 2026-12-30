@@ -12,7 +12,7 @@
 // file does not use anywhere). No clip or track is dropped, and the caller is told what was renamed.
 import type { ClipData, ProjectData } from "../types";
 
-export type ProjectProblem = "not-a-project" | "no-frame" | "bad-track" | "bad-clip";
+export type ProjectProblem = "not-a-project" | "no-frame" | "bad-track" | "bad-clip" | "scenes";
 /** A clip or track that shared its id with an earlier one and was given a new id. */
 export interface IdRepair {
   kind: "clip" | "track";
@@ -39,6 +39,9 @@ const NEUTRAL: [keyof ClipData, number][] = [["inOffset", 0], ["speed", 1], ["op
  */
 export const readProjectFile = (value: unknown, isKnownCard: (cardId: string) => boolean): ProjectReading => {
   if (!isObj(value) || !Array.isArray(value.tracks)) return stop("not-a-project", "");
+  // Phase 3B.0: scene instances are references to alds/scenes/ files, resolved by alds/scripts/render-project.mjs.
+  // The editor has no scenes yet: opened as it is, the project would show its own tracks alone and be saved so.
+  if (Array.isArray(value.scenes) && value.scenes.length) return stop("scenes", String(value.scenes.length));
   const frame = (["width", "height", "fps"] as const).filter((k) => !isNum(value[k]) || (value[k] as number) <= 0);
   if (frame.length) return stop("no-frame", frame.join(", "));
 

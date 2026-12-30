@@ -1,0 +1,35 @@
+{
+  "name": "Proof E · Headline hook into product reveal",
+  "note": "A scene that is not the can: the opening of the Kilo Puck 10K demo commercial. Brand colours and fonts come from this project.",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0E1012",
+  "brand": {
+    "name": "Kilo Labs",
+    "tagline": "Power that snaps on.",
+    "cta": "Pre-order now",
+    "url": "kilolabs.example",
+    "handle": "@kilolabs",
+    "logo": "alds/clients/kilo-mark.svg",
+    "background": "#0E1012",
+    "surface": "#1A1D21",
+    "text": "#F4F6F8",
+    "muted": "#9AA1A9",
+    "accent": "#C6F432",
+    "accentText": "#0E1012",
+    "displayFont": "Montserrat",
+    "bodyFont": "Inter",
+    "radius": 22
+  },
+  "brandProfile": "Kilo Labs",
+  "tracks": [],
+  "scenes": [
+    {
+      "id": "puck",
+      "scene": "alds-hook-reveal",
+      "sceneVersion": 1,
+      "start": 0
+    }
+  ]
+}

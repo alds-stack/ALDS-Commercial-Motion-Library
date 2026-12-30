@@ -14,7 +14,7 @@ import { exportPlan } from "./scripts/export-plan.mjs";
 // ALDS: an H.264 MP4's AAC sound is played late by the encoder's start-up samples; the finished file's header is corrected
 import { correctExportAudioStart } from "./scripts/audio-sync.mjs";
 // ALDS: a media clip whose file is not in public/ is reported by name before anything renders
-import { describeMissingMedia, missingMediaFiles } from "./scripts/project-check.mjs";
+import { SCENES_NOT_IN_EDITOR, describeMissingMedia, hasUnresolvedScenes, missingMediaFiles } from "./scripts/project-check.mjs";
 // ALDS Phase 3A.1: an export works in a folder of its own and its output name appears only when it is complete
 import { claimOutput } from "./scripts/render-output.mjs";
 
@@ -111,6 +111,12 @@ const renderExportPlugin = (): Plugin => {
               if (!project) throw new Error("no project");
             } catch {
               send(400, { error: "缺少工程 JSON" });
+              return;
+            }
+            // ALDS Phase 3B.0: scene instances are resolved by alds/scripts/render-project.mjs; the editor has no
+            // scenes yet, so this export would render the project's own tracks alone
+            if (hasUnresolvedScenes(project)) {
+              send(400, { error: SCENES_NOT_IN_EDITOR });
               return;
             }
             // ALDS: sound / video / image clips whose file is missing would fail the render part-way with a download error

@@ -21,6 +21,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { UNRESOLVED_SCENES, hasUnresolvedScenes } from "./project-check.mjs";
 
 /** Cards that draw with WebGL (`alds: { webgl: true }`); test-platform.mjs checks it against the presets. */
 export const WEBGL_CARD_IDS = Object.freeze(["alds-pack-label-wrap", "x-alds-webgl-probe"]);
@@ -52,8 +53,12 @@ export const slotWaitMs = (env = process.env) => {
 };
 
 /** True when any clip of a Workbench project (or ALDS commercial) uses a WebGL card. */
-export const projectUsesWebgl = (project) =>
-  list(project?.tracks).some((t) => list(t?.clips).some((c) => WEBGL_CARD_IDS.includes(c?.cardId)));
+export const projectUsesWebgl = (project) => {
+  // ALDS scenes: the cards of a scene instance are in its scene file, not in project.tracks. Answering "no
+  // WebGL" for a project that was not resolved would start a several-tab render of a 3D scene.
+  if (hasUnresolvedScenes(project)) throw new Error(UNRESOLVED_SCENES);
+  return list(project?.tracks).some((t) => list(t?.clips).some((c) => WEBGL_CARD_IDS.includes(c?.cardId)));
+};
 
 /** Browser tabs for a WebGL render: 1, or 2 with ALDS_WEBGL_CONCURRENCY=2. Pure: the caller prints `warning`. */
 export const webglConcurrency = (env = {}) => {

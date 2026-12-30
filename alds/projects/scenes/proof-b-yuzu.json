@@ -1,0 +1,26 @@
+{
+  "name": "Proof B · Sparkling yuzu from the same scene",
+  "note": "A second, fictional product: other label artwork and colours, the same scene, motion and sound.",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0B0B0C",
+  "tracks": [],
+  "scenes": [
+    {
+      "id": "yuzu",
+      "scene": "alds-can-spin",
+      "sceneVersion": 1,
+      "start": 0,
+      "parameters": {
+        "labelArt": "alds/demo/label-wrap/sparkling-yuzu-can.svg",
+        "bodyColor": "#F5F1E4",
+        "lidColor": "#C9CED3",
+        "accentColor": "#FFC233",
+        "backgroundColor": "#06292E",
+        "backgroundGlow": "#1F8A8C",
+        "highlightColor": "#FBF6E9"
+      }
+    }
+  ]
+}
