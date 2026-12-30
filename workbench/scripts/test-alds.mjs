@@ -1981,3 +1981,125 @@ test("ALDS tab: a preset whose middle frame is empty names the frame its library
   const panel = fs.readFileSync(path.join(wb, "src/panels/LibraryPanel.tsx"), "utf8");
   assert.match(panel, /card\.posterFrame/, "the library thumbnail uses it");
 });
+
+// —— ALDS Phase 3B.0: reusable scenes. The engine's own tests are in test-scenes.mjs (no registry needed);
+// these compare the engine and the shipped scene files with the real cards. ——
+const sceneEngine = await import(pathToFileURL(path.join(repo, "alds/scenes/lib/scene-engine.mjs")).href);
+const SCENE_FILES = fs.readdirSync(path.join(repo, "alds/scenes")).filter((n) => n.endsWith(".scene.json"));
+const sceneDef = (file) => JSON.parse(fs.readFileSync(path.join(repo, "alds/scenes", file), "utf8"));
+const sceneHost = (def, instance = {}) => ({ name: "Host", fps: def.fps, width: def.width, height: def.height, tracks: [], scenes: [{ id: "s", scene: def.id, ...instance }] });
+
+test("Scenes: every parameter of a shipped scene is a control its preset really has, inside that control's range", () => {
+  assert.ok(SCENE_FILES.length >= 2, "the can scene and one scene of another kind");
+  const fits = { color: ["color", "brandColor"], image: ["image"], text: ["text", "textarea"], number: ["slider", "number"] };
+  for (const file of SCENE_FILES) {
+    const def = sceneDef(file);
+    const clips = new Map(def.tracks.flatMap((t) => t.clips).map((c) => [c.id, c]));
+    for (const p of def.parameters)
+      for (const target of p.targets) {
+        const card = CARDS[clips.get(target.clip).cardId];
+        const field = card.schema.find((f) => f.key === target.prop);
+        const at = `${file}: ${p.id} → ${target.clip}.${target.prop}`;
+        assert.ok(field, `${at}: ${card.id} has no such control`);
+        assert.ok(fits[p.type].includes(field.type), `${at}: a ${p.type} parameter on a ${field.type} control`);
+        if (p.type !== "number") continue;
+        // what the control receives at both ends of the parameter's range
+        for (const end of [p.min, p.max]) {
+          const got = sceneEngine.resolveProjectScenes(sceneHost(def, { parameters: { [p.id]: end }, cues: Object.fromEntries((def.cues ?? []).map((c) => [c.id, { omit: true }])) }), () => def);
+          if (!got.ok) continue; // a value the scene's timing rules refuse is never handed to the control
+          const v = got.project.tracks.flatMap((t) => t.clips).find((c) => c.id === `s.${target.clip}`).props[target.prop];
+          assert.ok((field.min === undefined || v >= field.min - 1e-9) && (field.max === undefined || v <= field.max + 1e-9), `${at}: ${v} is outside the control's ${field.min} to ${field.max}`);
+        }
+      }
+    for (const b of def.bindings ?? []) assert.ok(CARDS[clips.get(b.clip).cardId].schema.some((f) => f.key === b.prop), `${file}: the binding ${b.clip}.${b.prop} is a control of its preset`);
+  }
+});
+
+test("Scenes: a resolved scene is an ordinary project to the project reader, and a card the library lacks is named", () => {
+  for (const file of SCENE_FILES) {
+    const def = sceneDef(file);
+    const resolved = sceneEngine.resolveProjectScenes(sceneHost(def), () => def);
+    assert.equal(resolved.ok, true, `${file}: ${resolved.errors?.map((e) => e.message).join("\n")}`);
+    const read = projectFile.readProjectFile(JSON.parse(JSON.stringify(resolved.project)), knownCard);
+    assert.equal(read.ok, true, file);
+    assert.deepEqual(read.unknownCards, [], `${file}: every card is in the library`);
+    assert.deepEqual(read.repairedIds, [], `${file}: no id had to be changed`);
+    assert.deepEqual(read.project, resolved.project, `${file}: it opens value for value`);
+    assert.deepEqual(resolved.instances[0].cards.filter((id) => !knownCard(id)), []);
+  }
+  const def = sceneDef("alds-can-spin.scene.json");
+  def.tracks[0].clips[0].cardId = "aizero-custom-hook";
+  const resolved = sceneEngine.resolveProjectScenes(sceneHost(def), () => def);
+  assert.deepEqual(projectFile.readProjectFile(resolved.project, knownCard).unknownCards, [{ cardId: "aizero-custom-hook", clips: 1 }]);
+  assert.deepEqual(resolved.instances[0].cards.filter((id) => !knownCard(id)), ["aizero-custom-hook"], "the same list a render checks before it starts");
+});
+
+test("Scenes: the editor does not open a project that holds scene instances, and says how to render it", () => {
+  const def = sceneDef("alds-can-spin.scene.json");
+  const read = projectFile.readProjectFile(sceneHost(def), knownCard);
+  assert.deepEqual(read, { ok: false, problem: "scenes", detail: "1" }, "opened as it is, it would show an empty timeline and save that");
+  const { STRINGS } = load(path.join(wb, "src/i18n.ts"));
+  for (const locale of ["en", "zh", "ru"]) assert.match(STRINGS[locale]["alds.import.scenes"] ?? "", /render-project\.mjs/, `${locale}: the message names the tool that renders it`);
+  // a saved project of that kind does not load at start either
+  const { store } = bootStore({ saved: sceneHost(def), search: "" });
+  assert.notEqual(store.useStore.getState().project.name, "Host");
+  // an empty list of scenes is an ordinary project
+  assert.equal(projectFile.readProjectFile({ ...sceneHost(def), scenes: [] }, knownCard).ok, true);
+});
+
+test("Scenes: zoom events use the camera's own arithmetic", () => {
+  const camera = load(path.join(wb, "alds-lib/src/camera.ts"));
+  for (const clipSec of [2, 4, 7.5])
+    for (const peak of [10, 35, 50, 55, 90])
+      for (const hold of [0, 0.1, 0.5, 1, 3]) {
+        const { reach, leave } = sceneEngine.zoomTurn({ zoomPeak: peak, zoomHold: hold }, clipSec);
+        const z = (t) => camera.zoomAt({ move: "in-out", amount: 2, peak, hold }, t, clipSec);
+        const at = `clip ${clipSec} s, peak ${peak} %, hold ${hold} s`;
+        if (reach > 0.01) assert.ok(z(reach - 0.005) < 2, `${at}: still moving just before ${reach}`);
+        assert.ok(Math.abs(z(reach) - 2) < 1e-9, `${at}: arrived at ${reach}`);
+        assert.ok(Math.abs(z(leave) - 2) < 1e-9, `${at}: still there at ${leave}`);
+        if (leave < clipSec - 0.01) assert.ok(z(leave + 0.005) < 2, `${at}: leaving just after ${leave}`);
+      }
+  // outside its control's range a value is held at the range, as the preset holds it
+  assert.deepEqual(sceneEngine.zoomTurn({ zoomPeak: 99, zoomHold: 9 }, 4), sceneEngine.zoomTurn({ zoomPeak: 90, zoomHold: 3 }, 4));
+  assert.deepEqual(sceneEngine.zoomTurn({}, 4), { reach: 1.8, leave: 2.2 }, "the camera fields' own defaults: 50 %, 0.4 s");
+});
+
+test("Scenes: glint events are the moments the effect layer lights its glints, and the hit is the moment it flashes", () => {
+  const def = sceneDef("alds-can-spin.scene.json");
+  const fxPreset = load(path.join(wb, "alds-lib/src/presets/impact-fx.tsx"));
+  for (const parameters of [{}, { zoomPeak: 50 }, { zoomPeak: 40, zoomHold: 1, glintDelay: 0.6 }, { impactOffset: 0.1, glintGap: 0.31 }]) {
+    const r = sceneEngine.resolveProjectScenes(sceneHost(def, { sound: "regenerate", parameters }), () => def);
+    assert.equal(r.ok, true, JSON.stringify(parameters));
+    const fx = r.project.tracks.flatMap((t) => t.clips).find((c) => c.id === "s.zero-fx");
+    const ev = r.instances[0].events;
+    const drawn = fxPreset.glintTimes(fx.props).map((t) => fx.start / def.fps + t);
+    assert.equal(drawn.length, 3);
+    drawn.forEach((t, i) => assert.ok(Math.abs(t - ev[`glint-${i + 1}`].seconds) < 1e-6, `${JSON.stringify(parameters)}: glint ${i + 1} is drawn at ${t}, the event says ${ev[`glint-${i + 1}`].seconds}`));
+    assert.ok(Math.abs(fx.start / def.fps + fx.props.hitAt - ev.impact.seconds) < 1e-9, "the flash starts at the impact event");
+  }
+});
+
+test("Scenes: the sound of a resolved scene plays through the audio card at speed 1, never through the Freeze path", () => {
+  // Composition.tsx wraps a retimed picture clip in <Freeze>, which silences sound; an audio card is never wrapped.
+  assert.equal(CARDS["audio-clip"].kind, "audio");
+  const composition = fs.readFileSync(path.join(wb, "src/preview/Composition.tsx"), "utf8");
+  assert.match(composition, /if \(card\.kind === "audio"\) \{\s*return \(\s*<Sequence[^>]*>\s*<Comp \{\.\.\.props\} inOffset=\{clip\.inOffset\} speed=\{clip\.speed\} \/>/, "an audio card is returned before the TimeRemap / Freeze wrapper");
+  for (const file of SCENE_FILES) {
+    const def = sceneDef(file);
+    // also with a cue pushed before the scene start, which trims the head of its file
+    const early = Object.fromEntries((def.cues ?? []).map((c) => [c.id, { offsetFrames: -200 }]));
+    for (const cues of [{}, early]) {
+      const resolved = sceneEngine.resolveProjectScenes(sceneHost(def, { cues }), () => def);
+      assert.equal(resolved.ok, true, file);
+      const sounds = resolved.project.tracks.flatMap((t) => t.clips).filter((c) => c.id.includes(".sfx-"));
+      if (cues === early) assert.ok(sounds.every((c) => c.start === 0), `${file}: pushed before the scene, every sound starts at its first frame`);
+      else assert.equal(sounds.length, (def.cues ?? []).length);
+      for (const c of sounds) {
+        assert.equal(c.cardId, "audio-clip", `${file}: ${c.id}`);
+        assert.equal(c.speed, 1, `${file}: ${c.id} is not retimed`);
+        assert.ok(Number.isInteger(c.inOffset) && c.inOffset >= 0, `${file}: ${c.id} trims whole frames`);
+      }
+    }
+  }
+});

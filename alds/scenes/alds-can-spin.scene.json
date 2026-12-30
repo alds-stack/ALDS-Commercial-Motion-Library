@@ -1,0 +1,786 @@
+{
+  "format": "alds-scene",
+  "formatVersion": 1,
+  "id": "alds-can-spin",
+  "version": 1,
+  "name": "Can spin with impact",
+  "summary": "A 3D can turns over a dripping-water background, the camera pushes in to a hit with a flash and splash, pulls back, and glints catch the rim. Seven sound effects follow the picture. Made from the ALDS zero can spin; its default settings reproduce that project.",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "durationInFrames": 120,
+  "parameters": [
+    {
+      "id": "labelArt",
+      "label": "Label artwork",
+      "type": "image",
+      "default": "alds/demo/label-wrap/alds-zero-can.svg",
+      "group": "Product",
+      "targets": [
+        {
+          "clip": "zero-can",
+          "prop": "label"
+        }
+      ]
+    },
+    {
+      "id": "bodyColor",
+      "label": "Can body colour",
+      "type": "color",
+      "default": "#151613",
+      "group": "Colours",
+      "targets": [
+        {
+          "clip": "zero-can",
+          "prop": "bodyColor"
+        }
+      ]
+    },
+    {
+      "id": "lidColor",
+      "label": "Lid and rim colour",
+      "type": "color",
+      "default": "#B89C74",
+      "group": "Colours",
+      "targets": [
+        {
+          "clip": "zero-can",
+          "prop": "lidColor"
+        }
+      ]
+    },
+    {
+      "id": "accentColor",
+      "label": "Accent colour (rim light and splash tint)",
+      "type": "color",
+      "default": "#5AA672",
+      "group": "Colours",
+      "targets": [
+        {
+          "clip": "zero-can",
+          "prop": "rimColor"
+        },
+        {
+          "clip": "zero-fx",
+          "prop": "tint"
+        }
+      ]
+    },
+    {
+      "id": "backgroundColor",
+      "label": "Background colour",
+      "type": "color",
+      "default": "#0C0D0B",
+      "group": "Colours",
+      "targets": [
+        {
+          "clip": "zero-water",
+          "prop": "base"
+        }
+      ]
+    },
+    {
+      "id": "backgroundGlow",
+      "label": "Background glow colour",
+      "type": "color",
+      "default": "#2F6A45",
+      "group": "Colours",
+      "targets": [
+        {
+          "clip": "zero-water",
+          "prop": "glow"
+        }
+      ]
+    },
+    {
+      "id": "highlightColor",
+      "label": "Water highlight colour",
+      "type": "color",
+      "default": "#E9D6B2",
+      "group": "Colours",
+      "targets": [
+        {
+          "clip": "zero-water",
+          "prop": "light"
+        }
+      ]
+    },
+    {
+      "id": "spinTurns",
+      "label": "Spin amount",
+      "type": "number",
+      "min": -1.5,
+      "max": 1.5,
+      "step": 0.05,
+      "default": 1,
+      "unit": "turns",
+      "group": "Motion",
+      "targets": [
+        {
+          "clip": "zero-can",
+          "prop": "turns"
+        }
+      ]
+    },
+    {
+      "id": "spinDuration",
+      "label": "Spin duration",
+      "type": "number",
+      "min": 0.5,
+      "max": 4,
+      "step": 0.1,
+      "default": 2.6,
+      "unit": "s",
+      "group": "Motion",
+      "targets": [
+        {
+          "clip": "zero-can",
+          "prop": "spinDur"
+        }
+      ]
+    },
+    {
+      "id": "zoomAmount",
+      "label": "Zoom amount at the closest point",
+      "type": "number",
+      "min": 1,
+      "max": 2.5,
+      "step": 0.05,
+      "default": 1.7,
+      "unit": "×",
+      "group": "Motion",
+      "targets": [
+        {
+          "clip": "zero-can",
+          "prop": "zoomAmount"
+        },
+        {
+          "clip": "zero-fx",
+          "prop": "zoomAmount"
+        },
+        {
+          "clip": "zero-water",
+          "prop": "zoomAmount",
+          "map": {
+            "from": [
+              1,
+              1.7
+            ],
+            "to": [
+              1,
+              1.22
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "zoomPeak",
+      "label": "Zoom turning point (% of the scene)",
+      "type": "number",
+      "min": 10,
+      "max": 90,
+      "step": 1,
+      "default": 55,
+      "unit": "%",
+      "group": "Timing",
+      "targets": [
+        {
+          "clip": "zero-can",
+          "prop": "zoomPeak"
+        },
+        {
+          "clip": "zero-fx",
+          "prop": "zoomPeak"
+        },
+        {
+          "clip": "zero-water",
+          "prop": "zoomPeak"
+        }
+      ]
+    },
+    {
+      "id": "zoomHold",
+      "label": "Hold at the turning point",
+      "type": "number",
+      "min": 0.1,
+      "max": 3,
+      "step": 0.05,
+      "default": 0.5,
+      "unit": "s",
+      "group": "Timing",
+      "targets": [
+        {
+          "clip": "zero-can",
+          "prop": "zoomHold"
+        },
+        {
+          "clip": "zero-fx",
+          "prop": "zoomHold"
+        },
+        {
+          "clip": "zero-water",
+          "prop": "zoomHold"
+        }
+      ]
+    },
+    {
+      "id": "impactOffset",
+      "label": "Impact, after the zoom lands",
+      "type": "number",
+      "min": -0.25,
+      "max": 0.25,
+      "step": 0.05,
+      "default": 0,
+      "unit": "s",
+      "group": "Timing",
+      "targets": []
+    },
+    {
+      "id": "splashIntensity",
+      "label": "Splash intensity",
+      "type": "number",
+      "min": 0,
+      "max": 1.8,
+      "step": 0.05,
+      "default": 1,
+      "unit": "×",
+      "group": "Motion",
+      "targets": [
+        {
+          "clip": "zero-fx",
+          "prop": "flash",
+          "map": {
+            "from": [
+              0,
+              1
+            ],
+            "to": [
+              0,
+              0.55
+            ],
+            "clamp": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "clip": "zero-fx",
+          "prop": "streak",
+          "map": {
+            "from": [
+              0,
+              1
+            ],
+            "to": [
+              0,
+              0.7
+            ],
+            "clamp": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "clip": "zero-fx",
+          "prop": "droplets",
+          "map": {
+            "from": [
+              0,
+              1
+            ],
+            "to": [
+              0,
+              40
+            ],
+            "clamp": [
+              0,
+              80
+            ],
+            "round": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "glintDelay",
+      "label": "First glint, after the impact",
+      "type": "number",
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "default": 1.05,
+      "unit": "s",
+      "group": "Timing",
+      "targets": [
+        {
+          "clip": "zero-fx",
+          "prop": "glintDelay"
+        }
+      ]
+    },
+    {
+      "id": "glintGap",
+      "label": "Time between glints",
+      "type": "number",
+      "min": 0.05,
+      "max": 2,
+      "step": 0.01,
+      "default": 0.27,
+      "unit": "s",
+      "group": "Timing",
+      "targets": [
+        {
+          "clip": "zero-fx",
+          "prop": "glintGap"
+        }
+      ]
+    }
+  ],
+  "events": {
+    "scene-start": {
+      "at": "start"
+    },
+    "spin-start": {
+      "clip": "zero-can",
+      "edge": "start"
+    },
+    "spin-end": {
+      "after": "spin-start",
+      "plus": {
+        "param": "spinDuration"
+      }
+    },
+    "push-start": {
+      "clip": "zero-can",
+      "edge": "start"
+    },
+    "push-peak": {
+      "clip": "zero-can",
+      "zoom": "reach"
+    },
+    "impact": {
+      "after": "push-peak",
+      "plus": {
+        "param": "impactOffset"
+      }
+    },
+    "pull-back": {
+      "clip": "zero-can",
+      "zoom": "leave"
+    },
+    "can-open": {
+      "after": "pull-back",
+      "plus": 0.05
+    },
+    "glint-1": {
+      "after": "impact",
+      "plus": {
+        "param": "glintDelay"
+      }
+    },
+    "glint-2": {
+      "after": "glint-1",
+      "plus": {
+        "param": "glintGap"
+      }
+    },
+    "glint-3": {
+      "after": "glint-2",
+      "plus": {
+        "param": "glintGap"
+      }
+    },
+    "scene-end": {
+      "at": "end"
+    }
+  },
+  "eventOrder": [
+    [
+      "scene-start",
+      "push-start",
+      "push-peak",
+      "pull-back",
+      "scene-end"
+    ],
+    [
+      "scene-start",
+      "impact",
+      "can-open",
+      "scene-end"
+    ],
+    [
+      "impact",
+      "glint-1",
+      "glint-2",
+      "glint-3",
+      "scene-end"
+    ],
+    [
+      "spin-start",
+      "spin-end",
+      "scene-end"
+    ]
+  ],
+  "bindings": [
+    {
+      "clip": "zero-fx",
+      "prop": "hitAt",
+      "event": "impact"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "trk-fx",
+      "name": "Impact FX",
+      "clips": [
+        {
+          "id": "zero-fx",
+          "cardId": "alds-fx-impact-splash",
+          "start": 0,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Hit flash, splash and glints",
+          "props": {
+            "hitAt": 1.95,
+            "cx": 50,
+            "cy": 45.5,
+            "boxW": 47,
+            "boxH": 50,
+            "light": "#FFF4E2",
+            "tint": "#5AA672",
+            "flash": 0.55,
+            "streak": 0.7,
+            "droplets": 40,
+            "dropSize": 1,
+            "seed": 1,
+            "glints": 3,
+            "glintDelay": 1.05,
+            "glintGap": 0.27,
+            "glintSize": 1,
+            "zoomMove": "in-out",
+            "zoomAmount": 1.7,
+            "zoomPeak": 55,
+            "zoomHold": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-can",
+      "name": "Can",
+      "clips": [
+        {
+          "id": "zero-can",
+          "cardId": "alds-pack-label-wrap",
+          "start": 0,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "3D can spin",
+          "props": {
+            "label": "alds/demo/label-wrap/alds-zero-can.svg",
+            "shape": "can",
+            "bodyColor": "#151613",
+            "lidColor": "#B89C74",
+            "showBg": false,
+            "showText": false,
+            "rimColor": "#5AA672",
+            "turns": 1,
+            "spinDur": 2.6,
+            "restAngle": -6,
+            "size": 0.86,
+            "exit": "none",
+            "zoomMove": "in-out",
+            "zoomAmount": 1.7,
+            "zoomPeak": 55,
+            "zoomHold": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "trk-bg",
+      "name": "Background",
+      "clips": [
+        {
+          "id": "zero-water",
+          "cardId": "alds-bg-water-drip",
+          "start": 0,
+          "duration": 120,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "label": "Dripping water background",
+          "props": {
+            "base": "#0C0D0B",
+            "glow": "#2F6A45",
+            "glowStrength": 0.42,
+            "light": "#E9D6B2",
+            "density": 0.65,
+            "drips": 6,
+            "focus": 0.25,
+            "pool": 0.45,
+            "poolY": 72,
+            "zoomMove": "in-out",
+            "zoomAmount": 1.22,
+            "zoomPeak": 55,
+            "zoomHold": 0.5
+          }
+        }
+      ]
+    }
+  ],
+  "cues": [
+    {
+      "id": "water-bed",
+      "label": "Water drops",
+      "file": "alds/audio/alds-zero/water-bed.wav",
+      "sha256": "84f97794b14f8522af00d356fd628dd0e7e010f2f0c2e2a750b5ade2f46ba2d5",
+      "event": "scene-start",
+      "anchor": {
+        "sample": 0,
+        "sampleRate": 48000,
+        "method": "clip-start",
+        "status": "authored"
+      },
+      "offsetFrames": 0,
+      "volume": 1,
+      "lengthFrames": 120,
+      "assumes": [
+        {
+          "interval": [
+            "scene-start",
+            "impact"
+          ],
+          "seconds": 1.95,
+          "else": "approximate",
+          "why": "the bed dips under the hit at the time the hit had when the file was made"
+        },
+        {
+          "interval": [
+            "scene-start",
+            "can-open"
+          ],
+          "seconds": 2.5,
+          "else": "approximate",
+          "why": "the bed dips under the can opening at the time it had when the file was made"
+        }
+      ]
+    },
+    {
+      "id": "spin-whoosh",
+      "label": "Spin whoosh",
+      "file": "alds/audio/alds-zero/spin-whoosh.wav",
+      "sha256": "a57f4f7be8f48b6e319c9a22423ebcbf7925f05b229c5f45d92467641e1bddb3",
+      "event": "spin-start",
+      "anchor": {
+        "sample": 0,
+        "sampleRate": 48000,
+        "method": "clip-start",
+        "status": "authored"
+      },
+      "offsetFrames": 0,
+      "volume": 1,
+      "lengthFrames": 75,
+      "assumes": [
+        {
+          "interval": [
+            "spin-start",
+            "spin-end"
+          ],
+          "seconds": 2.6,
+          "else": "regenerate",
+          "why": "the whoosh rises and falls with a spin of this length"
+        },
+        {
+          "parameter": "spinTurns",
+          "notEquals": 0,
+          "else": "regenerate",
+          "why": "without a spin there is nothing for the whoosh to follow (it is the same file for any other amount of spin)"
+        }
+      ]
+    },
+    {
+      "id": "zoom-riser",
+      "label": "Push-in riser",
+      "file": "alds/audio/alds-zero/zoom-riser.wav",
+      "sha256": "d00546e6723d08481f450a9a013e02f546244c87ecaaa9e7111820536e994042",
+      "event": "impact",
+      "anchor": {
+        "sample": 0,
+        "sampleRate": 48000,
+        "method": "clip-start",
+        "status": "authored"
+      },
+      "offsetFrames": -43,
+      "volume": 1,
+      "lengthFrames": 42,
+      "assumes": [
+        {
+          "interval": [
+            "push-start",
+            "impact"
+          ],
+          "seconds": 1.95,
+          "else": "approximate",
+          "why": "the riser's pitch climbs with a push-in of this length"
+        }
+      ]
+    },
+    {
+      "id": "impact",
+      "label": "Hit + splash",
+      "file": "alds/audio/alds-zero/impact.wav",
+      "sha256": "05b5bf48afc27832a6a0a680641d23963f14d6d1f453ee44c89a4273e8bc1d93",
+      "event": "impact",
+      "anchor": {
+        "sample": 0,
+        "sampleRate": 48000,
+        "method": "clip-start",
+        "status": "authored"
+      },
+      "offsetFrames": 0,
+      "volume": 1,
+      "lengthFrames": 61,
+      "assumes": [
+        {
+          "interval": [
+            "impact",
+            "scene-end"
+          ],
+          "seconds": 2.05,
+          "else": "approximate",
+          "why": "the tail and its fade-out were made to end with the scene"
+        }
+      ]
+    },
+    {
+      "id": "can-open",
+      "label": "Can open + fizz",
+      "file": "alds/audio/alds-zero/can-open.wav",
+      "sha256": "d59523e1b3f6b08d02f8c0b8b86573c75a28399b6945efb905d1a1cd334dacd2",
+      "event": "can-open",
+      "anchor": {
+        "sample": 0,
+        "sampleRate": 48000,
+        "method": "clip-start",
+        "status": "authored"
+      },
+      "offsetFrames": 0,
+      "volume": 1,
+      "lengthFrames": 45,
+      "assumes": [
+        {
+          "interval": [
+            "can-open",
+            "scene-end"
+          ],
+          "seconds": 1.5,
+          "else": "approximate",
+          "why": "the fizz and its fade-out were made to end with the scene"
+        }
+      ]
+    },
+    {
+      "id": "pull-back",
+      "label": "Pull-back air",
+      "file": "alds/audio/alds-zero/pull-back.wav",
+      "sha256": "343bb173f24f78e8c20a3a8df046616e99c428e97c8a20ca233ec224506c9368",
+      "event": "pull-back",
+      "anchor": {
+        "sample": 0,
+        "sampleRate": 48000,
+        "method": "clip-start",
+        "status": "authored"
+      },
+      "offsetFrames": 0,
+      "volume": 1,
+      "lengthFrames": 45,
+      "assumes": [
+        {
+          "interval": [
+            "pull-back",
+            "scene-end"
+          ],
+          "seconds": 1.55,
+          "else": "approximate",
+          "why": "the air follows the speed of a pull-back of this length"
+        }
+      ]
+    },
+    {
+      "id": "sparkle",
+      "label": "Glint tings",
+      "file": "alds/audio/alds-zero/sparkle.wav",
+      "sha256": "5e6e1d00ff421ef346dfab568c12ff8497fd0c9273430420868bcd867738d841",
+      "event": "glint-1",
+      "anchor": {
+        "sample": 0,
+        "sampleRate": 48000,
+        "method": "clip-start",
+        "status": "authored"
+      },
+      "offsetFrames": 1,
+      "volume": 1,
+      "lengthFrames": 29,
+      "assumes": [
+        {
+          "interval": [
+            "glint-1",
+            "glint-2"
+          ],
+          "seconds": 0.27,
+          "else": "regenerate",
+          "why": "the three tings are inside one file, this far apart"
+        },
+        {
+          "interval": [
+            "glint-2",
+            "glint-3"
+          ],
+          "seconds": 0.27,
+          "else": "regenerate",
+          "why": "the three tings are inside one file, this far apart"
+        },
+        {
+          "interval": [
+            "glint-1",
+            "scene-end"
+          ],
+          "seconds": 1.0,
+          "else": "approximate",
+          "why": "the ring-out and its fade were made to end with the scene"
+        }
+      ]
+    }
+  ],
+  "soundGenerator": {
+    "id": "alds-zero-sfx",
+    "events": {
+      "reach": "push-peak",
+      "leave": "pull-back",
+      "hit": "impact",
+      "crack": "can-open",
+      "glints": [
+        "glint-1",
+        "glint-2",
+        "glint-3"
+      ]
+    }
+  }
+}

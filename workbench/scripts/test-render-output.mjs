@@ -11,6 +11,7 @@
 // The second half tests workbench/scripts/render-output.mjs directly.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -44,7 +45,8 @@ const [, , , output, ...flags] = process.argv.slice(2);
 const flag = (n) => flags.find((f) => f.startsWith("--" + n + "="))?.slice(n.length + 3);
 const { project } = JSON.parse(fs.readFileSync(flag("props"), "utf8"));
 const act = project.standIn ?? {};
-const note = (what) => act.log && fs.appendFileSync(act.log, JSON.stringify({ what, name: project.name, pid: process.pid, output, props: flag("props"), flags }) + "\n");
+const clips = (project.tracks ?? []).flatMap((t) => t.clips.map((c) => [c.id, c.cardId, c.start, c.duration]));
+const note = (what) => act.log && fs.appendFileSync(act.log, JSON.stringify({ what, name: project.name, pid: process.pid, output, props: flag("props"), flags, clips, sceneReferences: Array.isArray(project.scenes) ? project.scenes.length : 0 }) + "\n");
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 note("start");
 const sequence = flags.includes("--sequence");
@@ -124,6 +126,9 @@ function renderFixture(t) {
   const w = path.join(root, "workbench");
   fs.mkdirSync(path.join(root, "alds/scripts"), { recursive: true });
   for (const script of ["render-project.mjs", "verify-audio-sync.mjs"]) fs.copyFileSync(path.join(repoRoot, "alds/scripts", script), path.join(root, "alds/scripts", script));
+  // Phase 3B.0: the real scene modules the render script imports (the fixture's scene library starts empty)
+  fs.mkdirSync(path.join(root, "alds/scenes/lib"), { recursive: true });
+  for (const f of fs.readdirSync(path.join(repoRoot, "alds/scenes/lib"))) fs.copyFileSync(path.join(repoRoot, "alds/scenes/lib", f), path.join(root, "alds/scenes/lib", f));
   fs.mkdirSync(path.join(w, "scripts"), { recursive: true });
   for (const f of fs.readdirSync(path.join(wb, "scripts")))
     if (f.endsWith(".mjs") && !/^(test-|gen-index)/.test(f)) fs.copyFileSync(path.join(wb, "scripts", f), path.join(w, "scripts", f));
@@ -1017,4 +1022,80 @@ test("replace-file: a file is replaced in one step, and a write or rename that f
   // a file that does not exist yet is simply created
   writeFileAtomic(path.join(dir, "new.json"), "{}");
   assert.equal(fs.readFileSync(path.join(dir, "new.json"), "utf8"), "{}");
+});
+
+// —— scenes (Phase 3B.0): the real script turns a project made of scenes into ordinary tracks before anything
+// else looks at it, and treats it like any other render from there on ——
+
+/** A scene with one picture clip and one sound, and its sound file, in the fixture's own library and public folder. */
+const sceneFixture = (fx) => {
+  const tick = "tick sound";
+  fs.writeFileSync(path.join(fx.w, "public/tick.wav"), tick);
+  const scene = {
+    format: "alds-scene", formatVersion: 1, id: "tiny", version: 1, name: "Tiny", width: 360, height: 640, fps: 30, durationInFrames: 30,
+    parameters: [{ id: "tone", label: "Tone", type: "color", default: "#112233", targets: [{ clip: "card", prop: "color" }] }],
+    events: { "scene-start": { at: "start" }, beat: { after: "scene-start", plus: 0.5 }, "scene-end": { at: "end" } },
+    tracks: [{ id: "t", name: "Card", clips: [{ id: "card", cardId: "bg-ink", start: 0, duration: 30, inOffset: 0, speed: 1, opacity: 1, scale: 1, x: 0, y: 0, props: { color: "#112233" } }] }],
+    cues: [{ id: "tick", label: "Tick", file: "tick.wav", sha256: createHash("sha256").update(tick).digest("hex"), event: "beat", anchor: { sample: 0, sampleRate: 48000, method: "clip-start", status: "authored" }, offsetFrames: 0, volume: 0.5, lengthFrames: 3 }],
+  };
+  fs.writeFileSync(path.join(fx.root, "alds/scenes/tiny.scene.json"), JSON.stringify(scene));
+  const file = path.join(fx.root, "work", "two-tiny.json");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const scenes = [{ id: "one", scene: "tiny" }, { id: "two", scene: "tiny", start: 30, parameters: { tone: "#FF0000" } }];
+  fs.writeFileSync(file, JSON.stringify({ name: "Two tiny scenes", fps: 30, width: 360, height: 640, background: "#000000", tracks: [], scenes, standIn: { log: fx.log, release: fx.release } }));
+  return file;
+};
+
+test("a project made of scenes reaches the renderer as ordinary tracks, and its scene report is published with the output", async (t) => {
+  const fx = renderFixture(t);
+  const file = sceneFixture(fx);
+  const r = await run(fx, [file]);
+  assert.equal(r.code, 0, r.err);
+  const [seen] = renders(fx, "start");
+  assert.equal(seen.sceneReferences, 0, "the renderer is handed no scene reference");
+  assert.deepEqual(seen.clips, [
+    ["one.card", "bg-ink", 0, 30],
+    ["one.sfx-tick", "audio-clip", 15, 3],
+    ["two.card", "bg-ink", 30, 30],
+    ["two.sfx-tick", "audio-clip", 45, 3],
+  ]);
+  assert.deepEqual(outputs(fx), ["two-tiny-scenes.json", "two-tiny.mp4"]);
+  const report = JSON.parse(fs.readFileSync(path.join(fx.out, "two-tiny-scenes.json"), "utf8"));
+  assert.deepEqual(report.instances.map((i) => [i.id, i.scene, i.start, i.parameters.tone, i.cues[0].timelineStart, i.cues[0].sync]), [["one", "tiny", 0, "#112233", 15, "exact"], ["two", "tiny", 30, "#FF0000", 45, "exact"]]);
+  assert.match(r.out, /scene "two" \(tiny v1\), frames 30–60/, "what plays where is printed before the render");
+  assert.deepEqual(leftBehind(fx), NOTHING);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")).scenes.length, 2, "the project file still holds its two references");
+});
+
+test("a project whose scene cannot be used is refused before anything renders, and the previous output stays", async (t) => {
+  const fx = renderFixture(t);
+  const file = sceneFixture(fx);
+  seed(fx, { "two-tiny.mp4": "previous video", "two-tiny-scenes.json": "previous report" });
+  const before = snapshot(fx.out);
+  const refused = async (change, message) => {
+    const undo = change();
+    const r = await run(fx, [file]);
+    undo();
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.err, message);
+    assert.match(r.err, /Nothing was rendered/);
+    assert.deepEqual(renders(fx), [], "no renderer was started");
+    assert.deepEqual(snapshot(fx.out), before, "the previous output and report are untouched");
+    assert.deepEqual(leftBehind(fx), NOTHING);
+  };
+  const tick = path.join(fx.w, "public/tick.wav");
+  const original = fs.readFileSync(tick);
+  // the sound file is gone
+  await refused(() => (fs.rmSync(tick), () => fs.writeFileSync(tick, original)), /tick\.wav: missing\. Used by scene "one" for the sound "tick"/);
+  // the sound file is another sound than the one the cue was timed for
+  await refused(() => (fs.writeFileSync(tick, "another sound"), () => fs.writeFileSync(tick, original)), /tick\.wav: changed/);
+  // a value the scene does not allow, and a scene that is not in the library
+  const text = fs.readFileSync(file, "utf8");
+  const withScenes = (scenes) => () => (fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(text), scenes })), () => fs.writeFileSync(file, text));
+  await refused(withScenes([{ id: "one", scene: "tiny", parameters: { tone: "red" } }]), /Scene instance "one": "tone".*#rrggbb/);
+  await refused(withScenes([{ id: "one", scene: "bigger" }]), /no scene "bigger"[\s\S]*Scenes in the library.*tiny/);
+  // and with everything back in place it renders
+  const ok = await run(fx, [file]);
+  assert.equal(ok.code, 0, ok.err);
+  assert.equal(fs.readFileSync(path.join(fx.out, "two-tiny.mp4"), "latin1").startsWith("Two tiny scenes finished"), true);
 });

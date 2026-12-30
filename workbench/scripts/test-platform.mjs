@@ -1390,3 +1390,24 @@ test("Render outputs: verify-presets replaces its record in one step, so a write
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(record, "utf8")).presets), ["alds-dom-card", "alds-gl-card"]);
   assert.deepEqual(listing(catalog), ["verification.json"]);
 });
+
+// —— ALDS Phase 3B.0: scenes ——
+// A scene instance is a reference; its clips are worked out by alds/scripts/render-project.mjs. The editor has
+// no scenes yet, so its export would render the project's own tracks alone and call that the commercial.
+test("scenes: the Workbench export refuses a project that holds scene instances, and starts no renderer", async t => {
+  const h = await exportHarness(t);
+  const uncaught = [];
+  const onUncaught = e => uncaught.push(e);
+  process.prependListener("uncaughtException", onUncaught);
+  t.after(() => process.removeListener("uncaughtException", onUncaught));
+  const res = h.send({ project: { name: "Two cans", fps: 30, width: 1080, height: 1920, tracks: [], scenes: [{ id: "zero", scene: "alds-can-spin" }] } });
+  assert.equal(res.statusCode, 400, JSON.stringify(res.body));
+  assert.match(res.body.error, /scene/);
+  assert.match(res.body.error, /render-project\.mjs/, "it names the tool that can render it");
+  assert.equal(h.children.length, 0, "no renderer was started");
+  assert.deepEqual(readSlots(h.slots), [], "and no render slot is held");
+  assert.deepEqual(uncaught, []);
+  // a project whose list of scenes is empty is an ordinary project
+  h.post({ project: { name: "Plain", scenes: [] } });
+  assert.equal(h.children.length, 1);
+});

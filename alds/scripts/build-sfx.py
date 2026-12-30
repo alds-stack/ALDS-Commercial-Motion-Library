@@ -20,7 +20,13 @@ limiter into every stem: true peak at or below -2 dBTP, so the AAC encode of the
 If you change the spin or zoom timing in the project, run the script again to retime the sounds.
 Clip volumes and hidden tracks you set on the SFX tracks are kept.
 
+Scenes (alds/scenes/): a scene instance with other timing can have its sounds made again. The scene engine
+hands this script the named times of that instance (--events) and a project, a folder and a public path of
+the render's own (--project, --out, --public-prefix); see alds/scenes/lib/scene-files.mjs. With --events the
+script refuses to write to the committed project or the committed sound files.
+
 Run:   python3 alds/scripts/build-sfx.py
+       python3 alds/scripts/build-sfx.py --print-events            # the times it works from, as JSON; writes nothing
 Needs: numpy
 """
 from __future__ import annotations
@@ -106,7 +112,7 @@ class Motion:
     is built for the "Zoom in, then out" move; with any other zoom setting the hit falls where the spin has
     nearly landed and there is no push-in riser curve or pull-back air."""
 
-    def __init__(self, project: dict):
+    def __init__(self, project: dict, events: dict | None = None):
         self.fps = int(project.get("fps", 30))
         clips = [c for tr in project["tracks"] for c in tr["clips"]]
         can = next((c for c in clips if c["cardId"] == CAN_CARD), None)
@@ -147,6 +153,16 @@ class Motion:
             hit_at = fx["start"] / self.fps + slider(fp, "hitAt", 0.3, 0, 10)
             delay, gap = slider(fp, "glintDelay", 1.05, 0, 5), slider(fp, "glintGap", 0.27, 0.05, 2)
             self.glints = [hit_at + delay + i * gap for i in range(int(round(slider(fp, "glints", 3, 0, 6))))]
+        # A scene hands over its named events (alds/scenes/lib/scene-engine.mjs): the same moments, worked out
+        # once for picture and sound. They replace this script's own reading of the project, value for value.
+        self.source = "project"
+        if events is not None:
+            self.reach, self.leave = float(events["reach"]), float(events["leave"])
+            self.hit_frame = int(events["hit_frame"])
+            self.hit = frame_time(self.hit_frame, self.fps)
+            self.crack = float(events["crack"])
+            self.glints = [float(g) for g in events["glints"]]
+            self.source = "events file"
 
         t = np.arange(self.n) / SR
         self.t = t
@@ -646,10 +662,21 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=OUT_DIR)
     ap.add_argument("--mix", type=Path, default=MIX_OUT, help="where to write the full mix (WAV)")
     ap.add_argument("--verbose", action="store_true", help="also list where the limiter works")
+    ap.add_argument("--events", type=Path, help="JSON with the times to work from (reach, leave, hit_frame, crack, glints) "
+                    "in place of this script's own reading of the project; written by the scene engine")
+    ap.add_argument("--public-prefix", default=PUBLIC_PREFIX, help="how the Workbench reaches --out (default: %(default)s)")
+    ap.add_argument("--print-events", action="store_true", help="print the times this run works from as JSON and stop; writes nothing")
     args = ap.parse_args()
 
     project = json.loads(args.project.read_text(encoding="utf-8"))
-    m = Motion(project)
+    events = json.loads(args.events.read_text(encoding="utf-8")) if args.events else None
+    m = Motion(project, events)
+    if args.print_events:
+        print(json.dumps({"reach": m.reach, "leave": m.leave, "hit_frame": m.hit_frame, "crack": m.crack, "glints": m.glints, "source": m.source}))
+        return
+    if events is not None and (args.project.resolve() == PROJECT.resolve() or args.out.resolve() == OUT_DIR.resolve()):
+        raise SystemExit("--events is for a scene instance: give it a --project and an --out of its own. "
+                         "The committed project and sound files are made without --events.")
     print(f"timeline {m.length_frames} frames; hit frame {m.hit_frame} ({m.hit:.3f} s); "
           f"pull-back {m.leave:.2f} s; can opens {m.crack:.2f} s; glints {', '.join(f'{g:.2f}' for g in m.glints) or 'none'}")
 
@@ -705,7 +732,7 @@ def main() -> None:
         track["clips"] = [{
             "id": f"sfx-{name}", "cardId": "audio-clip", "start": first, "duration": last - first,
             "inOffset": 0, "speed": 1, "opacity": 1, "scale": 1, "x": 0, "y": 0, "label": label,
-            "props": {"file": f"{PUBLIC_PREFIX}/{name}.wav", "volume": volume},
+            "props": {"file": f"{args.public_prefix}/{name}.wav", "volume": volume},
         }]
         tracks_out.append(track)
 

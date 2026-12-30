@@ -1,0 +1,20 @@
+{
+  "name": "Proof D · Zoom turning point at 50 %, sounds moved",
+  "note": "The zoom lands at 50 % of the scene instead of 55 %. The picture's hit and every sound cue move with it; the committed sound files are reused, each starting on its event.",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0B0B0C",
+  "tracks": [],
+  "scenes": [
+    {
+      "id": "zero",
+      "scene": "alds-can-spin",
+      "sceneVersion": 1,
+      "start": 0,
+      "parameters": {
+        "zoomPeak": 50
+      }
+    }
+  ]
+}

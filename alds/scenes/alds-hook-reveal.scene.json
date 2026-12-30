@@ -1,0 +1,317 @@
+{
+  "format": "alds-scene",
+  "formatVersion": 1,
+  "id": "alds-hook-reveal",
+  "version": 1,
+  "name": "Headline hook into product reveal",
+  "summary": "A slam headline, an iris cut and a detail-to-whole crane reveal of the product with one counted figure. The first eight seconds of the Kilo Puck 10K demo commercial, as a scene. Colours and fonts come from the brand of the project that uses it.",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "durationInFrames": 240,
+  "parameters": [
+    {
+      "id": "kicker",
+      "label": "Kicker above the headline",
+      "type": "text",
+      "default": "NEW · KILO PUCK 10K",
+      "group": "Words",
+      "targets": [
+        {
+          "clip": "puck-s1",
+          "prop": "kicker"
+        }
+      ]
+    },
+    {
+      "id": "headline",
+      "label": "Headline (*accent*, new line = break)",
+      "type": "text",
+      "default": "Snap on.\n*Power up.*",
+      "group": "Words",
+      "targets": [
+        {
+          "clip": "puck-s1",
+          "prop": "text"
+        }
+      ]
+    },
+    {
+      "id": "subline",
+      "label": "Supporting line",
+      "type": "text",
+      "default": "A 10,000 mAh magnetic battery the size of a coaster.",
+      "group": "Words",
+      "targets": [
+        {
+          "clip": "puck-s1",
+          "prop": "sub"
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "label": "Product image",
+      "type": "image",
+      "default": "alds/products/power-puck.svg",
+      "group": "Product",
+      "targets": [
+        {
+          "clip": "puck-s2",
+          "prop": "product"
+        }
+      ]
+    },
+    {
+      "id": "focusX",
+      "label": "Close-up point X",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 48,
+      "unit": "%",
+      "group": "Product",
+      "targets": [
+        {
+          "clip": "puck-s2",
+          "prop": "focusX"
+        }
+      ]
+    },
+    {
+      "id": "focusY",
+      "label": "Close-up point Y",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 73,
+      "unit": "%",
+      "group": "Product",
+      "targets": [
+        {
+          "clip": "puck-s2",
+          "prop": "focusY"
+        }
+      ]
+    },
+    {
+      "id": "revealLine",
+      "label": "Line over the reveal",
+      "type": "text",
+      "default": "Small. Seriously strong.",
+      "group": "Words",
+      "targets": [
+        {
+          "clip": "puck-s2",
+          "prop": "headline"
+        }
+      ]
+    },
+    {
+      "id": "detailLabel",
+      "label": "Close-up label",
+      "type": "text",
+      "default": "LIVE BATTERY GAUGE",
+      "group": "Words",
+      "targets": [
+        {
+          "clip": "puck-s2",
+          "prop": "detailLabel"
+        }
+      ]
+    },
+    {
+      "id": "statValue",
+      "label": "Counted figure",
+      "type": "number",
+      "min": 0,
+      "max": 1000000,
+      "step": 1,
+      "default": 10000,
+      "group": "Words",
+      "targets": [
+        {
+          "clip": "puck-s2",
+          "prop": "statValue"
+        }
+      ]
+    },
+    {
+      "id": "statSuffix",
+      "label": "Figure suffix",
+      "type": "text",
+      "default": " mAh",
+      "group": "Words",
+      "targets": [
+        {
+          "clip": "puck-s2",
+          "prop": "statSuffix"
+        }
+      ]
+    },
+    {
+      "id": "statLabel",
+      "label": "Figure label",
+      "type": "text",
+      "default": "in your pocket",
+      "group": "Words",
+      "targets": [
+        {
+          "clip": "puck-s2",
+          "prop": "statLabel"
+        }
+      ]
+    }
+  ],
+  "events": {
+    "scene-start": {
+      "at": "start"
+    },
+    "hook-start": {
+      "clip": "puck-s1",
+      "edge": "start"
+    },
+    "iris-start": {
+      "clip": "puck-t1",
+      "edge": "start"
+    },
+    "cut": {
+      "clip": "puck-s2",
+      "edge": "start"
+    },
+    "iris-end": {
+      "clip": "puck-t1",
+      "edge": "end"
+    },
+    "scene-end": {
+      "at": "end"
+    }
+  },
+  "eventOrder": [
+    [
+      "scene-start",
+      "hook-start",
+      "iris-start",
+      "cut",
+      "iris-end",
+      "scene-end"
+    ]
+  ],
+  "bindings": [],
+  "tracks": [
+    {
+      "id": "trk-transitions",
+      "name": "Transitions",
+      "clips": [
+        {
+          "id": "puck-t1",
+          "cardId": "alds-tr-iris",
+          "start": 80,
+          "duration": 20,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "originX": 50,
+            "originY": 44
+          },
+          "label": "Iris"
+        }
+      ]
+    },
+    {
+      "id": "trk-shots",
+      "name": "Shots",
+      "clips": [
+        {
+          "id": "puck-s1",
+          "cardId": "alds-type-headline",
+          "start": 0,
+          "duration": 90,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "kicker": "NEW · KILO PUCK 10K",
+            "text": "Snap on.\n*Power up.*",
+            "sub": "A 10,000 mAh magnetic battery the size of a coaster.",
+            "entrance": "slam",
+            "stagger": 0.12,
+            "exit": "none"
+          },
+          "label": "Hook headline"
+        },
+        {
+          "id": "puck-s2",
+          "cardId": "alds-reveal-crane",
+          "start": 90,
+          "duration": 150,
+          "inOffset": 0,
+          "speed": 1,
+          "opacity": 1,
+          "scale": 1,
+          "x": 0,
+          "y": 0,
+          "props": {
+            "product": "alds/products/power-puck.svg",
+            "headline": "Small. Seriously strong.",
+            "detailLabel": "LIVE BATTERY GAUGE",
+            "focusX": 48,
+            "focusY": 73,
+            "statValue": 10000,
+            "statSuffix": " mAh",
+            "statLabel": "in your pocket",
+            "exit": "none"
+          },
+          "label": "Detail → whole crane"
+        }
+      ]
+    }
+  ],
+  "cues": [
+    {
+      "id": "riser",
+      "label": "Riser into the cut",
+      "file": "alds/sfx/film/riser.wav",
+      "sha256": "b2f1f6337b528882c03e1ced8d81dc61e4e3b7ba6b3bac611eefe22b57e9d546",
+      "event": "cut",
+      "anchor": {
+        "sample": 68280,
+        "sampleRate": 48000,
+        "method": "loudest-5ms",
+        "status": "measured",
+        "measuredWith": "alds/docs/evidence/phase3a1/measure-sfx-timing.py",
+        "note": "Measured, not listened to. Nobody has approved this sync point by ear."
+      },
+      "offsetFrames": 0,
+      "volume": 0.6,
+      "lengthFrames": 45
+    },
+    {
+      "id": "hit",
+      "label": "Hit on the cut",
+      "file": "alds/sfx/film/hit.wav",
+      "sha256": "d5945bb350782ad08d6d27ff723467f74ec5897965663d19a28043168d7d2a52",
+      "event": "cut",
+      "anchor": {
+        "sample": 11592,
+        "sampleRate": 48000,
+        "method": "loudest-5ms",
+        "status": "measured",
+        "measuredWith": "alds/docs/evidence/phase3a1/measure-sfx-timing.py",
+        "note": "Measured, not listened to. Nobody has approved this sync point by ear."
+      },
+      "offsetFrames": 0,
+      "volume": 0.6,
+      "lengthFrames": 14
+    }
+  ]
+}

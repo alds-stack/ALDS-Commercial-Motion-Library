@@ -19,13 +19,28 @@ const isFile = (p) => {
   }
 };
 
+// ALDS Phase 3B.0, scenes: a project can hold scene instances (project.scenes): references to scene files in
+// alds/scenes/, each with its own settings. Their clips are not in project.tracks until the project is resolved
+// (alds/scenes/lib/scene-files.mjs), so a check that reads tracks would find nothing wrong with a project it
+// cannot see into. Such a check throws instead; a caller that takes projects from outside asks first.
+/** True when a project holds scene instances that are still references. */
+export const hasUnresolvedScenes = (project) => Array.isArray(project?.scenes) && project.scenes.length > 0;
+export const UNRESOLVED_SCENES =
+  "This project holds scene instances that have not been resolved into tracks and clips, so its cards and files cannot be read here. Resolve it first (alds/scenes/lib/scene-files.mjs, resolveSceneProject).";
+/** For the export dialog: the editor has no scenes yet. */
+export const SCENES_NOT_IN_EDITOR =
+  "This project uses reusable scenes, which the editor cannot show or export yet. Nothing was rendered. Render it from a terminal with: node alds/scripts/render-project.mjs <project file>. " +
+  "To work on it in the editor, turn it into an ordinary project first: node alds/scripts/resolve-scenes.mjs <project file>.";
+
 /**
  * Media clips whose file cannot be used. Tolerates any JSON: a project without tracks has none.
+ * Throws for a project whose scene instances are not resolved (see above).
  * @param {unknown} project a Workbench project
  * @param {string} publicDir absolute path of workbench/public
  * @returns {{ file: string, kind: string, track: string, problem: "missing" | "outside" }[]} one entry per file
  */
 export function missingMediaFiles(project, publicDir) {
+  if (hasUnresolvedScenes(project)) throw new Error(UNRESOLVED_SCENES);
   const out = new Map();
   const tracks = Array.isArray(project?.tracks) ? project.tracks : [];
   for (const track of tracks) {

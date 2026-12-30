@@ -1,0 +1,21 @@
+{
+  "name": "Proof D · Zoom turning point at 50 %, sounds made again",
+  "note": "As proof-d-retimed, with the seven sounds made again for this timing by alds/scripts/build-sfx.py, into the render's own folder.",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "background": "#0B0B0C",
+  "tracks": [],
+  "scenes": [
+    {
+      "id": "zero",
+      "scene": "alds-can-spin",
+      "sceneVersion": 1,
+      "start": 0,
+      "sound": "regenerate",
+      "parameters": {
+        "zoomPeak": 50
+      }
+    }
+  ]
+}
