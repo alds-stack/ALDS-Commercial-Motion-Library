@@ -692,6 +692,11 @@ else
       expect(fs.existsSync(file), `the export is not at ${title}`);
       const noteAt = s.page.locator("[data-export-scenes]");
       const note = (await noteAt.count()) ? await noteAt.innerText() : "";
+      if (note) {
+        // what the server said about the scenes' sound must be readable where it is shown, not squeezed away
+        const shown = await noteAt.evaluate((e) => ({ w: e.getBoundingClientRect().width, cut: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 }));
+        expect(shown.w >= 200 && !shown.cut, `the note about the scenes' sound is not readable in the editor (${Math.round(shown.w)} px wide${shown.cut ? ", cut off" : ""}): "${note.slice(0, 60)}…"`);
+      }
       await shot(s, `16-export-done-${key}${format === "mp4" ? "" : `-${format}`}`);
       exported.push({ key, format, file, started: new Date(started).toISOString(), seconds, note, bytes: fs.statSync(file).size });
       if (key === "d2") expect(/Picture only/.test(note), `an export of a project without its sound is not labelled: "${note}"`);

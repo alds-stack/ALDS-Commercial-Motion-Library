@@ -101,3 +101,22 @@ export const StartupNotice: React.FC<{ failure: StartupFailure; onClose: () => v
     </div>
   );
 };
+
+/**
+ * What the export server said about the sound of the scenes in a finished export ("Picture only: …", "6 of its
+ * 7 sound effects use approximate timing…"). Shown under the top bar, like an export error: between the bar's
+ * buttons it was squeezed to nothing, and this is the one line that speaks about the exported file itself.
+ */
+export function SceneExportNote({ text }: { text: string }) {
+  const t = useT();
+  const [open, setOpen] = React.useState(true);
+  if (!open) return null;
+  return (
+    <div className="alds-export-scenes" role="status" data-export-scenes>
+      <span>{text}</span>
+      <button className="mini" onClick={() => setOpen(false)} title={t("alds.start.unopened.dismiss")} aria-label={t("alds.start.unopened.dismiss")}>
+        ×
+      </button>
+    </div>
+  );
+}

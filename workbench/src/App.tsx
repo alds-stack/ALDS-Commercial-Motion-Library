@@ -10,7 +10,7 @@ import { listRepairedIds } from "./alds/project-file";
 import { openProjectText } from "./alds/open-project";
 // ALDS Phase 3B.1A: reusable scenes. The store holds the source project; lengths come from what it resolves to.
 import { listSceneErrors, sceneView } from "./alds/scenes";
-import { StartupNotice } from "./alds/SceneNotices";
+import { SceneExportNote, StartupNotice } from "./alds/SceneNotices";
 import { seekTo, togglePlay } from "./playerRef";
 import { projectEndFrame } from "./types";
 import { applyLocaleToDocument, LOCALES, useLocale, useT, type Locale } from "./i18n";
@@ -137,7 +137,7 @@ const ExportButton: React.FC = () => {
         )}
         {job.alpha && <span className="alds-export-note" title={job.alpha}>{job.alpha}</span>}
         {job.audio && <span className="alds-export-note" title={job.audio}>{job.audio}</span>}
-        {job.scenes && <span className="alds-export-note" title={job.scenes} data-export-scenes>{job.scenes}</span>}
+        {job.scenes && <SceneExportNote key={job.id} text={job.scenes} />}
         <button
           className="btn"
           title={t("export.revealTitle")}

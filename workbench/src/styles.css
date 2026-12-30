@@ -628,3 +628,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 }
 .alds-start-notice p { margin: 8px 0; }
 .alds-start-actions { display: flex; gap: 8px; }
+/* ALDS Phase 3B.1A: what the export server said about the scenes' sound in a finished export; under the top bar,
+   like .alds-export-error, so a full sentence is readable and the bar's layout does not change */
+.alds-export-scenes { position: fixed; top: 54px; right: 16px; z-index: 50; width: 440px; max-width: calc(100vw - 32px); display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; font-size: 12px; line-height: 1.35; color: var(--text); background: var(--panel); border: 1px solid #b8860b; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.alds-export-scenes span { flex: 1; min-width: 0; }
+.alds-export-scenes .mini { flex: none; color: var(--text); border: 1px solid var(--line-strong); }
