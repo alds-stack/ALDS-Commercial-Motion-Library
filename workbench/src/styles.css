@@ -549,3 +549,82 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 }
 .loop-toggle { white-space: nowrap; }
 .lib-tab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+
+/* —— ALDS Phase 3B.1A: reusable scenes in the editor (src/alds/Scene*.tsx) —— */
+/* timeline: one locked block per scene instance, below the project's own tracks */
+.scene-row .tl-track-head { cursor: default; background: #1a2223; }
+.scene-lock { flex: none; font-size: 11px; margin-right: 6px; opacity: 0.8; }
+.tl-lane.scene-lane {
+  background:
+    repeating-linear-gradient(to right, transparent 0, transparent 59px, rgba(255, 255, 255, 0.035) 59px, rgba(255, 255, 255, 0.035) 60px),
+    #161b1c;
+}
+.clip.scene-block {
+  cursor: default;
+  background: repeating-linear-gradient(135deg, #22393b 0, #22393b 9px, #1e3234 9px, #1e3234 18px);
+  border-left-color: #2BAEB0;
+}
+.clip.scene-block:active { cursor: default; }
+.clip.scene-block.selected { border-left-color: #2BAEB0; box-shadow: 0 0 0 2px #2BAEB0, 0 1px 8px rgba(43, 174, 176, 0.35); }
+.clip.scene-block.unusable { background: #3a2626; border-left-color: var(--danger); }
+.scene-instance { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #b9dfe0; }
+.badge.warn { background: rgba(255, 196, 0, 0.18); color: #ffd666; white-space: nowrap; }
+.badge.bad { background: rgba(255, 69, 58, 0.22); color: #ff9b94; white-space: nowrap; }
+
+/* preview: a project that cannot be shown, a picture without its sound, and the one-line sound warnings */
+.alds-scene-stop {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8;
+  width: min(560px, calc(100% - 40px)); max-height: calc(100% - 40px); overflow: auto;
+  padding: 14px 16px; font-size: 12px; line-height: 1.5; user-select: text;
+  color: var(--text); background: var(--panel); border: 1px solid var(--danger); border-radius: var(--r-m);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.alds-scene-stop pre, .alds-start-notice pre {
+  margin: 8px 0; padding: 8px 10px; white-space: pre-wrap; font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--inset); border-radius: var(--r-s); max-height: 180px; overflow: auto;
+}
+.alds-scene-tag {
+  position: absolute; left: 50%; top: 26px; transform: translateX(-50%); z-index: 8; pointer-events: none;
+  padding: 4px 12px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
+  color: #1c1400; background: #ffd666; border-radius: 999px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.alds-scene-warnings { flex: none; background: var(--panel); border-top: 1px solid var(--line); }
+.alds-scene-warning {
+  display: flex; align-items: center; gap: 8px; padding: 6px 14px;
+  font-size: 12px; line-height: 1.35; color: #ffd666; user-select: text;
+}
+.alds-scene-warning + .alds-scene-warning { border-top: 1px solid var(--line); }
+.alds-scene-warning span { flex: 1; min-width: 0; }
+.alds-scene-warning .mini { flex: none; color: var(--text); border: 1px solid var(--line-strong); }
+
+/* inspector: a scene instance, read-only */
+.scene-inspector { user-select: text; }
+.scene-fact { align-items: baseline; }
+.scene-value { flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.scene-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; box-shadow: 0 0 0 1px var(--line-strong); vertical-align: -1px; }
+.scene-problem {
+  margin: 8px 0 4px; padding: 8px 10px; font-size: 12px; line-height: 1.45;
+  border: 1px solid var(--danger); border-radius: var(--r-s); background: rgba(255, 69, 58, 0.08);
+}
+.scene-problem.warn { border-color: rgba(255, 196, 0, 0.5); background: rgba(255, 196, 0, 0.07); color: #ffe199; }
+.scene-problem ul, .scene-sound ul { margin: 6px 0 0; padding-left: 16px; }
+.scene-command {
+  display: block; margin-top: 6px; padding: 6px 8px; font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text); background: var(--inset); border-radius: var(--r-s); overflow-wrap: anywhere;
+}
+.scene-sound { margin: 0; font-size: 12px; line-height: 1.5; }
+.scene-sound dt { margin-top: 10px; font-size: 11px; font-weight: 600; color: var(--text-dim); }
+.scene-sound dt:first-child { margin-top: 0; }
+.scene-sound dd { margin: 2px 0 0; }
+.scene-sound li { margin-top: 3px; }
+
+/* start: the project saved in this browser could not be opened */
+.alds-start-notice {
+  position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 60;
+  width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto;
+  padding: 12px 14px; font-size: 12.5px; line-height: 1.5; user-select: text;
+  color: var(--text); background: var(--panel); border: 1px solid #ffd666; border-radius: var(--r-m);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+}
+.alds-start-notice p { margin: 8px 0; }
+.alds-start-actions { display: flex; gap: 8px; }

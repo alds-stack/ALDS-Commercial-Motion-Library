@@ -4,6 +4,7 @@ import type { ClipData } from "../types";
 import { CARDS } from "../cards/registry";
 import { useStore } from "../store";
 import { cardName, tx } from "../i18n";
+import { sceneView } from "../alds/scenes"; // ALDS: a clip snaps to the start and end of a scene
 
 const SNAP_PX = 6;
 
@@ -16,6 +17,7 @@ const collectSnaps = (excludeClipId: string): number[] => {
       if (c.id === excludeClipId) continue;
       out.push(c.start, c.start + c.duration);
     }
+  for (const i of sceneView(s.project).instances) out.push(i.start, i.end); // ALDS
   return out;
 };
 

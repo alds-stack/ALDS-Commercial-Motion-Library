@@ -44,6 +44,8 @@ const exportHelpers = async () => ({
   "./scripts/project-check.mjs": await import(pathToFileURL(path.join(wb, "scripts/project-check.mjs")).href),
   // ALDS Phase 3A.1: each export works in its own folder beside its output and publishes when finished
   "./scripts/render-output.mjs": await import(pathToFileURL(path.join(wb, "scripts/render-output.mjs")).href),
+  // ALDS Phase 3B.1A: a project that holds scene instances is resolved by the export itself
+  "./scripts/scene-export.mjs": await import(pathToFileURL(path.join(wb, "scripts/scene-export.mjs")).href),
 });
 const SLOTS_BASE = fs.mkdtempSync(path.join(os.tmpdir(), "alds-slots-"));
 process.env.ALDS_RENDER_SLOTS_DIR = SLOTS_BASE;
@@ -470,7 +472,9 @@ async function exportHarness(t, { spawnSync = () => ({ status: 1, stdout: "", st
   const children = [];
   // spawnError: set to make spawn throw synchronously. writes: false for a renderer that leaves no output.
   // bytes: what the renderer writes as its video (default: a few bytes that are not a real video).
-  const ctl = { spawnError: null, writes: true, bytes: "rendered" };
+  // cards: what the card registry answers for a scene's cards (an Error: it cannot be read). cardReads: times asked.
+  const ctl = { spawnError: null, writes: true, bytes: "rendered", cards: { has: () => true }, cardReads: 0 };
+  const sceneExport = await import(pathToFileURL(path.join(wb, "scripts/scene-export.mjs")).href);
   const realFs = await import("node:fs");
   const mocks = {
     vite: { defineConfig: config => config },
@@ -499,6 +503,9 @@ async function exportHarness(t, { spawnSync = () => ({ status: 1, stdout: "", st
     "./scripts/render-public.mjs": await import(pathToFileURL(path.join(wb, "scripts/render-public.mjs")).href),
     "./scripts/render-slots.mjs": await loadSlots(),
     ...(await exportHelpers()),
+    // ALDS Phase 3B.1A: the real scene preparation. Only the card registry is answered here (ctl.cards): reading
+    // the real one compiles the Workbench in a child process, a few seconds per export.
+    "./scripts/scene-export.mjs": { ...sceneExport, prepareSceneExport: (project, options) => sceneExport.prepareSceneExport(project, { ...options, readCards: () => { ctl.cardReads++; if (ctl.cards instanceof Error) throw ctl.cards; return ctl.cards; } }) },
   };
   const mod = { exports: {} };
   new Function("require", "module", "exports", compile("vite.config.ts", dir))(
@@ -1391,23 +1398,126 @@ test("Render outputs: verify-presets replaces its record in one step, so a write
   assert.deepEqual(listing(catalog), ["verification.json"]);
 });
 
-// —— ALDS Phase 3B.0: scenes ——
-// A scene instance is a reference; its clips are worked out by alds/scripts/render-project.mjs. The editor has
-// no scenes yet, so its export would render the project's own tracks alone and call that the commercial.
-test("scenes: the Workbench export refuses a project that holds scene instances, and starts no renderer", async t => {
-  const h = await exportHarness(t);
+// —— ALDS Phase 3B.0 / 3B.1A: scenes ——
+// A scene instance is a reference. Until Phase 3B.1A this export refused every project that held one, because
+// it would have rendered the project's own tracks alone. It now resolves the references itself
+// (scripts/scene-export.mjs, the functions of alds/scripts/render-project.mjs) and renders the result. What
+// stays refused: scenes that cannot be resolved, files or cards they need that are missing, and a film of a
+// project whose sound has not been made.
+const sceneProof = name => JSON.parse(fs.readFileSync(path.join(wb, "..", "alds/projects/scenes", `${name}.json`), "utf8"));
+const sceneFilesLib = await import(pathToFileURL(path.join(wb, "..", "alds/scenes/lib/scene-files.mjs")).href);
+/** The harness's public/ gets the library's assets, as workbench/public/alds links to alds/public. */
+const withSceneAssets = h => { fs.symlinkSync(path.join(wb, "..", "alds/public"), path.join(h.dir, "public/alds"), "junction"); return h; };
+const propsOf = child => JSON.parse(fs.readFileSync(child.args.find(a => a.startsWith("--props=")).slice("--props=".length), "utf8"));
+const clipsIn = project => project.tracks.flatMap(tr => tr.clips);
+const watchUncaught = t => {
   const uncaught = [];
   const onUncaught = e => uncaught.push(e);
   process.prependListener("uncaughtException", onUncaught);
   t.after(() => process.removeListener("uncaughtException", onUncaught));
-  const res = h.send({ project: { name: "Two cans", fps: 30, width: 1080, height: 1920, tracks: [], scenes: [{ id: "zero", scene: "alds-can-spin" }] } });
-  assert.equal(res.statusCode, 400, JSON.stringify(res.body));
-  assert.match(res.body.error, /scene/);
-  assert.match(res.body.error, /render-project\.mjs/, "it names the tool that can render it");
+  return uncaught;
+};
+
+test("scenes: the Workbench export resolves the references itself and renders the resolved project, in one tab for a 3D scene", async t => {
+  const h = withSceneAssets(await exportHarness(t));
+  const source = sceneProof("proof-c-two-scenes");
+  const id = h.post({ project: source });
+  assert.equal(h.children.length, 1, "one renderer");
+  const props = propsOf(h.children[0]);
+  assert.equal("scenes" in props.project, false, "the renderer is given an ordinary project");
+  const clips = clipsIn(props.project);
+  assert.equal(clips.length, 20, "the clips of both instances");
+  assert.equal(new Set(clips.map(c => c.id)).size, 20);
+  assert.equal(Math.max(...clips.map(c => c.start + c.duration)), 240, "so the film is 240 frames, not 0");
+  assert.equal(clips.filter(c => c.cardId === "audio-clip").length, 14, "with the sound of both");
+  assert.deepEqual(props.project, sceneFilesLib.resolveSceneProject(source).project, "exactly what a render from a terminal draws");
+  assert.equal(props.renderExact, true);
+  assert.ok(h.children[0].args.includes("--concurrency=1"), `a WebGL scene renders in one browser tab: ${h.children[0].args.join(" ")}`);
+  assert.equal(readSlots(h.slots).length, 1);
+  assert.equal(readSlots(h.slots)[0].webgl, true, "and holds the render slot as a WebGL render");
+  assert.equal(h.ctl.cardReads, 1, "the cards of the scenes were checked against the library");
+  h.children[0].emit("close", 0);
+  const done = h.status(id);
+  assert.equal(done.status, "done", done.lastLine);
+  assert.equal(done.scenes, undefined, "scenes at their own timing: nothing to say about their sound");
+  assert.deepEqual(readSlots(h.slots), []);
+});
+
+test("scenes: a scene of DOM cards keeps the ordinary tab count, and a retimed scene's export says what is approximate", async t => {
+  const h = withSceneAssets(await exportHarness(t));
+  h.post({ project: sceneProof("proof-e-hook-reveal") });
+  assert.equal(h.children[0].args.some(a => a.startsWith("--concurrency=")), false);
+  assert.equal(clipsIn(propsOf(h.children[0]).project).length, 5);
+  h.children[0].emit("close", 0);
+  const id = h.post({ project: sceneProof("proof-d-retimed") });
+  const moved = Object.fromEntries(clipsIn(propsOf(h.children[1]).project).filter(c => c.cardId === "audio-clip").map(c => [c.id, c.start]));
+  assert.deepEqual([moved["zero.sfx-impact"], moved["zero.sfx-water-bed"], moved["zero.sfx-spin-whoosh"]], [53, 0, 0], "the impact sound follows the retimed impact; the two that start the scene stay on frame 0");
+  h.children[1].emit("close", 0);
+  const done = h.status(id);
+  assert.match(done.scenes, /^Scene "zero": 6 of its 7 sound effects use approximate timing\. Regenerate audio for the updated animation\./);
+  assert.doesNotMatch(done.scenes, /approved/i);
+});
+
+test("scenes, Problem C: a film of a project whose sound is not made is refused before anything starts; a still is not", async t => {
+  const h = withSceneAssets(await exportHarness(t));
+  const uncaught = watchUncaught(t);
+  const source = sceneProof("proof-d-retimed-new-sound");
+  for (const format of [undefined, "mp4", "prores"]) {
+    const res = h.send({ project: source, format });
+    assert.equal(res.statusCode, 400, JSON.stringify(res.body));
+    assert.match(res.body.error, /"sound": "regenerate"/);
+    assert.match(res.body.error, /node alds\/scripts\/render-project\.mjs/, "it names the tool that makes the sound and renders");
+    assert.match(res.body.error, /Nothing was rendered/);
+  }
   assert.equal(h.children.length, 0, "no renderer was started");
-  assert.deepEqual(readSlots(h.slots), [], "and no render slot is held");
+  assert.deepEqual(readSlots(h.slots), [], "no render slot is held");
+  assert.equal(fs.existsSync(path.join(h.dir, "exports")), false, "and no export folder was made");
+  const id = h.post({ project: source, format: "still", frame: 53 });
+  assert.equal(clipsIn(propsOf(h.children[0]).project).filter(c => c.cardId === "audio-clip").length, 0, "no sound was put in the place of the one to be made");
+  h.children[0].emit("close", 0);
+  assert.match(h.status(id).scenes, /^Picture only: the sound of scene "zero" is not in this export/);
   assert.deepEqual(uncaught, []);
+});
+
+test("scenes: a project whose scenes cannot be used is refused with the reason, and starts no renderer", async t => {
+  const h = withSceneAssets(await exportHarness(t));
+  const uncaught = watchUncaught(t);
+  const base = { name: "Two cans", fps: 30, width: 1080, height: 1920, tracks: [] };
+  const proofA = sceneProof("proof-a-zero-scene");
+  const cases = {
+    "a scene the library lacks": [{ ...base, scenes: [{ id: "a", scene: "no-such-scene" }] }, /no scene "no-such-scene"/],
+    "another version of the scene": [{ ...base, scenes: [{ id: "zero", scene: "alds-can-spin", sceneVersion: 5 }] }, /version 5 of the scene "alds-can-spin"/],
+    "artwork that is not in public/": [{ ...base, scenes: [{ id: "zero", scene: "alds-can-spin", parameters: { labelArt: "uploads/gone.png" } }] }, /uploads\/gone\.png: missing/],
+    "another frame than the scene's": [{ ...base, width: 1920, height: 1080, scenes: [{ id: "zero", scene: "alds-can-spin" }] }, /1080/],
+    // the browser's own resolved clips are not taken on trust: sent beside the references, they clash with them
+    "resolved clips sent along with their references": [{ ...sceneFilesLib.resolveSceneProject(proofA).project, scenes: proofA.scenes }, /zero/],
+  };
+  for (const [what, [project, says]] of Object.entries(cases)) {
+    const res = h.send({ project });
+    assert.equal(res.statusCode, 400, `${what}: ${JSON.stringify(res.body)}`);
+    assert.match(res.body.error, says, what);
+    assert.match(res.body.error, /Nothing was rendered/, what);
+  }
+  h.ctl.cards = { has: id => id !== "alds-pack-label-wrap" };
+  const res = h.send({ project: proofA });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.error, /"alds-pack-label-wrap"/, "a card the library lacks would draw nothing: the export stops");
+  assert.equal(h.children.length, 0, "no renderer was started for any of them");
+  assert.deepEqual(readSlots(h.slots), [], "and no render slot is held");
+  assert.equal(fs.existsSync(path.join(h.dir, "exports")), false);
+  assert.deepEqual(uncaught, []);
+});
+
+test("scenes: when the card registry cannot be read the export goes on and says so; a project without scenes never asks", async t => {
+  const h = withSceneAssets(await exportHarness(t));
+  h.ctl.cards = new Error("typescript is not installed");
+  const id = h.post({ project: sceneProof("proof-e-hook-reveal") });
+  h.children[0].emit("close", 0);
+  assert.match(h.status(id).scenes, /could not be checked against the library \(typescript is not installed\)/);
+  const reads = h.ctl.cardReads;
   // a project whose list of scenes is empty is an ordinary project
   h.post({ project: { name: "Plain", scenes: [] } });
-  assert.equal(h.children.length, 1);
+  assert.equal(h.children.length, 2);
+  assert.equal(h.ctl.cardReads, reads);
+  assert.deepEqual(propsOf(h.children[1]).project, { name: "Plain", scenes: [] }, "an ordinary project is rendered as it was sent");
 });

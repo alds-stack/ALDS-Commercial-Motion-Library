@@ -34,6 +34,10 @@ export interface TrackData {
   clips: ClipData[];
 }
 
+/** ALDS: one use of a reusable scene (alds/scenes/): a reference and this instance's own settings. */
+export type { SceneInstance as SceneInstanceData } from "@alds/scenes/lib/scene-engine.mjs";
+import type { SceneInstance } from "@alds/scenes/lib/scene-engine.mjs";
+
 export interface ProjectData {
   /** Visual preset; absent means the manifest's default, preserving older JSON. */
   themeId?: string;
@@ -51,13 +55,18 @@ export interface ProjectData {
   /** ALDS: display name of the brand profile the overrides came from */
   brandProfile?: string;
   tracks: TrackData[];
+  /** ALDS: reusable scenes used by this project, as references. Their clips are worked out for the preview and
+   *  for a render (src/alds/scenes.ts) and are never written into `tracks`. Absent or empty: an ordinary project. */
+  scenes?: SceneInstance[];
 }
 
 let seq = 0;
 export const uid = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-/** 内容精确结束帧（最晚 clip 结束；导出成片用，不带余量） */
+/** 内容精确结束帧（最晚 clip 结束；导出成片用，不带余量）
+ *  ALDS: measures the clips of `tracks` only. For a project that holds scenes, pass its resolved project
+ *  (sceneView(project).project in src/alds/scenes.ts): measured on the source, a scene project is 0 frames long. */
 export const projectEndFrame = (project: ProjectData): number => {
   let end = 0;
   for (const t of project.tracks)

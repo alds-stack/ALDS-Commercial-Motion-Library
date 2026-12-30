@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describeSceneErrors, hasSceneInstances, resolveProjectScenes } from "./scene-engine.mjs";
+import { describeSceneAssets } from "./scene-report.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, "..", "..", "..");
@@ -76,25 +77,8 @@ export const missingSceneAssets = (resolved, publicDir) => {
   return problems;
 };
 
-const SAID = {
-  missing: "missing",
-  "not-a-file": "is a folder, not a file",
-  changed: "changed: it is not the sound this cue was timed for, so its anchor and what it assumes may no longer be true",
-};
-
-/** One message for the terminal: every file, what is wrong with it, and what uses it. */
-export const describeSceneAssets = (problems) => {
-  const lines = problems.map((p) => `• ${p.file}: ${SAID[p.problem] ?? p.problem}. Used by scene "${p.instance}"${p.parameter ? ` as its ${p.parameter}` : p.cue ? ` for the sound "${p.cue}"` : ""}.`);
-  const changed = problems.some((p) => p.problem === "changed");
-  const missing = problems.some((p) => p.problem !== "changed");
-  return [
-    `${problems.length === 1 ? "A file a scene needs is" : `${problems.length} files the scenes need are`} not usable:`,
-    ...lines,
-    ...(missing ? ["Paths are inside workbench/public/ (alds/… is alds/public/…). Put the file there, or change the parameter in the project."] : []),
-    ...(changed ? ['For a changed sound: restore the file, or measure the new one and update the cue\'s "sha256" and anchor in the scene file.'] : []),
-    "Nothing was rendered.",
-  ].join("\n");
-};
+// What to say about those files is in scene-report.mjs, which the editor uses for the same findings.
+export { describeSceneAssets };
 
 /**
  * A project that holds scene instances, as an ordinary project (step 1 of 2: the sound that must be made again

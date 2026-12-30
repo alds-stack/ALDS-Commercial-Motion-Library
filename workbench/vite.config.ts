@@ -14,7 +14,9 @@ import { exportPlan } from "./scripts/export-plan.mjs";
 // ALDS: an H.264 MP4's AAC sound is played late by the encoder's start-up samples; the finished file's header is corrected
 import { correctExportAudioStart } from "./scripts/audio-sync.mjs";
 // ALDS: a media clip whose file is not in public/ is reported by name before anything renders
-import { SCENES_NOT_IN_EDITOR, describeMissingMedia, hasUnresolvedScenes, missingMediaFiles } from "./scripts/project-check.mjs";
+import { describeMissingMedia, missingMediaFiles } from "./scripts/project-check.mjs";
+// ALDS Phase 3B.1A: a project that holds scene instances is resolved by this server, from the scene files on disk
+import { prepareSceneExport } from "./scripts/scene-export.mjs";
 // ALDS Phase 3A.1: an export works in a folder of its own and its output name appears only when it is complete
 import { claimOutput } from "./scripts/render-output.mjs";
 
@@ -40,6 +42,8 @@ type ExportJob = {
   alpha?: string;
   /** ALDS: what the audio-start correction did to a finished MP4 (absent when there was nothing to correct) */
   audio?: string;
+  /** ALDS Phase 3B.1A: what there is to say about the sound of the project's scenes (absent when nothing) */
+  scenes?: string;
 };
 
 /** ALDS: inspect the alpha channel of a finished transparent export with ffmpeg (if installed). */
@@ -113,10 +117,21 @@ const renderExportPlugin = (): Plugin => {
               send(400, { error: "缺少工程 JSON" });
               return;
             }
-            // ALDS Phase 3B.0: scene instances are resolved by alds/scripts/render-project.mjs; the editor has no
-            // scenes yet, so this export would render the project's own tracks alone
-            if (hasUnresolvedScenes(project)) {
-              send(400, { error: SCENES_NOT_IN_EDITOR });
+            // ALDS Phase 3B.1A: the editor sends the source project. Its scene references are resolved here, from the
+            // scene files and with the checks of alds/scripts/render-project.mjs (scripts/scene-export.mjs); clips a
+            // browser may have worked out are not used. From here on `project` is an ordinary project. A project
+            // whose scenes cannot be used, or whose sound has not been made, is refused before anything starts.
+            let sceneNote = "";
+            try {
+              const prepared = prepareSceneExport(project, { publicDir: path.join(root, "public"), format: body.format });
+              if (!prepared.ok) {
+                send(prepared.status, { error: prepared.error });
+                return;
+              }
+              project = prepared.project;
+              if (prepared.scenes) sceneNote = [prepared.scenes.note, prepared.scenes.warning].filter(Boolean).join(" ");
+            } catch (e) {
+              send(500, { error: `The scenes of this project could not be read: ${e instanceof Error ? e.message : String(e)} Nothing was rendered.` });
               return;
             }
             // ALDS: sound / video / image clips whose file is missing would fail the render part-way with a download error
@@ -187,6 +202,7 @@ const renderExportPlugin = (): Plugin => {
                 format: typeof body.format === "string" ? body.format : "mp4",
                 lastLine: "同步素材…",
                 logTail: [],
+                ...(sceneNote ? { scenes: sceneNote } : {}), // ALDS Phase 3B.1A
               };
               jobs.set(id, job);
 

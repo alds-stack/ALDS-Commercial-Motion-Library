@@ -4,6 +4,9 @@ import { Ruler } from "./Ruler";
 import { ClipView } from "./ClipView";
 import { DRAG_MIME, readDragPayload } from "../dnd";
 import { useT, useTx } from "../i18n";
+// ALDS Phase 3B.1A: the project in the store is the source; scenes are drawn from what they resolve to
+import { sceneBlocks, sceneView } from "../alds/scenes";
+import { SceneRows } from "../alds/SceneTimeline";
 
 const HEADER_W = 140;
 
@@ -35,7 +38,9 @@ export const Timeline: React.FC = () => {
   const removeClip = useStore((s) => s.removeClip);
   const addClip = useStore((s) => s.addClip);
 
-  const duration = projectDuration(project);
+  // ALDS: the length is that of the resolved project. Measured on the source, a project made of scenes is 0 frames long.
+  const view = sceneView(project);
+  const duration = projectDuration(view.project);
   const contentW = Math.ceil(duration * ppf) + 240;
   const laneRefs = useRef(new Map<string, HTMLDivElement>());
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -250,6 +255,9 @@ export const Timeline: React.FC = () => {
               </div>
             </div>
           ))}
+
+          {/* ALDS: scene instances, one locked block each, below the tracks that draw on top of them */}
+          <SceneRows blocks={sceneBlocks(view)} contentW={contentW} headerW={HEADER_W} />
 
           {dropTop !== null && <div className="track-drop-line" style={{ top: dropTop - 1 }} />}
           <PlayheadLine />

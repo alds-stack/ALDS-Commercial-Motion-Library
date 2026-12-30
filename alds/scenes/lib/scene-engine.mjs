@@ -552,6 +552,9 @@ export const sceneEvents = (def, parameters = {}) => {
 /** True when a project holds scene instances that have not been resolved into tracks. */
 export const hasSceneInstances = (project) => Array.isArray(project?.scenes) && project.scenes.length > 0;
 
+/** Everything a scene instance in a project can hold. */
+const INSTANCE_KEYS = ["id", "scene", "sceneVersion", "start", "parameters", "sound", "cues"];
+
 /** What a caller that only understands plain projects says when it is handed an unresolved one. */
 export const UNRESOLVED_SCENES = "This project holds scene instances that have not been resolved into tracks and clips. Resolve it first (alds/scenes/lib/scene-files.mjs, resolveSceneProject).";
 
@@ -640,7 +643,8 @@ export function resolveProjectScenes(project, getScene, options = {}) {
   for (const [index, instance] of project.scenes.entries()) {
     const at = `Scene instance ${index + 1}`;
     if (!isObj(instance) || !isStr(instance.id) || !INSTANCE_ID.test(instance.id)) {
-      errors.push(err("invalid-instance", `${at} needs an "id" of letters, digits, hyphens and underscores (no dots or spaces): ${JSON.stringify(instance?.id)}.`));
+      const given = isObj(instance) && instance.id !== undefined ? `${show(instance.id)} is not one` : "it has none";
+      errors.push(err("invalid-instance", `${at} needs an "id" of letters, digits, hyphens and underscores (no dots or spaces): ${given}.`));
       continue;
     }
     const where = { instance: instance.id };
@@ -661,6 +665,11 @@ export function resolveProjectScenes(project, getScene, options = {}) {
     if (instance.sound !== undefined && instance.sound !== "cues" && instance.sound !== "regenerate") shape.push(`"sound" is "cues" or "regenerate"`);
     if (instance.cues !== undefined && !isObj(instance.cues)) shape.push(`"cues" must be an object`);
     if (instance.sceneVersion !== undefined && !isInt(instance.sceneVersion)) shape.push(`"sceneVersion" must be a whole number`);
+    // A setting that is not one of an instance's own would be ignored without a word: the file would open and
+    // render as if it were not there. The commonest case has its own sentence: scenes written into an instance.
+    if (instance.scenes !== undefined) shape.push("it holds scenes of its own. Scenes inside scenes are not supported in this version");
+    const unknown = Object.keys(instance).filter((key) => !INSTANCE_KEYS.includes(key) && key !== "scenes");
+    if (unknown.length) shape.push(`it has ${unknown.length === 1 ? "a setting" : "settings"} an instance does not have: ${unknown.map((key) => `"${key}"`).join(", ")}. An instance has: ${INSTANCE_KEYS.join(", ")}`);
     if (shape.length) {
       errors.push(err("invalid-instance", `${name}: ${shape.join("; ")}.`, where));
       continue;
@@ -797,9 +806,12 @@ export function resolveProjectScenes(project, getScene, options = {}) {
 }
 
 /** One message for the terminal or a dialog. */
+/** One problem as a line of a list. A problem of one instance names it, whether or not its message did. */
+export const sceneErrorLine = (e) => `• ${e.instance && !e.message.includes(`"${e.instance}"`) ? `Scene instance "${e.instance}": ` : ""}${e.message}`;
+
 export const describeSceneErrors = (errors) => {
   const head = errors.length === 1 ? "This project's scenes could not be resolved:" : `This project's scenes could not be resolved (${errors.length} problems):`;
-  return [head, ...errors.map((e) => `• ${e.message}`), "Nothing was rendered."].join("\n");
+  return [head, ...errors.map(sceneErrorLine), "Nothing was rendered."].join("\n");
 };
 
 /** The cue table printed before a render: what plays where, by which anchor, and how well it fits. */
