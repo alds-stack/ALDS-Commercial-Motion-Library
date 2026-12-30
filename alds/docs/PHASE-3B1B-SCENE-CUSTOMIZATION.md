@@ -525,7 +525,7 @@ None of the three gaps was reachable through the interface in a way the browser 
 
 ## 15. Files changed
 
-Against `feature/phase-3b1a-workbench-scenes` (`cfacd51`): 24 files changed, 4884 insertions(+), 174 deletions(-).
+Against `feature/phase-3b1a-workbench-scenes` (`cfacd51`): 24 files changed, 4883 insertions(+), 174 deletions(-).
 
 | File | What |
 |---|---|
@@ -562,7 +562,7 @@ Not changed: dependencies (nothing was added; Playwright stays outside the repos
 |---|---|
 | Branch | `feature/phase-3b1b-scene-customization` |
 | Based on | `feature/phase-3b1a-workbench-scenes` at `cfacd51` |
-| Commits | `bb0d1dd` Phase 3B.1B: customize, move and remove scenes in the Workbench<br>`ebae945` Phase 3B.1B: three tests for gaps found by fault injection; steadier artwork check<br>and the commit that adds the final numbers to this report |
+| Commits | `bb0d1dd` Phase 3B.1B: customize, move and remove scenes in the Workbench<br>`ebae945` Phase 3B.1B: three tests for gaps found by fault injection; steadier artwork check<br>`2836196` docs: Phase 3B.1B report<br>and the commit that adds the final numbers to this report |
 | Draft pull request | [pull request 8](https://github.com/alds-stack/ALDS-Commercial-Motion-Library/pull/8) into `feature/phase-3b1a-workbench-scenes`, draft |
 | Left as they were | `main` `d1e42ea` · PR 5 `43b3c25` · PR 6 `21939d4` · PR 7 `cfacd51` (read from the remote before the first edit and again before the push) |
 
